@@ -26,7 +26,7 @@ Textbook diagrams in science carry meaning through **arrows, direction, sequence
 2. A vision-language model proposes parts, directed links, and image regions.
 3. Automatic checks (`Pydantic`) flag missing fields, broken or duplicate links, and isolated parts (loops are allowed).
 4. A science teacher corrects and approves **every part and link** before explanations are drafted.
-5. AI drafts Tamil and English explanations and questions from the approved links only (Hindi can be added only after both are approved).
+5. AI drafts English explanations and questions from the approved links only, and uses AI-powered English-to-Tamil translation to draft the Tamil version.
 6. Qualified reviewers check Tamil and English terms against the textbooks and approve the wording; any later edit cancels approval until re-approved.
 7. Fluent speakers record short audio clips for each language, and the lesson is exported as one offline package.
 
@@ -42,7 +42,7 @@ Textbook diagrams in science carry meaning through **arrows, direction, sequence
 | Where am I? | Announces the current part, how you arrived, and its connections |
 | Back & Overview | Return to the previous part or back to the start |
 | Audio | On-demand only (play, pause, replay)—one clip at a time, no autoplay |
-| Language & English term | Choose Tamil or English before a lesson; in Tamil, a button reads the scientific term in English |
+| Language & English term | Choose approved Tamil or English before a lesson (no live AI translation); in Tamil, a button reads the scientific term in English |
 | Quiz & Revision | Direct, two-step, reverse, and ordering questions; wrong answers link straight to the missed connection |
 
 Built with semantic HTML buttons, logical focus order, Tamil/English language tags, large touch targets, high contrast, and resizable text.
@@ -60,9 +60,10 @@ Built with semantic HTML buttons, logical focus order, Tamil/English language ta
 
 ## Content & Evaluation Plan
 
-- **Initial diagrams (to confirm in the Tamil-medium Class 10 textbook):**
-  1. **Reflex arc** (chain structure)
-  2. **Human blood circulation** (loop structure)
+- **Initial diagrams (NCERT Class 10 English-medium Science textbook; confirm figures, edition, and page numbers before extraction):**
+  1. **Reflex arc** (sequential connections / chain structure)
+  2. **Human blood circulation** (circular connections / loop structure)
+- **Terminology reference:** Use Tamil-medium science textbooks as optional terminology references to verify AI-generated Tamil translations, rather than as primary diagram inputs.
 - **Planned evaluation:** Compare the walkthrough against a good accessible text description with blind or low-vision Tamil students (with school or guardian permission), swapping diagrams and order between students. Track correct answers, requests for sighted help, completion, time, and confidence.
 - **Reporting rule:** Only collected results will be reported; any sighted-only testing will be clearly labelled preliminary.
 
@@ -79,7 +80,7 @@ Work proceeds **sequentially across nine phases**—each phase begins after the 
 ## Current Status
 
 - [x] Project concept and 9-phase design/build plan documented (`docs/design-and-build-plan.md`)
-- [ ] Phase 1: Confirm textbook figures & page numbers, request teacher/testers, freeze language-neutral JSON format & language-pack schema, hand-encode reflex arc reference
+- [ ] Phase 1: Download NCERT Class 10 English-medium Science textbook and record diagram edition/page numbers, request teacher/testers, freeze language-neutral JSON format & language-pack schema, hand-encode reflex arc reference
 - [ ] Phases 2–9: Not started
 
 ## Repository Structure
