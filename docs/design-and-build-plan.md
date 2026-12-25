@@ -64,7 +64,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 
 ### Phase 1: Scope and data format
 
-1. **Choose the diagrams.** Take the reflex arc and blood circulation figures from the Tamil-medium Class 10 textbook, and note their page numbers.
+1. **Choose the diagrams.**  Download the NCERT Class 10 English-medium Science textbook. Select the reflex arc and human blood circulation diagrams and record their page numbers.
 2. **Ask for people early.** Request a science teacher and blind or low-vision testers now, since permission can take weeks.
 3. **List the content.** For each diagram, write down every part, every directed link and the Tamil and English terms.
 4. **Define the lesson format.** Keep parts, links and the guided route language-neutral. Put labels, text, audio, quiz and review status in a separate pack for each language.
