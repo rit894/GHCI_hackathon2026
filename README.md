@@ -43,9 +43,21 @@ Textbook diagrams in science carry meaning through **arrows, direction, sequence
 | Back & Overview | Return to the previous part or back to the start |
 | Audio | On-demand only (play, pause, replay)—one clip at a time, no autoplay |
 | Language & English term | Choose approved Tamil or English before a lesson (no live AI translation); in Tamil, a button reads the scientific term in English |
+| Haptic feedback (P2, experimental) | Optional and off by default; short double-pulse on explicit diagram component activation only, with Preview vibration and device fallback (never required) |
 | Quiz & Revision | Direct, two-step, reverse, and ordering questions; wrong answers link straight to the missed connection |
 
-Built with semantic HTML buttons, logical focus order, Tamil/English language tags, large touch targets, high contrast, and resizable text.
+Built with semantic HTML buttons, logical focus order, Tamil/English language tags, large touch targets, high contrast, and resizable text. Audio and semantic navigation remain the primary interaction methods; all educational content works without vibration.
+
+### TalkBack-Aware Haptic Feedback (P2 — Experimental & Optional)
+
+Android TalkBack already uses vibration patterns for navigation and interaction events, so extra app vibrations can cause confusion or sensory overload.
+
+- **Off by default, explicit opt-in:** Users can enable/disable haptics manually and test a **"Preview vibration"** option before enabling. Never override TalkBack's native vibration settings or rely on automatic TalkBack detection.
+- **Strict trigger scope & cooldown:** Experiment with a short double-pulse pattern (not assumed universally distinguishable from TalkBack) only on explicit diagram component activation—never on focus changes, swipe navigation, scrolling, or passive touch exploration—with a cooldown for rapid interactions.
+- **Browser-only fallback:** Uses the existing browser Vibration API where supported, with graceful fallback on unsupported devices, no native dependencies, and no change to the PWA architecture.
+- **Release gate:** Stays experimental until Phase 7–8 usability testing confirms benefit and distinguishability from TalkBack feedback; if testing shows confusion or insufficient benefit, exclude it from the student-facing release without affecting remaining functionality.
+
+See [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md) for the full accessibility requirements, Phase 6–8 test matrix, known limitations, and risk mitigation table.
 
 ## Planned Stack
 
@@ -55,6 +67,7 @@ Built with semantic HTML buttons, logical focus order, Tamil/English language ta
 | Lesson data | JSON: language-neutral parts, directed links, and guided route, plus one language pack per language (labels, text, audio, quiz, review status) |
 | Student app | React, TypeScript, and Vite (installable web app) |
 | Offline | Service worker caching app shell, lesson data, and audio |
+| Haptics (P2, experimental) | Browser Vibration API where supported (no native dependencies; PWA architecture unchanged) |
 | Teacher review | Simple local page to inspect, edit, and approve extracted links |
 | Explicitly out of scope | Accounts, database, runtime server, model fine-tuning, chatbot |
 
