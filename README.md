@@ -77,6 +77,19 @@ Work proceeds **sequentially across nine phases**—each phase begins after the 
 | Phases 4–6 | Divendraa (`@divyendrhaa`) | React/TS/Vite student app, learning & quiz features, audio, TalkBack & offline PWA |
 | Phases 7–9 | Vishanth (`@vishanth14`) | QA, offline/TalkBack checks, learner testing, final release & submission |
 
+## How We Collaborate (Branches & PRs)
+
+`main` is kept clean and reviewed — please don't push directly to `main`.
+
+1. Pull the latest `main`.
+2. Work and commit on your branch:
+   - Yashika (`@Yashika016`): `yashika/phases-1-3`
+   - Divendraa (`@divyendrhaa`): `divendraa/phases-4-6`
+   - Vishanth (`@vishanth14`): `vishanth/phases-7-9`
+3. Push your branch to GitHub.
+4. Open a **Pull Request** into `main` when a change or phase is ready (if editing on GitHub's web UI, choose *"Create a new branch for this commit and start a pull request"*).
+5. Get **1 review approval**, merge into `main`, and let the next teammate pull `main` before starting.
+
 ## Current Status
 
 - [x] Project concept and 9-phase design/build plan documented (`docs/design-and-build-plan.md`)
