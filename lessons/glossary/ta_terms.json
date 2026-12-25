@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "status": "reference_draft_needs_teacher_check",
+  "note": "Optional Tamil-medium terminology reference to verify AI-drafted Tamil labels. Not teacher-verified yet.",
+  "terms": {
+    "stimulus": { "en": "Stimulus", "ta": "தூண்டல்" },
+    "receptor": { "en": "Receptor", "ta": "உணர்வேற்பி" },
+    "sensory neuron": { "en": "Sensory neuron", "ta": "உணர்வு நரம்பணு" },
+    "relay neuron": { "en": "Relay neuron", "ta": "இணைப்பு நரம்பணு" },
+    "spinal cord": { "en": "Spinal cord", "ta": "தண்டுவடம்" },
+    "motor neuron": { "en": "Motor neuron", "ta": "இயக்க நரம்பணு" },
+    "effector": { "en": "Effector", "ta": "விளைவுறுப்பு" },
+    "muscle": { "en": "Muscle", "ta": "தசை" },
+    "lungs": { "en": "Lungs", "ta": "நுரையீரல்கள்" },
+    "pulmonary vein": { "en": "Pulmonary vein", "ta": "நுரையீரல் சிரை" },
+    "pulmonary artery": { "en": "Pulmonary artery", "ta": "நுரையீரல் தமனி" },
+    "left atrium": { "en": "Left atrium", "ta": "இடது ஆரிக்கிள் (மேலறை)" },
+    "left ventricle": { "en": "Left ventricle", "ta": "இடது வென்ட்ரிக்கிள் (கீழறை)" },
+    "right atrium": { "en": "Right atrium", "ta": "வலது ஆரிக்கிள் (மேலறை)" },
+    "right ventricle": { "en": "Right ventricle", "ta": "வலது வென்ட்ரிக்கிள் (கீழறை)" },
+    "aorta": { "en": "Aorta", "ta": "பெருந்தமனி" },
+    "vena cava": { "en": "Vena cava", "ta": "பெருஞ்சிரை" },
+    "body organs": { "en": "Body organs", "ta": "உடல் உறுப்புகள்" },
+    "oxygenated blood": { "en": "Oxygenated blood", "ta": "ஆக்சிஜன் மிகுந்த இரத்தம்" },
+    "deoxygenated blood": { "en": "Deoxygenated blood", "ta": "ஆக்சிஜன் குறைந்த இரத்தம்" }
+  }
+}

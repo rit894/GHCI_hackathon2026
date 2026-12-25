@@ -1,0 +1,158 @@
+{
+  "schema_version": "1.0",
+  "diagram_id": "reflex_arc",
+  "diagram_type": "chain",
+  "source": {
+    "textbook": "NCERT Class 10 Science (English medium)",
+    "edition": "PENDING CONFIRMATION",
+    "chapter": "PENDING CONFIRMATION",
+    "figure_number": "PENDING CONFIRMATION",
+    "page_number": "PENDING CONFIRMATION",
+    "attribution": "Hand-encoded reference graph for Phase 1-2 AI evaluation; confirm exact NCERT figure before release."
+  },
+  "image": {
+    "filename": "reflex_arc.png",
+    "width": null,
+    "height": null,
+    "coordinate_mode": "normalized"
+  },
+  "parts": [
+    {
+      "id": "stimulus",
+      "x": null,
+      "y": null,
+      "bbox": null,
+      "role": "input",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "receptor",
+      "x": null,
+      "y": null,
+      "bbox": null,
+      "role": "sensor",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "sensory_neuron",
+      "x": null,
+      "y": null,
+      "bbox": null,
+      "role": "pathway",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "spinal_cord",
+      "x": null,
+      "y": null,
+      "bbox": null,
+      "role": "processor",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "motor_neuron",
+      "x": null,
+      "y": null,
+      "bbox": null,
+      "role": "pathway",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "effector",
+      "x": null,
+      "y": null,
+      "bbox": null,
+      "role": "output",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "from_part_id": "stimulus",
+      "to_part_id": "receptor",
+      "relation_type": "triggers",
+      "sequence_hint": 1,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l2",
+      "from_part_id": "receptor",
+      "to_part_id": "sensory_neuron",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 2,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l3",
+      "from_part_id": "sensory_neuron",
+      "to_part_id": "spinal_cord",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 3,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l4",
+      "from_part_id": "spinal_cord",
+      "to_part_id": "motor_neuron",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 4,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l5",
+      "from_part_id": "motor_neuron",
+      "to_part_id": "effector",
+      "relation_type": "activates",
+      "sequence_hint": 5,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    }
+  ],
+  "guided_route": {
+    "part_ids": [
+      "stimulus",
+      "receptor",
+      "sensory_neuron",
+      "spinal_cord",
+      "motor_neuron",
+      "effector"
+    ],
+    "link_ids": [
+      "l1",
+      "l2",
+      "l3",
+      "l4",
+      "l5"
+    ],
+    "is_cycle": false
+  },
+  "structure_review": {
+    "status": "draft",
+    "reviewer_name": null,
+    "reviewed_at": null,
+    "notes": "Hand-encoded reference structure awaiting NCERT figure confirmation, coordinate annotation (x, y, optional bbox), and teacher sign-off.",
+    "content_hash": "f30a636fcd8bd23e69a807282758e010dc41389b2fc69859f39c60ace64aad65"
+  }
+}
