@@ -97,7 +97,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 ### Phase 3: Verification and Tamil content
 
 1. **Approve the structure.** The teacher checks every part and link before any explanation is written.
-2. **Write explanations.** Draft an overview, a short text for each part and a sentence for each link, using approved links only. Do this in Tamil and English; add Hindi only after both are approved.
+2. **Write explanations.** Draft an overview, a short text for each part and a sentence for each link, using approved links only. Do this in Tamil and English;
 3. **Write the quizzes.** Prepare direct, two-step, reverse and ordering questions, each with feedback and the link to revisit.
 4. **Set the guided route.** Choose the order a first-time learner should follow in each diagram.
 5. **Approve the wording.** Qualified reviewers check Tamil and English terms against the textbooks, then marks each lesson approved. Any later content change cancels approval until the teacher approves it again.
