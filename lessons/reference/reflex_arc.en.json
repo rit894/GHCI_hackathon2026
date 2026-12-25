@@ -2,75 +2,97 @@
   "schema_version": "1.0",
   "diagram_id": "reflex_arc",
   "language": "en",
-  "linked_graph_hash": "f30a636fcd8bd23e69a807282758e010dc41389b2fc69859f39c60ace64aad65",
+  "linked_graph_hash": "326537a2b65b930e043c1388eb8d72b5634203fa4e42195076e1367c813c6f38",
   "overview": {
     "title": "Reflex Arc",
-    "summary": "This sequential diagram shows how the body reacts quickly to a sudden stimulus, such as touching something hot, by sending a signal through the spinal cord to a muscle.",
-    "part_count_text": "There are 6 parts connected in a single chain from stimulus to effector.",
+    "summary": "This sequential diagram shows how the body reacts quickly to touching a hot vessel by sending a signal through the spinal cord and relay neuron to the arm muscle, while also sending a message upward to the brain.",
+    "part_count_text": "There are 8 parts: 7 along the main reflex arc path from stimulus to effector, plus 1 branch arrow sending a message to the brain.",
     "audio_file": null
   },
   "parts": {
     "stimulus": {
-      "label": "Stimulus (heat or pain)",
+      "label": "Stimulus (hot vessel)",
       "english_term": "Stimulus",
-      "explanation": "A sudden change outside the body, such as heat or pain, that starts the reflex action.",
+      "explanation": "Heat rising from the hot vessel below the hand that starts the reflex action.",
       "audio_file": null
     },
     "receptor": {
-      "label": "Receptor (in skin)",
+      "label": "Receptors = Heat/Pain Receptors in skin",
       "english_term": "Receptor",
-      "explanation": "Special nerve endings in the skin that detect the stimulus and begin an electrical signal.",
+      "explanation": "Special nerve endings in the skin of the hand that detect heat or pain and start an electrical signal.",
       "audio_file": null
     },
     "sensory_neuron": {
       "label": "Sensory neuron",
       "english_term": "Sensory neuron",
-      "explanation": "A nerve cell that carries the message inward from the receptor toward the spinal cord.",
+      "explanation": "The nerve cell carrying the upward signal from the skin receptors into the spinal cord.",
       "audio_file": null
     },
     "spinal_cord": {
-      "label": "Spinal cord",
-      "english_term": "Spinal cord",
-      "explanation": "The quick relay centre that receives the incoming signal and sends out an immediate command without waiting for slow conscious thought.",
+      "label": "Spinal cord (CNS)",
+      "english_term": "Spinal cord (CNS)",
+      "explanation": "Part of the central nervous system that receives the incoming signal, houses the relay neuron, and sends a message upward toward the brain.",
+      "audio_file": null
+    },
+    "relay_neuron": {
+      "label": "Relay neuron",
+      "english_term": "Relay neuron",
+      "explanation": "A connecting neuron inside the spinal cord that passes the signal straight from the sensory pathway to the motor neuron.",
+      "audio_file": null
+    },
+    "message_to_brain": {
+      "label": "Message to brain",
+      "english_term": "Message to brain",
+      "explanation": "An upward branch signal from the spinal cord informing the brain about the heat or pain.",
       "audio_file": null
     },
     "motor_neuron": {
       "label": "Motor neuron",
       "english_term": "Motor neuron",
-      "explanation": "A nerve cell that carries the response command outward from the spinal cord to the muscle.",
+      "explanation": "The nerve cell carrying the downward response command from the spinal cord back to the arm muscle.",
       "audio_file": null
     },
     "effector": {
-      "label": "Effector (muscle in arm)",
+      "label": "Effector = Muscle in arm",
       "english_term": "Effector",
-      "explanation": "The muscle that contracts on receiving the command, pulling the hand away from danger.",
+      "explanation": "The arm muscle that contracts when activated, pulling the hand away from the hot vessel.",
       "audio_file": null
     }
   },
   "links": {
     "l1": {
       "label": "triggers",
-      "explanation": "The stimulus, such as heat, triggers the receptor in the skin.",
+      "explanation": "Heat from the hot vessel triggers the heat and pain receptors in the skin.",
       "audio_file": null
     },
     "l2": {
       "label": "sends signal to",
-      "explanation": "The receptor sends an electrical signal to the sensory neuron.",
+      "explanation": "The skin receptors send an electrical signal into the sensory neuron.",
       "audio_file": null
     },
     "l3": {
       "label": "sends signal to",
-      "explanation": "The sensory neuron carries the signal into the spinal cord.",
+      "explanation": "The sensory neuron carries the incoming signal up into the spinal cord.",
       "audio_file": null
     },
     "l4": {
-      "label": "sends signal to",
-      "explanation": "The spinal cord relays an outgoing command to the motor neuron.",
+      "label": "contains",
+      "explanation": "Inside the spinal cord, the incoming signal reaches the relay neuron.",
       "audio_file": null
     },
     "l5": {
+      "label": "sends signal to",
+      "explanation": "The relay neuron passes the response command straight to the motor neuron.",
+      "audio_file": null
+    },
+    "l6": {
       "label": "activates",
-      "explanation": "The motor neuron activates the effector muscle to pull the hand back.",
+      "explanation": "The motor neuron carries the signal down the arm to activate the effector muscle.",
+      "audio_file": null
+    },
+    "l7": {
+      "label": "sends signal to",
+      "explanation": "A branch signal travels upward from the spinal cord as a message to the brain.",
       "audio_file": null
     }
   },
@@ -78,7 +100,7 @@
     {
       "id": "q1_direct",
       "question_type": "direct",
-      "prompt": "Which part directly receives the signal from the receptor?",
+      "prompt": "Which part directly receives the signal from the skin receptors?",
       "options": [
         {
           "id": "a",
@@ -95,8 +117,8 @@
       ],
       "correct_option_id": "a",
       "expected_order": [],
-      "feedback_correct": "Correct. The receptor passes the signal straight into the sensory neuron.",
-      "feedback_wrong": "Not quite. Check which neuron carries the message away from the receptor.",
+      "feedback_correct": "Correct. The receptors in the skin send the signal straight into the sensory neuron.",
+      "feedback_wrong": "Not quite. Check which neuron carries the signal upward away from the skin receptors.",
       "revisit_link_id": "l2",
       "revisit_part_id": "receptor",
       "audio_file": null
@@ -104,7 +126,7 @@
     {
       "id": "q2_two_step",
       "question_type": "two_step",
-      "prompt": "After a signal leaves the sensory neuron and passes through the next part, which part receives it next?",
+      "prompt": "After a signal enters the spinal cord from the sensory neuron and passes through the relay neuron, which neuron receives it next?",
       "options": [
         {
           "id": "a",
@@ -121,16 +143,16 @@
       ],
       "correct_option_id": "b",
       "expected_order": [],
-      "feedback_correct": "Correct. The sensory neuron goes to the spinal cord, which then sends the signal to the motor neuron.",
-      "feedback_wrong": "Follow two steps forward from the sensory neuron through the spinal cord.",
-      "revisit_link_id": "l4",
-      "revisit_part_id": "spinal_cord",
+      "feedback_correct": "Correct. Inside the spinal cord, the relay neuron passes the signal to the motor neuron.",
+      "feedback_wrong": "Follow the signal through the spinal cord and relay neuron to the outgoing nerve cell.",
+      "revisit_link_id": "l5",
+      "revisit_part_id": "relay_neuron",
       "audio_file": null
     },
     {
       "id": "q3_reverse",
       "question_type": "reverse",
-      "prompt": "Which part sends the command directly into the effector muscle?",
+      "prompt": "Which part sends the command directly to the effector muscle in the arm?",
       "options": [
         {
           "id": "a",
@@ -138,7 +160,7 @@
         },
         {
           "id": "b",
-          "text": "Receptor"
+          "text": "Relay neuron"
         },
         {
           "id": "c",
@@ -147,29 +169,30 @@
       ],
       "correct_option_id": "c",
       "expected_order": [],
-      "feedback_correct": "Correct. The motor neuron carries the command directly to the effector muscle.",
-      "feedback_wrong": "Trace one step backward from the effector muscle.",
-      "revisit_link_id": "l5",
+      "feedback_correct": "Correct. The motor neuron carries the command downward directly to the effector muscle.",
+      "feedback_wrong": "Trace one step backward from the effector muscle in the arm.",
+      "revisit_link_id": "l6",
       "revisit_part_id": "effector",
       "audio_file": null
     },
     {
       "id": "q4_ordering",
       "question_type": "ordering",
-      "prompt": "Arrange the core reflex pathway in order from detecting the signal to moving the muscle.",
+      "prompt": "Arrange the main reflex pathway from skin receptors to arm muscle in the correct order.",
       "options": [],
       "correct_option_id": null,
       "expected_order": [
         "receptor",
         "sensory_neuron",
         "spinal_cord",
+        "relay_neuron",
         "motor_neuron",
         "effector"
       ],
-      "feedback_correct": "Correct. Signals move from receptor to sensory neuron, spinal cord, motor neuron, and finally effector.",
-      "feedback_wrong": "Revisit the guided route from the receptor through the spinal cord to the effector.",
-      "revisit_link_id": "l3",
-      "revisit_part_id": "sensory_neuron",
+      "feedback_correct": "Correct. The signal travels from receptor to sensory neuron, spinal cord, relay neuron, motor neuron, and effector.",
+      "feedback_wrong": "Revisit the guided route from the skin receptors through the spinal cord and relay neuron to the muscle.",
+      "revisit_link_id": "l4",
+      "revisit_part_id": "spinal_cord",
       "audio_file": null
     }
   ],
@@ -185,7 +208,7 @@
     "approved_by": null,
     "approved_at": null,
     "terminology_reference": null,
-    "notes": "Hand-encoded Phase 1 reference draft. NOT teacher-approved.",
-    "content_hash": "8b53937e27b8f78016ca4793fac58f9f9e6df14b822c1e44784b91215d62540b"
+    "notes": "Hand-encoded Phase 1 reference draft grounded in NCERT Fig. 6.2 (p. 103, Reprint 2026-2027). NOT teacher-approved.",
+    "content_hash": "4bec7a54e687ff4a9db593f45657838dc8f77c10f73cb55994e287ceafbfd49a"
   }
 }

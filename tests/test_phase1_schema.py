@@ -37,8 +37,18 @@ def test_reflex_arc_reference_graph_is_valid_and_unapproved() -> None:
     assert report.error_count == 0
     assert report.has_cycle is False
     assert graph.diagram_type == "chain"
-    assert len(graph.parts) == 6
-    assert len(graph.links) == 5
+    assert graph.source.edition == "Reprint 2026-2027 edition"
+    assert graph.source.chapter == "Chapter 6: Control and Coordination"
+    assert graph.source.figure_number == "Figure 6.2"
+    assert graph.source.page_number == "103"
+    assert graph.image.filename == "reflex_arc_fig_6_2.jpg"
+    assert graph.image.width == 1340
+    assert graph.image.height == 920
+    assert len(graph.parts) == 8
+    assert len(graph.links) == 7
+    assert all(p.x is not None and p.y is not None and p.bbox is not None for p in graph.parts)
+    # Zero MISSING_COORDINATES warnings now that Fig. 6.2 positions are annotated
+    assert not any(i.code == "MISSING_COORDINATES" for i in report.issues)
     # Must never auto-mark reference or AI output as teacher-approved
     assert graph.structure_review.status == "draft"
     assert graph.structure_review.content_hash == compute_graph_hash(graph)
