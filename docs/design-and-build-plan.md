@@ -2,7 +2,7 @@
 
 Three-person team plan · written 25 December 2026
 
-Diagram Walkthrough lets blind and low-vision Class 9–10 students follow the connections in a science diagram on their own, in Tamil, offline. AI drafts each lesson, a teacher verifies it, and the student’s phone runs only the approved content.
+Diagram Walkthrough lets blind and low-vision Class 9–10 students follow the connections in a science diagram on their own, offline, in Tamil or English, with room to add more Indian languages. AI drafts each lesson, a teacher verifies it, and the student’s phone runs only the approved content.
 
 ## Design principles
 
@@ -17,8 +17,8 @@ Diagram Walkthrough lets blind and low-vision Class 9–10 students follow the c
 2. A vision-language model proposes parts, directed links and where each appears in the image.
 3. Automatic checks flag missing parts, broken or duplicate links and isolated parts. Loops are allowed.
 4. A science teacher corrects and approves every part and link.
-5. AI drafts Tamil explanations and questions from the approved links only.
-6. The teacher approves the wording, then a Tamil speaker records the audio.
+5. AI drafts Tamil and English explanations and questions from the approved links only.
+6. The teacher approves the wording, then fluent speakers record the audio for each language.
 7. The lesson is exported as one offline package.
 
 Automatic checks find structural errors, not scientific ones. That is why the teacher step is compulsory.
@@ -44,7 +44,7 @@ Use real HTML buttons, a logical focus order, correct Tamil and English language
 | Part | Choice |
 | --- | --- |
 | Lesson pipeline | Python, a vision-language model API, Pydantic checks |
-| Lesson data | JSON: parts, directed links, Tamil and English text, audio files, review status |
+| Lesson data | JSON: parts, directed links, one language pack per language, review status |
 | Student app | React, TypeScript and Vite as an installable web app |
 | Offline | Service worker caching pages, data and audio |
 | Review | A simple local page to edit and approve |
@@ -67,7 +67,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 1. **Choose the diagrams.** Take the reflex arc and blood circulation figures from the Tamil-medium Class 10 textbook, and note their page numbers.
 2. **Ask for people early.** Request a science teacher and blind or low-vision testers now, since permission can take weeks.
 3. **List the content.** For each diagram, write down every part, every directed link and the Tamil and English terms.
-4. **Define the lesson format.** Fix the JSON fields for parts, links, text, audio files, guided route, quiz and review status.
+4. **Define the lesson format.** Keep parts, links and the guided route language-neutral. Put labels, text, audio, quiz and review status in a separate pack for each language.
 5. **Hand-write a sample.** Encode the reflex arc by hand, to serve as the reference answer for the AI.
 
 **Finished when:** the format is frozen and the sample lesson passes a format check.
@@ -85,10 +85,10 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 ### Phase 3: Verification and Tamil content
 
 1. **Approve the structure.** The teacher checks every part and link before any explanation is written.
-2. **Write explanations.** Draft an overview, a short text for each part and a sentence for each link, using approved links only.
+2. **Write explanations.** Draft an overview, a short text for each part and a sentence for each link, using approved links only. Do this in Tamil and English; add Hindi only after both are approved.
 3. **Write the quizzes.** Prepare direct, two-step, reverse and ordering questions, each with feedback and the link to revisit.
 4. **Set the guided route.** Choose the order a first-time learner should follow in each diagram.
-5. **Approve the wording.** The teacher checks Tamil terms against the textbook, then marks each lesson approved. Any later content change cancels approval until the teacher approves it again.
+5. **Approve the wording.** Qualified reviewers check Tamil and English terms against the textbooks, then marks each lesson approved. Any later content change cancels approval until the teacher approves it again.
 
 **Finished when:** both lesson files are approved. If the teacher is delayed, hand over clearly marked drafts for development only. **Hand over to Divendraa:** lesson files, diagram images, format notes and approval record.
 
@@ -108,7 +108,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 
 1. **Guided route.** Add Previous and Next steps along the approved route. When a cycle returns to its start, announce that it is complete.
 2. **Where am I?** State the current part, the previous one and the connections from here.
-3. **English terms.** Add a button that reads the scientific term in English.
+3. **English terms.** Let the student choose Tamil or English before a lesson. In Tamil, add a button that reads the English term.
 4. **Quiz.** Ask the questions one at a time and give spoken, readable feedback.
 5. **Revision.** After a wrong answer, open the missed connection, then return to the question.
 
@@ -116,7 +116,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 
 ### Phase 6: Audio, TalkBack and offline
 
-1. **Record audio.** A fluent Tamil speaker records the approved text, one short clip per item.
+1. **Record audio.** Fluent speakers record the approved Tamil and English text, one short clip per item.
 2. **Add controls.** Provide play, pause and replay, with no automatic playback and only one clip at a time.
 3. **Tune TalkBack.** Fix focus order, button names, language tags and announcements after each move.
 4. **Help low vision.** Add high contrast, large targets, resizable text and highlighting of the current part.
