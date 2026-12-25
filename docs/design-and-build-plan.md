@@ -17,7 +17,7 @@ Diagram Walkthrough lets blind and low-vision Class 9–10 students follow the c
 2. A vision-language model proposes parts, directed links and where each appears in the image.
 3. Automatic checks flag missing parts, broken or duplicate links and isolated parts. Loops are allowed.
 4. A science teacher corrects and approves every part and link.
-5. AI drafts Tamil and English explanations and questions from the approved links only.
+5. AI drafts English explanations and questions from the approved links only, and uses AI-powered English-to-Tamil translation to draft the Tamil version.
 6. The teacher approves the wording, then fluent speakers record the audio for each language.
 7. The lesson is exported as one offline package.
 
@@ -36,7 +36,7 @@ Automatic checks find structural errors, not scientific ones. That is why the te
 | English term | Reads the scientific term in English |
 | Quiz | Asks direct, two-step, reverse and ordering questions |
 | Revision | After a wrong answer, jumps to the connection that was missed |
-|Translation |AI-powered English-to-Tamil translation
+| Language | Lets the student choose approved Tamil or English before a lesson (no live AI translation) |
 
 Use real HTML buttons, a logical focus order, correct Tamil and English language tags, large touch targets, high contrast and resizable text.
 
@@ -53,21 +53,17 @@ Use real HTML buttons, a logical focus order, correct Tamil and English language
 
 ## Content and testing
 
-
-
 Start with two diagrams from the NCERT Class 10 English-medium Science textbook:
 
-Reflex arc — demonstrates sequential connections.
-
-Human blood circulation — demonstrates circular connections and loops.
+- **Reflex arc** — demonstrates sequential connections.
+- **Human blood circulation** — demonstrates circular connections and loops.
 
 Confirm the figures, textbook edition and page numbers before extraction.
 
 Use Tamil-medium science textbooks as optional terminology references to verify AI-generated translations, rather than as primary diagram inputs.
 
-Test with blind or low-vision Tamil students, with permission from their school or guardians. Compare the walkthrough with a good accessible text description, swapping diagrams and order between students.
+Test with blind or low-vision Tamil students, with permission from their school or guardians. Compare the walkthrough with a good accessible text description, swapping diagrams and order between students. Record correct answers, help requests, completion, time and confidence. Report only collected results and label sighted-only testing as preliminary.
 
-Record correct answers, help requests, completion time and confidence. Report only collected results and label sighted-only testing as preliminary.
 ## Build order: nine phases, one after another
 
 Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. There is no parallel work: each phase starts only when the one before it is finished.
@@ -76,7 +72,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 
 ### Phase 1: Scope and data format
 
-1. **Choose the diagrams.**  Download the NCERT Class 10 English-medium Science textbook. Select the reflex arc and human blood circulation diagrams and record their page numbers.
+1. **Choose the diagrams.** Download the NCERT Class 10 English-medium Science textbook. Select the reflex arc and human blood circulation diagrams and record their page numbers.
 2. **Ask for people early.** Request a science teacher and blind or low-vision testers now, since permission can take weeks.
 3. **List the content.** For each diagram, write down every part, every directed link and the Tamil and English terms.
 4. **Define the lesson format.** Keep parts, links and the guided route language-neutral. Put labels, text, audio, quiz and review status in a separate pack for each language.
@@ -94,13 +90,13 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 
 **Finished when:** both diagrams can be extracted, checked and corrected.
 
-### Phase 3: Verification and Tamil content
+### Phase 3: Verification and Tamil and English content
 
 1. **Approve the structure.** The teacher checks every part and link before any explanation is written.
-2. **Write explanations.** Draft an overview, a short text for each part and a sentence for each link, using approved links only. Do this in Tamil and English;
+2. **Write explanations.** Draft an overview, a short text for each part and a sentence for each link, using approved links only. Do this in Tamil and English.
 3. **Write the quizzes.** Prepare direct, two-step, reverse and ordering questions, each with feedback and the link to revisit.
 4. **Set the guided route.** Choose the order a first-time learner should follow in each diagram.
-5. **Approve the wording.** Qualified reviewers check Tamil and English terms against the textbooks, then marks each lesson approved. Any later content change cancels approval until the teacher approves it again.
+5. **Approve the wording.** Qualified reviewers check Tamil and English terms against the textbooks, then mark each lesson approved. Any later content change cancels approval until qualified reviewers approve it again.
 
 **Finished when:** both lesson files are approved. If the teacher is delayed, hand over clearly marked drafts for development only. **Hand over to Divendraa:** lesson files, diagram images, format notes and approval record.
 
