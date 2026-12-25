@@ -37,8 +37,27 @@ Automatic checks find structural errors, not scientific ones. That is why the te
 | Quiz | Asks direct, two-step, reverse and ordering questions |
 | Revision | After a wrong answer, jumps to the connection that was missed |
 | Language | Lets the student choose approved Tamil or English before a lesson (no live AI translation) |
+| Haptic feedback (P2, experimental) | Optional and off by default; short double-pulse pattern on explicit diagram component activation only, with a Preview vibration option and device fallback |
 
 Use real HTML buttons, a logical focus order, correct Tamil and English language tags, large touch targets, high contrast and resizable text.
+
+## Accessibility requirements
+
+- **Primary interaction:** Preserve audio and semantic HTML navigation as the primary interaction methods. All educational information must remain fully accessible without vibration.
+- **Controls and presentation:** Use real HTML buttons, logical focus order, correct Tamil and English language tags, large touch targets, high contrast, and resizable text.
+- **Audio behaviour:** Play audio only when requested, with play, pause, and replay controls; play only one clip at a time with no automatic playback. *(Note: no prior audio playback speed requirements were present in this repository when this amendment was added.)*
+
+### TalkBack-aware haptic feedback (P2 — experimental and optional)
+
+Android TalkBack already uses vibration patterns to communicate navigation and interaction events. Additional application-level vibrations may cause confusion, sensory overload, or difficulty distinguishing system feedback from educational interactions.
+
+- **Disabled by default:** Keep application-level haptic feedback off by default and let users explicitly enable or disable it.
+- **Preview before enabling:** Provide a **"Preview vibration"** option before the user turns haptic feedback on.
+- **Pattern:** Experiment with a short double-pulse vibration pattern. Do not assume this pattern is universally distinguishable from TalkBack feedback.
+- **Strict trigger scope:** Trigger vibration **only** on explicit diagram component activation. Do **not** trigger vibration during ordinary focus changes, swipe navigation, scrolling, or passive touch exploration.
+- **Cooldown:** Prevent repeated vibrations during rapid interactions.
+- **Respect system settings:** Never override or modify TalkBack's native vibration settings, and do not rely on automatic TalkBack detection.
+- **Non-essential:** Ensure every diagram part, relationship, quiz question, and feedback item remains completely accessible with haptic feedback disabled.
 
 ## Technology
 
@@ -48,6 +67,7 @@ Use real HTML buttons, a logical focus order, correct Tamil and English language
 | Lesson data | JSON: parts, directed links, one language pack per language, review status |
 | Student app | React, TypeScript and Vite as an installable web app |
 | Offline | Service worker caching pages, data and audio |
+| Haptics (P2, experimental) | Browser Vibration API where supported (no native dependencies; PWA architecture unchanged) |
 | Review | A simple local page to edit and approve |
 | Not needed | Accounts, database, server at learning time, model fine-tuning, chatbot |
 
@@ -129,8 +149,14 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 3. **Tune TalkBack.** Fix focus order, button names, language tags and announcements after each move.
 4. **Help low vision.** Add high contrast, large targets, resizable text and highlighting of the current part.
 5. **Work offline.** Cache the app, lessons and audio with a service worker, and say it is ready offline only after checking that every lesson file is saved.
+6. **Optional TalkBack-aware haptics (P2 — experimental).** Using the existing browser Vibration API where supported (with no additional native dependencies and no change to the existing PWA architecture), document and support these proposed controls:
+   - Enable/disable toggle (off by default; never modify TalkBack's native vibration settings or rely on automatic TalkBack detection).
+   - **"Preview vibration"** control available before enabling.
+   - Distinct short double-pulse component-selection vibration triggered **only** on explicit diagram component activation (never on focus changes, swipe navigation, scrolling, or passive touch exploration).
+   - Device compatibility fallback when the Vibration API is unavailable (all educational content stays accessible without vibration).
+   - Vibration cooldown to prevent repeated or excessive vibrations during rapid interactions.
 
-**Finished when:** both lessons work with TalkBack in airplane mode. **Hand over to Vishanth:** app link, setup steps and known problems.
+**Finished when:** both lessons work with TalkBack in airplane mode, and any experimental haptic controls remain opt-in and non-blocking. **Hand over to Vishanth:** app link, setup steps and known problems.
 
 ## Vishanth: testing and submission
 
@@ -141,6 +167,13 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 3. **Check the content.** Match screen text and audio against the approved lessons.
 4. **Fix and record.** Freeze features from this phase. Log each problem and fix it; if it needs Yashika or Divendraa, pause the phase until they do.
 5. **Prepare the test.** Write the text baseline, test questions that differ from the quiz, and the consent note.
+6. **Test haptic edge cases (P2 — experimental).** Verify these conditions before learner sessions:
+   - TalkBack enabled, application vibration disabled.
+   - TalkBack enabled, application vibration enabled.
+   - TalkBack disabled, application vibration enabled.
+   - Unsupported vibration devices (confirm clean fallback with no errors).
+   - Rapid component selection (confirm vibration cooldown prevents repeated pulses).
+   - Independent navigation with haptic feedback disabled, and confirmation that TalkBack's native vibration settings are untouched.
 
 **Finished when:** no problem that blocks a learner remains.
 
@@ -149,10 +182,22 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 1. **Arrange sessions.** Confirm testers, a teacher or guardian, and permission.
 2. **Run the comparison.** Each student uses one diagram as text and the other in the app, with diagrams and order swapped between students.
 3. **Record measures.** Note correct answers, help requests, completion, time, confidence and points of confusion.
-4. **Collect comments.** Ask what was hard, what helped and what they would change.
-5. **Improve.** Fix the most serious problems and retest them.
+4. **Evaluate optional haptic feedback (P2).** Test:
+   - TalkBack enabled with application vibration disabled vs. enabled.
+   - TalkBack disabled with application vibration enabled.
+   - Unsupported vibration devices and rapid component selection (where applicable).
+   - Ability to distinguish application-generated vibration from TalkBack system-generated feedback (record whether participants identify each correctly).
+   - User-reported confusion, discomfort, and sensory overload.
+   - Independent navigation with haptic feedback disabled.
+5. **Collect comments.** Ask what was hard, what helped and what they would change.
+6. **Improve.** Fix the most serious problems and retest them.
 
 **Finished when:** results are written down exactly as collected. Sighted-only testing is labelled preliminary.
+
+### Release acceptance criteria (haptic feedback)
+
+- Application-level haptic feedback remains **experimental (P2)** until usability testing establishes that it is both beneficial and distinguishable from TalkBack feedback.
+- If testing reveals confusion, discomfort, sensory overload, or insufficient evidence of benefit, exclude haptic feedback from the student-facing release without affecting any remaining functionality.
 
 ### Phase 9: Final version and submission
 
@@ -163,3 +208,22 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 5. **Submit.** Check the official rules, test every link and keep a backup copy.
 
 **Finished when:** the submission is received and confirmed.
+
+## Known limitations
+
+- **Browser Vibration API support:** Vibration support varies across Android browsers and devices, and unsupported devices cannot emit application-level haptics.
+- **No reliable automatic TalkBack detection:** Web apps cannot reliably detect TalkBack state automatically, so haptic behaviour cannot adapt based on auto-detection.
+- **Pattern distinguishability is unproven:** A short double-pulse vibration pattern cannot be assumed universally distinguishable from TalkBack's native vibration patterns until tested with real TalkBack users.
+- **Sensory overload and confusion risk:** Extra vibrations during screen-reader use may confuse or discomfort learners until validated in Phase 8 testing.
+- **Haptics are non-essential:** Audio and semantic HTML navigation must remain sufficient on their own.
+
+## Risk mitigation
+
+| Risk | Mitigation |
+| --- | --- |
+| Application vibration confused with TalkBack feedback | Keep haptics P2 experimental and disabled by default; offer a **"Preview vibration"** button before enabling; test distinguishability explicitly in Phase 8 |
+| Sensory overload or discomfort | Never trigger haptics on focus changes, swipes, scrolling, or passive touch exploration; trigger only on explicit component activation; collect discomfort/overload reports in Phase 8 |
+| Repeated pulses during rapid taps | Enforce a vibration cooldown to prevent excessive feedback |
+| Fragile detection or interference with TalkBack | Never rely on automatic TalkBack detection and never override or modify TalkBack's native vibration settings |
+| Unsupported vibration hardware/browsers | Provide a graceful compatibility fallback; keep all educational content accessible via audio and semantic navigation |
+| Shipping an unproven experimental feature | Keep haptics gated behind usability evidence; exclude from the student-facing release if confusion or insufficient benefit is found, with zero impact on core functionality |
