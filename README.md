@@ -1,6 +1,6 @@
 # Diagram Walkthrough
 
-Explore the relationships in a science textbook diagram independently—**offline**, in **Tamil or English** (with room to add more Indian languages), and designed **Android TalkBack-first**.
+Explore the relationships in a science textbook diagram independently—**offline**, built on a **language-independent knowledge graph** with **Tamil as the primary demonstration language**, **English scientific terminology support**, future extensibility to other Indian languages, and **Android TalkBack-first** design.
 
 > Built for the **GHCI 27 Hackathon**. See the full design and sequential 9-phase build plan in [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md).
 >
@@ -80,8 +80,8 @@ See [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md) for the ful
 - **Initial diagrams (NCERT Class 10 English-medium Science textbook; confirm figures, edition, and page numbers before extraction):**
   1. **Reflex arc** (sequential connections / chain structure)
   2. **Human blood circulation** (circular connections / loop structure)
-- **Terminology reference:** Use Tamil-medium science textbooks as optional terminology references to verify AI-generated Tamil translations, rather than as primary diagram inputs.
-- **Planned evaluation:** Compare the walkthrough against a good accessible text description with blind or low-vision Tamil students (with school or guardian permission), swapping diagrams and order between students. Track correct answers, requests for sighted help, completion, time, and confidence.
+- **Terminology reference & language approach:** Use Tamil-medium science textbooks as optional terminology references to verify AI-generated Tamil translations, rather than as primary diagram inputs. Keep the knowledge graph language-independent, with Tamil as the primary demonstration language, English scientific terminology support, and future extensibility to other Indian languages.
+- **Planned evaluation:** Compare the walkthrough against a good accessible text description with blind and low-vision Tamil-speaking students (with school or guardian permission), swapping diagrams and order between students. Track correct answers, requests for sighted help, completion, time, and confidence.
 - **Reporting rule:** Only collected results will be reported; any sighted-only testing will be clearly labelled preliminary.
 
 ## Build Plan & Team Ownership
