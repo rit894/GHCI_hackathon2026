@@ -2,7 +2,7 @@
 
 Three-person team plan · written 25 December 2026
 
-Diagram Walkthrough lets blind and low-vision Class 9–10 students follow the connections in a science diagram on their own, offline, in Tamil or English, with room to add more Indian languages. AI drafts each lesson, a teacher verifies it, and the student’s phone runs only the approved content.
+Diagram Walkthrough lets blind and low-vision Tamil-speaking Class 9–10 students follow the connections in a science diagram on their own, offline, using a language-independent knowledge graph—with Tamil as the primary demonstration language, English scientific terminology support, and future extensibility to other Indian languages. AI drafts each lesson, a teacher verifies it, and the student’s phone runs only the approved content.
 
 > **Status:** Planning and documentation only — no pipeline or student-app source code is implemented yet. Every feature listed below is a **planned** requirement. `README.md` and `docs/design-and-build-plan.md` are the primary documentation files (no separate master DOCX or individual phase documents are maintained at present).
 
@@ -41,8 +41,6 @@ Automatic checks find structural errors, not scientific ones. That is why the te
 | Revision | After a wrong answer, jumps to the connection that was missed |
 | Language | Lets the student choose approved Tamil or English before a lesson (no live AI translation) |
 | Haptic feedback (P2, experimental, planned) | Optional and off by default; short double-pulse pattern on explicit diagram component activation only, with a Preview vibration option and device fallback |
-
-Use real HTML buttons, a logical focus order, correct Tamil and English language tags, large touch targets, high contrast and resizable text.
 
 ## Accessibility requirements
 
@@ -85,9 +83,9 @@ Start with two diagrams from the NCERT Class 10 English-medium Science textbook:
 
 Confirm the figures, textbook edition and page numbers before extraction.
 
-Use Tamil-medium science textbooks as optional terminology references to verify AI-generated translations, rather than as primary diagram inputs.
+Use Tamil-medium science textbooks as optional terminology references to verify AI-generated Tamil translations, rather than as primary diagram inputs. The underlying knowledge graph (parts, directed links, and guided route) stays language-independent, with Tamil as the primary demonstration language, English scientific terminology support, and future extensibility to other Indian languages.
 
-Test with blind or low-vision Tamil students, with permission from their school or guardians. Compare the walkthrough with a good accessible text description, swapping diagrams and order between students. Record correct answers, help requests, completion, time and confidence. Report only collected results and label sighted-only testing as preliminary.
+Test with blind and low-vision Tamil-speaking students, with permission from their school or guardians. Compare the walkthrough with a good accessible text description, swapping diagrams and order between students. Record correct answers, help requests, completion, time and confidence. Report only collected results and label sighted-only testing as preliminary.
 
 ## Build order: nine phases, one after another
 
@@ -116,7 +114,9 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 
    These coordinates support responsive spatial mapping, interactive regions and visual highlighting. Coordinates are not mandatory for triggering component-selection vibration.
 3. **Run automatic checks.** Use Pydantic to reject missing fields, links to unknown parts and duplicates, and to flag isolated parts. Also flag unclear arrows and uncertain links for the teacher.
-4. **Measure accuracy.** Compare the output with the hand-written content and record missed, invented and reversed links. Report precision, recall and F1-score for links.
+4. **Measure accuracy.** Compare the output with the hand-written content and record missed, invented and reversed links. Report precision, recall and F1-score for links. As lightweight supplementary spatial evaluation metrics (not mandatory release blockers), compare extracted positions against manually annotated reference positions using:
+   - Normalised centre-point distance error for component positions.
+   - Intersection over Union (IoU) for bounding boxes where available.
 5. **Build the review page.** Show the diagram beside the extracted links, with edit, delete, add and approve controls.
 
 **Finished when:** both diagrams can be extracted, checked and corrected.
@@ -176,7 +176,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
    - Device compatibility fallback when the Vibration API is unavailable (all educational content stays accessible without vibration).
    - Vibration cooldown to prevent repeated or excessive vibrations during rapid interactions.
 
-**Finished when:** both lessons work with TalkBack in airplane mode, and any experimental haptic controls remain opt-in and non-blocking. **Hand over to Vishanth:** app link, setup steps and known problems.
+**Finished when:** both lessons work offline (airplane mode) with TalkBack compatibility, all four playback speeds (`0.75x`, `1.0x`, `1.25x`, and `1.5x`) are verified, and optional haptic feedback remains opt-in and non-blocking. **Hand over to Vishanth:** app link, setup steps and known problems.
 
 ## Vishanth: testing and submission
 
