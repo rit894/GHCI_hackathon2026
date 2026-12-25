@@ -36,6 +36,7 @@ Automatic checks find structural errors, not scientific ones. That is why the te
 | English term | Reads the scientific term in English |
 | Quiz | Asks direct, two-step, reverse and ordering questions |
 | Revision | After a wrong answer, jumps to the connection that was missed |
+|Translation |AI-powered English-to-Tamil translation
 
 Use real HTML buttons, a logical focus order, correct Tamil and English language tags, large touch targets, high contrast and resizable text.
 
@@ -52,10 +53,21 @@ Use real HTML buttons, a logical focus order, correct Tamil and English language
 
 ## Content and testing
 
-Start with the reflex arc (a chain), then human blood circulation (loops). Confirm both figures in the Tamil-medium Class 10 textbook.
 
-Test with blind or low-vision Tamil students, with permission from their school or guardians. Compare the walkthrough with a good accessible text description, swapping diagrams and order between students. Record correct answers, help requests, completion, time and confidence. Report only results you collect, and label any sighted-only testing as preliminary.
 
+Start with two diagrams from the NCERT Class 10 English-medium Science textbook:
+
+Reflex arc — demonstrates sequential connections.
+
+Human blood circulation — demonstrates circular connections and loops.
+
+Confirm the figures, textbook edition and page numbers before extraction.
+
+Use Tamil-medium science textbooks as optional terminology references to verify AI-generated translations, rather than as primary diagram inputs.
+
+Test with blind or low-vision Tamil students, with permission from their school or guardians. Compare the walkthrough with a good accessible text description, swapping diagrams and order between students.
+
+Record correct answers, help requests, completion time and confidence. Report only collected results and label sighted-only testing as preliminary.
 ## Build order: nine phases, one after another
 
 Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. There is no parallel work: each phase starts only when the one before it is finished.
