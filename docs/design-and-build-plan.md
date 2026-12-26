@@ -7,9 +7,9 @@ Three-person team plan · written 25 December 2026 · updated 26 December 2026
 Diagram Walkthrough enables blind and low-vision Tamil-speaking Class 9–10 students to independently explore, navigate, and understand the connections in a science textbook diagram, offline, using a language-independent knowledge graph—with Tamil as the primary demonstration language, English scientific terminology support, and future extensibility to other Indian languages. AI drafts each lesson, qualified human reviewers verify it, and the student’s phone runs only approved offline content.
 
 > **Repository implementation status (audited 26 December 2026):**
-> - **`main` (`a1381588`):** Documentation and GitHub workflow only (`README.md`, `docs/design-and-build-plan.md`, plus this plan’s companion `docs/GHCI_Diagram_Walkthrough_Master_Plan.docx` on the documentation PR branch).
-> - **Open PR #3 (`yashika/phases-1-3`, `6e63ea70` — not yet merged):** Phase 1 artifacts implemented (`pipeline/schemas.py`, `pipeline/validator.py`, `pipeline/hashing.py`, `lessons/glossary/ta_terms.json`, `lessons/reference/reflex_arc.{graph,en,ta}.json`, `docs/content-scope.md`, `docs/format-notes.md`, `tests/test_phase1_schema.py`). Raw NCERT scans remain local and gitignored.
-> - **Phases 2–9:** Not started. No VLM extraction runner, review UI, React/TypeScript/Vite student app, recorded audio, teacher sign-off, or learner test results exist yet.
+> - **`main` (`d734e074` → updated by this commit):** Documentation and GitHub workflow only (`README.md`, `docs/design-and-build-plan.md`, `docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`).
+> - **Open PR #3 (`yashika/phases-1-3`, `032b9126` — not yet merged):** Phase 1 artifacts implemented with `AUDIT-01`–`05` hardening applied (`32/32` pytest + `7/7` Node TypeScript hash interop groups passed): `pipeline/{__init__,hashing,schemas,validator}.py`, `shared/canonicalHash.ts`, `lessons/glossary/ta_terms.json`, `lessons/reference/reflex_arc.{graph,en,ta}.json`, `docs/{content-scope,format-notes}.md`, `tests/{test_phase1_schema.py,test_phase1_audit_regressions.py,verify_hash_interop.ts,fixtures/hash_interop_fixtures.json}`. Raw NCERT scans remain local and gitignored.
+> - **Phases 2–9:** Not started. No VLM extraction runner, DBpedia lookup script, review UI, React/TypeScript/Vite student app, recorded audio, teacher sign-off, or learner test results exist yet.
 
 ## Design principles
 
@@ -25,7 +25,7 @@ Diagram Walkthrough enables blind and low-vision Tamil-speaking Class 9–10 stu
 | --- | --- |
 | **P0 — Core requirements** | Accurate scientific relationships; human verification & approval invalidation; accessible semantic navigation; TalkBack compatibility; offline lesson access; reliable coordinate transformation wherever spatial functionality is implemented |
 | **P1 — High-value planned enhancements** | Adjustable recorded-audio playback speed (`0.75x`, `1.0x`, `1.25x`, `1.5x`); Focus Mode (highlight + surrounding dimming) for low-vision students; human-verified spatial descriptions & improved *Where am I?* orientation |
-| **P2 — Optional or experimental** | TalkBack-aware haptic feedback; optional component zoom; discretionary visual controls |
+| **P2 — Optional or experimental** | TalkBack-aware haptic feedback; optional component zoom; discretionary visual controls; DBpedia optional multilingual terminology enrichment (Wikidata alternative) |
 | **Future scope** | Mathematical graph interpretation; additional Indian languages; advanced image segmentation; sonification; additional subjects and diagrams |
 
 Mandatory scope must remain achievable before **26 December 2026, 8:00 PM IST**. New P1 and P2 proposals must not invalidate completed work or become mandatory submission blockers.
@@ -40,7 +40,7 @@ Mandatory scope must remain achievable before **26 December 2026, 8:00 PM IST**.
 6. Structured JSON knowledge graph (language-independent).
 7. Automated structural validation (`Pydantic` + graph/hash checks).
 8. Human scientific verification of every part, link, and spatial description.
-9. AI-drafted English explanations/assessments and AI-powered English-to-Tamil translation from approved links only.
+9. AI-drafted English explanations/assessments and AI-powered English-to-Tamil translation from approved links only *(optionally enriched with DBpedia/Wikidata multilingual terminology references during authoring — P2, never altering graph relationships)*.
 10. Qualified Tamil/English language verification and fluent-speaker audio recording.
 11. Approved offline lesson package (canonical hashes locked).
 12. Accessible student application (React, TypeScript, Vite, installable offline PWA).
@@ -125,6 +125,31 @@ Coordinate extraction can support optional, human-verified spatial descriptions 
   7. The scientific knowledge graph remains the primary representation of educational relationships.
   8. No live AI inference runs on the student’s device.
 
+## Optional multilingual knowledge enrichment: DBpedia (P2 — optional, planned)
+
+**Owner:** Yashika · **Alternative source:** Wikidata (if required) · **Status:** Planned optional enhancement (not yet implemented; not a mandatory submission blocker)
+
+DBpedia extracts structured information from Wikipedia across multiple language editions and can act as a **supplementary terminology and concept-enrichment source** alongside NCERT diagrams and Tamil-medium textbook references.
+
+- **Potential benefits:** Access to existing multilingual scientific terminology; reduced dependence on AI-generated translations alone; cross-language entity identification; consistent terminology across future language packs; additional contextual concept references.
+- **Proposed authoring workflow:**
+  1. Extract components and scientific relationships from the source NCERT diagram using the vision-language model.
+  2. Generate the language-independent directed JSON knowledge graph.
+  3. Identify relevant scientific entities in the graph.
+  4. Optionally retrieve multilingual terminology and relevant entity references from DBpedia (or Wikidata).
+  5. Cross-check terminology against the Tamil-medium science textbook.
+  6. Generate explanations using verified scientific content.
+  7. Obtain mandatory teacher approval.
+  8. Export the approved offline lesson package with approved terminology cached in existing language packs.
+- **Mandatory constraints & safeguards:**
+  - DBpedia is **supplementary only** — NCERT remains the primary source for diagram relationships, and Tamil-medium textbooks remain terminology references.
+  - DBpedia cannot guarantee correct or complete translations, and **not every scientific entity has a Tamil label**.
+  - Flag missing, ambiguous, or conflicting terminology for human review; preserve all human verification and approval gates.
+  - **Never** automatically insert external scientific relationships into the textbook-derived graph.
+  - Record source URIs and attribution where applicable, and verify dataset-specific licensing requirements before reusing content.
+  - **Zero runtime dependency:** DBpedia connectivity is never required during student learning; if DBpedia is unavailable during authoring, the original lesson-generation pipeline must continue functioning unchanged.
+  - **No extra infrastructure:** Do not introduce a graph database, mandatory SPARQL server, or runtime server. The directed JSON knowledge graph remains the primary internal representation.
+
 ## Responsive diagram scaling and shared coordinate convention (P0 for spatial features)
 
 **Owners:** Yashika & Divendraa · **Testing:** Vishanth
@@ -152,6 +177,7 @@ Use **one shared coordinate convention** across the AI pipeline, JSON files, and
 | Part | Choice |
 | --- | --- |
 | Lesson pipeline | Python, a vision-language model API (Gemini), `Pydantic` validation, SHA-256 content hashing |
+| Multilingual enrichment (P2, opt.) | DBpedia (or Wikidata alternative) during authoring only — cached in language packs; no graph DB, no mandatory SPARQL server, no runtime dependency |
 | Lesson data | Two-file JSON model: language-neutral `*.graph.json` (parts, component IDs, X/Y coordinates, original image dimensions or normalised coordinates, optional bounding boxes, optional spatial verification fields, directed links, guided route, `structure_review`) + one `*.<lang>.json` pack per language (labels, English term bridge, explanations, audio paths, quiz, provenance, `review`) |
 | Student app | React, TypeScript, and Vite as an installable web app (PWA) |
 | Audio playback speed (P1) | `HTMLMediaElement.playbackRate` (`0.75x`, `1.0x`, `1.25x`, `1.5x`) for recorded audio only |
@@ -189,7 +215,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 4. **Define the lesson format.** Keep parts, links, and the guided route language-neutral. Define shared coordinate conventions (top-left origin, `+x` right, `+y` down), original image dimensions (`width`, `height`), normalised component coordinates (`0..1`), optional bounding boxes (`[x1, y1, x2, y2]`), optional spatial descriptions, spatial verification status, and clear separation between scientific and spatial information. Put labels, text, audio, quiz, and review status in a separate pack per language.
 5. **Hand-write a sample.** Encode the reflex arc by hand as the reference answer for AI evaluation.
 
-**Finished when:** the format is frozen and the sample lesson passes format checks. *(Note: Phase 1 PR #3 includes `reflex_arc`, schemas, validator, hashing, glossary, and 11 unit tests; `human_blood_circulation` JSON encoding, teacher approval, and several schema-hardening fixes remain open.)*
+**Finished when:** the format is frozen and the sample lesson passes format checks. *(Note: Phase 1 PR #3 at `032b9126` includes `reflex_arc`, hardened schemas/validator/cross-language hashing, `shared/canonicalHash.ts`, glossary, and 32 passing tests + 7 TS interop groups; `human_blood_circulation` JSON encoding and teacher approval remain open.)*
 
 ### Phase 2: AI extraction and checks
 
@@ -207,6 +233,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
    - **Core mandatory metrics:** node precision and recall; directed edge precision, recall, and F1-score; missed, invented, and reversed components/links; human correction count.
    - **Supplementary spatial metrics (not mandatory release blockers):** normalised centre-point distance error for component positions, and Intersection over Union (IoU) for bounding boxes where available, compared against manually annotated reference positions.
 5. **Build the review page.** Show the diagram beside extracted links and regions, with edit, delete, add, and approve controls.
+6. **Optional DBpedia entity lookup (P2, non-blocking).** Identify relevant scientific entities and optionally retrieve candidate multilingual labels/entity URIs from DBpedia (or Wikidata) without inserting any external relationships into the graph. If DBpedia is unavailable or lacks a label, continue using the existing pipeline unchanged.
 
 **Finished when:** both primary diagrams can be extracted, checked, measured, and corrected.
 
@@ -216,7 +243,7 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 2. **Write explanations.** Draft an overview, short part text, and one sentence per link using approved links only, in English and via AI-powered English-to-Tamil translation. Also draft optional, diagram-relative spatial descriptions separately from scientific relationships, flagging uncertain directions for review.
 3. **Write the quizzes.** Prepare direct, two-step, reverse, and ordering questions, each with feedback and revisit link/part IDs.
 4. **Set the guided route.** Choose the first-time learner path for each diagram.
-5. **Approve wording and spatial descriptions.** Qualified reviewers check Tamil and English terms against textbooks, verify Tamil spatial terminology, and confirm diagram-relative directions (never confusing screen-left/right with anatomical left/right). Any later content or spatial edit cancels approval (via SHA-256 hash invalidation) until re-approved. Package approved spatial descriptions for offline use.
+5. **Approve wording, terminology, and spatial descriptions.** Qualified reviewers check Tamil and English terms against textbooks (cross-checking any optional DBpedia-retrieved labels, flagging missing/ambiguous/conflicting terms, recording source URIs, attribution, and licensing checks), verify Tamil spatial terminology, and confirm diagram-relative directions (never confusing screen-left/right with anatomical left/right). Cache only approved terminology inside language packs. Any later content or spatial edit cancels approval (via SHA-256 hash invalidation) until re-approved. Package approved spatial descriptions for offline use.
 
 **Finished when:** both primary lesson files are approved. If the teacher is delayed, hand over clearly marked dev-only drafts (`is_dev_draft_only: true`). **Hand over to Divendraa:** lesson files, diagram images (local/authorised transfer only), format notes, and approval record.
 
@@ -306,9 +333,10 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 - **Unproven haptic distinguishability & sensory risk:** A double-pulse pattern cannot be assumed universally distinguishable from TalkBack’s native vibrations until tested with real learners.
 - **Recorded audio speed scope:** `HTMLMediaElement.playbackRate` adjusts recorded lesson narration clips only, never TalkBack’s independent speech rate.
 - **Spatial metadata & overlapping regions:** VLM bounding boxes may be absent, approximate, or nested/overlapping (`relay_neuron` inside `spinal_cord`; `motor_neuron` inside `sensory_neuron`); single `(x, y)` points do not define physical boundaries.
-- **Hash portability:** Python `json.dumps` float formatting and Unicode normalisation can differ from JS `JSON.stringify`; the frontend should compare stored SHA-256 hashes rather than recomputing Python canonical JSON unless RFC 8785 JCS is adopted.
+- **Hash portability:** Naive `JS JSON.stringify` differs from Python `json.dumps` on key order, float formatting (`1.0`/`0.0`/`-0.0`/`1.5e-5`), and Unicode normalization; use `shared/canonicalHash.ts` (pushed in PR #3 at `032b9126`) matching `pipeline/hashing.py` to recompute real SHA-256 digests cleanly.
 - **Raw scan verification:** Copyrighted NCERT raw scans stay gitignored locally and cannot be visually cross-checked inside GitHub alone.
-- **No live evidence yet:** As of 26 December 2026, 08:06 IST, no teacher approvals, audio recordings, student app, or learner-study results exist in the repository.
+- **DBpedia coverage & licensing (P2, optional):** External Wikipedia-derived datasets may have missing Tamil labels, incomplete/incorrect translations, or dataset-specific licensing terms; DBpedia never replaces teacher or Tamil-medium textbook verification and is never used offline at runtime.
+- **No live evidence yet:** As of 26 December 2026, no teacher approvals, audio recordings, student app, or learner-study results exist in the repository.
 
 ## Risk mitigation
 
@@ -323,17 +351,36 @@ Yashika does phases 1–3, then Divendraa does 4–6, then Vishanth does 7–9. 
 | Misaligned overlays on resize/rotation/zoom | Single top-left normalised coordinate convention using actual rendered image dimensions and offsets; test across resolutions/orientations/zoom |
 | Label mistaken for physical component or screen vs. anatomical left/right | Require physical component region extraction, flag uncertain spatial descriptions, and require human verification before offline export |
 | Nested/overlapping boxes break Focus Mode | Render smaller boxes on top for hit-testing, keep non-colour outlines, offer Off/Low/Medium/High dimming, and keep semantic buttons primary |
-| Approval bypass or stale content hash | Reject unapproved packs in student mode; validate SHA-256 hashes in Python pipeline; fix validator cross-check (reject approved language pack paired with an unapproved graph) before student release |
-| Submission deadline risk (~12 h remaining) | Protect P0 core (2 diagrams, verified graph, semantic TalkBack app, offline cache); treat P1/P2 enhancements as non-blocking |
+| Approval bypass or stale content hash | Reject unapproved packs in student mode; validate SHA-256 hashes in Python & `shared/canonicalHash.ts` (`AUDIT-02`/`03` hardening pushed to PR #3 at `032b9126`) |
+| DBpedia inaccuracy, missing Tamil label, downtime, or relationship drift | Treat DBpedia as P2 optional authoring enrichment only; cross-check against Tamil-medium textbooks; flag missing/ambiguous/conflicting labels; never auto-insert external relationships; record URI/attribution & license; keep pipeline working when offline |
+| Submission deadline risk (~10.5 h remaining) | Protect P0 core (2 diagrams, verified graph, semantic TalkBack app, offline cache); treat P1/P2 enhancements (incl. DBpedia) as non-blocking |
 
-## Future scope: mathematical graph interpretation *(not in hackathon cycle)*
+## Future scope: mathematical graph interpretation *(not implemented in current hackathon)*
 
-Mathematical graphs require semantic and numerical metadata beyond normalised pixel coordinates. Image resizing must **never** alter underlying mathematical values; **screen/image coordinates** and **mathematical coordinates** are distinct representations.
+Extending Diagram Walkthrough to mathematical graphs is **technically feasible**, though it requires additional extraction and numerical validation beyond science textbook diagrams. **Do not implement during the current hackathon or treat it as a submission requirement.**
 
-Potential future requirements:
-- X-axis and Y-axis detection, coordinate origin, tick-mark detection, and numerical axis calibration.
-- Axis labels, units of measurement, positive/negative values, and linear vs. logarithmic scales.
-- Plotted points, curves/line segments, intersections, increasing/decreasing trends, maxima/minima, and function descriptions.
-- Accessible numerical data tables, optional sonification, and audio-based graph exploration.
+**Proposed future workflow (9 steps):**
+1. Upload a mathematical graph.
+2. Detect horizontal and vertical axes.
+3. Identify the origin, tick marks, units, and axis labels.
+4. Determine numerical scale and axis calibration.
+5. Extract plotted points, lines, curves, and intersections.
+6. Convert image positions into mathematical coordinates.
+7. Validate extracted values and mathematical relationships.
+8. Generate accessible graph descriptions.
+9. Prepare verified offline exploration and assessments.
 
-**Additional future extensions:** Additional Indian languages (e.g., Hindi, Telugu, Kannada, Malayalam — note ISO-639-2 3-letter codes for languages such as Maithili/Santali/Konkani), advanced image segmentation masks, and additional subjects/diagrams.
+**Potential learning capabilities:**
+- Explore individual plotted points, increasing/decreasing trends, intercepts, intersections, approximate maxima/minima, and relationships between variables.
+- Navigate graph segments via accessible buttons and inspect structured numerical data tables.
+- Listen to verified explanations in preferred languages, plus optional pitch-based sonification to communicate values.
+
+**Technical considerations:**
+- **Image coordinates and mathematical coordinates are distinct** — image resizing must always preserve underlying mathematical values.
+- Linear and logarithmic scales require different coordinate mappings; extracted values may be approximate and unreadable scales must be flagged as uncertain.
+- Vision-language models alone should not be assumed to provide exact numerical measurements; future implementations may combine computer vision, OCR, numerical calibration, and VLMs.
+- Human verification remains compulsory before student release.
+
+**Architectural compatibility:** Reuses the existing structured knowledge representation, multilingual language packs, human approval gates, accessible student navigation, and offline lesson delivery.
+
+**Additional future extensions:** Additional Indian languages (e.g., Hindi, Telugu, Kannada, Malayalam — note ISO-639-2 3-letter codes for languages such as Maithili, Santali, and Konkani), advanced image segmentation masks, sonification, and additional subjects/diagrams.

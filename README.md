@@ -4,7 +4,7 @@ Explore the relationships in a science textbook diagram independently—**offlin
 
 > Built for **GHCI 2026 (GHCI 27 Hackathon)** · Submission deadline: **26 December 2026, 8:00 PM IST**. See the full technical plan in [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md) and the consolidated Word document in [`docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`](docs/GHCI_Diagram_Walkthrough_Master_Plan.docx).
 >
-> **Status (26 December 2026):** On **`main`**, this repository contains documentation and GitHub workflow only. **Phase 1 implementation** (schemas, validator, hashing, Tamil glossary, reflex arc reference JSONs, and unit tests) exists in **open [PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3)** on `yashika/phases-1-3` (not yet merged). **Phases 2–9 are not started** — all student-app, audio, Focus Mode, spatial-orientation, and haptic features described below are **planned**.
+> **Status (26 December 2026):** On **`main`**, this repository contains documentation and GitHub workflow only. **Phase 1 implementation** (schemas, validator, cross-language hashing in `shared/canonicalHash.ts`, Tamil glossary, reflex arc reference JSONs, and 32 passing tests + 7 TS interop groups after `AUDIT-01`–`05` hardening at `032b9126`) exists in **open [PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3)** on `yashika/phases-1-3` (not yet merged). **Phases 2–9 are not started** — all student-app, audio, Focus Mode, spatial-orientation, DBpedia enrichment, and haptic features described below are **planned / optional**.
 
 ## Problem & Target Audience
 
@@ -31,7 +31,7 @@ Science textbook diagrams carry meaning through **arrows, direction, sequences, 
 6. Structured JSON knowledge graph (language-independent)
 7. Automated structural validation (`Pydantic` + graph/hash checks)
 8. Human scientific verification of every part, link, and spatial description
-9. AI-drafted English explanations/assessments and AI-powered English-to-Tamil translation from approved links only
+9. AI-drafted English explanations/assessments and AI-powered English-to-Tamil translation from approved links only *(optionally enriched with DBpedia/Wikidata multilingual terminology references during authoring — P2)*
 10. Qualified Tamil/English language verification and fluent-speaker audio recording
 11. Approved offline lesson package (canonical SHA-256 hashes locked)
 12. Accessible student application (React, TypeScript, Vite, installable offline PWA)
@@ -64,12 +64,14 @@ Audio and semantic HTML navigation remain primary; all educational content works
 - **Focus Mode for low-vision students (P1 — planned):** Highlights the selected component with a non-colour outline and dims surroundings (**Off / Low / Medium / High** — exact percentages tuned through usability testing, not claimed universal). Prefers lightweight SVG/CSS bounding-box overlays; no new AI segmentation model in hackathon scope. Falls back cleanly when only `(x, y)` or no spatial data exists.
 - **Spatial orientation for blind students (P1 — planned):** Optional, human-verified, on-demand diagram-relative descriptions inside *Where am I?* (bundled offline, zero live AI inference). Keeps visual position separate from scientific relationships and never confuses screen-left/right with anatomical left/right.
 - **Responsive coordinate scaling (P0 for spatial features):** Shared **top-left origin** `(0, 0)`, `+x` right, `+y` down, normalised to `[0, 1]` (`normalised_x = original_x / W`, `normalised_y = original_y / H`). Frontend maps using **actual rendered image dimensions and offsets** (`rendered_x = image_offset_x + normalised_x * rendered_image_width`), accounting for aspect ratio, padding, letterboxing, rotation, zoom, and crops. Coordinates refer to physical component regions, not just text labels.
+- **DBpedia multilingual enrichment (P2 — optional, Owner: Yashika):** Optional authoring-time lookup (Wikidata alternative) to retrieve candidate multilingual scientific terminology and entity references, cross-checked against Tamil-medium textbooks and teacher-approved before caching into existing language packs. Never injects external relationships into the NCERT-derived graph; never assumed complete for Tamil; records source URI/attribution and checks licensing; pipeline continues cleanly if unavailable; **zero runtime DBpedia calls, no graph DB, no mandatory SPARQL server.**
 
 ## Planned Tech Stack
 
 | Layer | Choice |
 | --- | --- |
 | Lesson pipeline | Python, Gemini VLM API, `Pydantic` validation, SHA-256 content hashing |
+| Multilingual enrichment (P2, opt.) | DBpedia (or Wikidata alternative) during authoring only — cached into language packs; no graph DB, no mandatory SPARQL server, no runtime dependency |
 | Lesson data | Language-neutral `*.graph.json` + one `*.<lang>.json` pack per language (labels, text, audio, quiz, provenance, review status) |
 | Student app | React, TypeScript, and Vite (installable offline PWA) |
 | Audio playback speed (P1) | `HTMLMediaElement.playbackRate` (`0.75x`, `1.0x`, `1.25x`, `1.5x`) for recorded audio clips only |
@@ -95,7 +97,7 @@ Work proceeds **sequentially across nine phases**—each phase starts after the 
 
 | Phases | Owner | Focus | Current State |
 | --- | --- | --- | --- |
-| Phases 1–3 | Yashika (`@Yashika016`) | Scope, JSON schemas & coordinates, VLM extraction & checks, verification, Tamil & English content + spatial descriptions | Phase 1 implemented in open PR #3; Phases 2–3 not started |
+| Phases 1–3 | Yashika (`@Yashika016`) | Scope, JSON schemas & coordinates, VLM extraction & checks, optional DBpedia terminology lookup (P2), verification, Tamil & English content + spatial descriptions | Phase 1 hardened in open PR #3 (`032b9126`, 32/32 tests); `human_blood_circulation` & Phases 2–3 not started |
 | Phases 4–6 | Divendraa (`@divyendrhaa`) | React/TS/Vite student app, responsive scaling, learning & *Where am I?*, Focus Mode (P1), audio speed (P1), haptics (P2), offline PWA | Not started (`divendraa/phases-4-6` behind `main`) |
 | Phases 7–9 | Vishanth (`@vishanth14`) | QA, offline/TalkBack/spatial/speed/haptics tests, learner testing, final release & submission | Not started (`vishanth/phases-7-9` behind `main`) |
 
@@ -114,10 +116,10 @@ Work proceeds **sequentially across nine phases**—each phase starts after the 
 
 ## Known Limitations & Future Scope
 
-**Key limitations:** Browser Vibration API varies by device; automatic TalkBack detection is unreliable; double-pulse haptic distinguishability is unproven; `HTMLMediaElement.playbackRate` does not adjust TalkBack’s speech rate; bounding boxes may be absent or nested/overlapping; raw NCERT scans stay gitignored locally; no teacher approvals, recorded audio, or learner-study results exist yet.
+**Key limitations:** Browser Vibration API varies by device; automatic TalkBack detection is unreliable; double-pulse haptic distinguishability is unproven; `HTMLMediaElement.playbackRate` does not adjust TalkBack’s speech rate; bounding boxes may be absent or nested/overlapping; DBpedia may lack Tamil labels, contain inaccurate translations, or carry dataset-specific license terms (never used at runtime); raw NCERT scans stay gitignored locally; no teacher approvals, recorded audio, or learner-study results exist yet.
 
 **Future scope (outside current hackathon cycle):**
-- **Mathematical graph interpretation:** Requires semantic/numerical metadata beyond pixel coordinates (X/Y axis detection, origin, ticks, calibration, labels, units, +/- values, linear/log scales, plotted points, curves, intersections, trends, maxima/minima, function descriptions, accessible data tables, optional sonification, audio graph exploration). Image resizing must never alter mathematical values.
+- **Mathematical graph interpretation (technically feasible future extension):** Follows a 9-step workflow (upload → detect axes → origin/ticks/units/labels → scale & calibration → extract points/lines/curves/intersections → image-to-math conversion → validate values → accessible descriptions → verified offline exploration & assessments). Supports exploring points, trends, intercepts/intersections, approx. maxima/minima, segment buttons, numerical tables, multilingual explanations, and optional pitch-based sonification. Image coordinates ≠ mathematical coordinates (resizing preserves math values; linear vs. log scales differ; VLMs alone are insufficient — combine CV, OCR, numerical calibration & VLMs with human verification). Reuses existing graph, language-pack, approval, accessibility, and offline architecture.
 - **Additional Indian languages** (e.g., Hindi, Telugu, Kannada, Malayalam, plus 3-letter ISO codes where needed).
 - **Advanced segmentation masks**, **sonification**, and **additional subjects/diagrams**.
 
