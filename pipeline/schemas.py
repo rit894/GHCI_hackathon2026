@@ -7,9 +7,29 @@ Separates each lesson into:
 
 from __future__ import annotations
 
+import math
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+
+_SAFE_AUDIO_REL_PATH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/\-]*$")
+
+
+def _validate_audio_file_path(value: str | None) -> str | None:
+    """Allow only safe relative POSIX audio asset paths (no traversal, absolute paths, or schemes)."""
+    if value is None:
+        return None
+    if not value or value != value.strip():
+        raise ValueError("audio_file must be a non-empty relative path without leading/trailing whitespace.")
+    if "\x00" in value or "\\" in value or ":" in value or value.startswith("/") or "//" in value:
+        raise ValueError(f"Unsafe audio_file path '{value}'. Use a relative POSIX path inside the lesson package.")
+    if any(seg in ("", ".", "..") for seg in value.split("/")):
+        raise ValueError(f"audio_file path '{value}' must not contain empty, '.' or '..' path segments.")
+    if not _SAFE_AUDIO_REL_PATH_RE.match(value):
+        raise ValueError(f"audio_file path '{value}' contains disallowed characters.")
+    return value
 
 
 SCHEMA_VERSION = "1.0"
@@ -77,9 +97,18 @@ class DiagramPart(BaseModel):
 
     @model_validator(mode="after")
     def validate_bbox_shape(self) -> DiagramPart:
+        # AUDIT-01: enforce paired X and Y coordinates and finite values.
+        if (self.x is None) != (self.y is None):
+            raise ValueError(
+                f"Part '{self.id}' must provide both x and y coordinates together, or leave both null."
+            )
+        if self.x is not None and (not math.isfinite(self.x) or not math.isfinite(self.y)):  # type: ignore[arg-type]
+            raise ValueError(f"Part '{self.id}' coordinates must be finite numbers (got x={self.x}, y={self.y}).")
         if self.bbox is not None:
             if len(self.bbox) != 4:
                 raise ValueError(f"Part '{self.id}' bbox must have exactly 4 numbers [x1, y1, x2, y2].")
+            if not all(math.isfinite(v) for v in self.bbox):
+                raise ValueError(f"Part '{self.id}' bbox values must be finite numbers (got {self.bbox}).")
             x1, y1, x2, y2 = self.bbox
             if x2 <= x1 or y2 <= y1:
                 raise ValueError(
@@ -145,7 +174,15 @@ class DiagramGraph(BaseModel):
 
     @model_validator(mode="after")
     def validate_graph_integrity(self) -> DiagramGraph:
-        # 1. Duplicate part IDs
+        # 1. Image dimensions check for pixel mode (AUDIT-01)
+        if self.image.coordinate_mode == "pixel" and (
+            self.image.width is None or self.image.height is None
+        ):
+            raise ValueError(
+                "Pixel coordinate_mode requires both positive image.width and image.height."
+            )
+
+        # 2. Duplicate part IDs & coordinates
         part_ids: set[str] = set()
         for part in self.parts:
             if part.id in part_ids:
@@ -153,7 +190,7 @@ class DiagramGraph(BaseModel):
             part_ids.add(part.id)
             self._validate_part_coordinates(part)
 
-        # 2. Duplicate link IDs and unknown part references
+        # 3. Duplicate link IDs and unknown part references
         link_map: dict[str, DiagramLink] = {}
         for link in self.links:
             if link.id in link_map:
@@ -168,7 +205,7 @@ class DiagramGraph(BaseModel):
                 )
             link_map[link.id] = link
 
-        # 3. Guided route references and continuity
+        # 4. Guided route references, required links, uniqueness, and continuity (AUDIT-01)
         route_parts = self.guided_route.part_ids
         route_links = self.guided_route.link_ids
         for pid in route_parts:
@@ -178,7 +215,31 @@ class DiagramGraph(BaseModel):
             if lid not in link_map:
                 raise ValueError(f"guided_route references unknown link ID '{lid}'.")
 
-        if route_links and len(route_parts) >= 2:
+        if not route_parts:
+            if route_links:
+                raise ValueError("guided_route cannot specify link_ids when part_ids is empty.")
+            if self.guided_route.is_cycle:
+                raise ValueError("guided_route cannot set is_cycle=True when part_ids is empty.")
+        elif len(route_parts) == 1:
+            if self.guided_route.is_cycle:
+                if len(route_links) != 1:
+                    raise ValueError(
+                        "Single-part cyclic guided_route requires exactly 1 self-loop link_id."
+                    )
+                link = link_map[route_links[0]]
+                if link.from_part_id != route_parts[0] or link.to_part_id != route_parts[0]:
+                    raise ValueError(
+                        f"Single-part cyclic guided_route link '{link.id}' must loop on '{route_parts[0]}'."
+                    )
+            elif route_links:
+                raise ValueError(
+                    "Single-part non-cyclic guided_route cannot include link_ids."
+                )
+        else:
+            if len(route_parts) != len(set(route_parts)):
+                raise ValueError(
+                    "guided_route part_ids must not repeat parts; represent cycles with unique parts and is_cycle=True."
+                )
             expected_links = len(route_parts) if self.guided_route.is_cycle else len(route_parts) - 1
             if len(route_links) != expected_links:
                 raise ValueError(
@@ -244,6 +305,11 @@ class OverviewText(BaseModel):
     part_count_text: str = Field(..., min_length=1)
     audio_file: str | None = None
 
+    @field_validator("audio_file")
+    @classmethod
+    def check_audio_path(cls, value: str | None) -> str | None:
+        return _validate_audio_file_path(value)
+
 
 class LocalizedPart(BaseModel):
     """Text and audio reference for one diagram part in a single language."""
@@ -253,6 +319,11 @@ class LocalizedPart(BaseModel):
     explanation: str = Field(..., min_length=1)
     audio_file: str | None = None
 
+    @field_validator("audio_file")
+    @classmethod
+    def check_audio_path(cls, value: str | None) -> str | None:
+        return _validate_audio_file_path(value)
+
 
 class LocalizedLink(BaseModel):
     """Text and audio reference for one directed link in a single language."""
@@ -260,6 +331,11 @@ class LocalizedLink(BaseModel):
     label: str = Field(..., min_length=1)
     explanation: str = Field(..., min_length=1)
     audio_file: str | None = None
+
+    @field_validator("audio_file")
+    @classmethod
+    def check_audio_path(cls, value: str | None) -> str | None:
+        return _validate_audio_file_path(value)
 
 
 class QuizOption(BaseModel):
@@ -284,6 +360,11 @@ class QuizItem(BaseModel):
     revisit_part_id: str | None = None
     audio_file: str | None = None
 
+    @field_validator("audio_file")
+    @classmethod
+    def check_audio_path(cls, value: str | None) -> str | None:
+        return _validate_audio_file_path(value)
+
     @model_validator(mode="after")
     def validate_question_shape(self) -> QuizItem:
         if self.question_type == "ordering":
@@ -291,7 +372,23 @@ class QuizItem(BaseModel):
                 raise ValueError(
                     f"Ordering quiz item '{self.id}' requires at least 2 part IDs in expected_order."
                 )
+            if len(self.expected_order) != len(set(self.expected_order)):
+                raise ValueError(
+                    f"Ordering quiz item '{self.id}' expected_order must not contain duplicate part IDs."
+                )
+            if self.options:
+                raise ValueError(
+                    f"Ordering quiz item '{self.id}' must not populate unused options field."
+                )
+            if self.correct_option_id is not None:
+                raise ValueError(
+                    f"Ordering quiz item '{self.id}' must leave unused correct_option_id as null."
+                )
         else:
+            if self.expected_order:
+                raise ValueError(
+                    f"Quiz item '{self.id}' ({self.question_type}) must not populate unused expected_order field."
+                )
             opt_ids = [o.id for o in self.options]
             if len(opt_ids) < 2:
                 raise ValueError(

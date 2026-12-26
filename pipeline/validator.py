@@ -60,10 +60,57 @@ def validate_graph(graph: DiagramGraph) -> ValidationReport:
     adjacency: dict[str, list[str]] = {pid: [] for pid in part_ids}
     total_degree: dict[str, int] = {pid: 0 for pid in part_ids}
 
+    seen_semantic_edges: dict[tuple[str, str, str], str] = {}
+    seen_directed_pairs: dict[tuple[str, str], str] = {}
     for link in graph.links:
         adjacency[link.from_part_id].append(link.to_part_id)
         total_degree[link.from_part_id] += 1
         total_degree[link.to_part_id] += 1
+
+        # AUDIT-04: reject duplicate semantic edges; warn on parallel different-type edges and self-loops.
+        sem_key = (link.from_part_id, link.to_part_id, link.relation_type)
+        if sem_key in seen_semantic_edges:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="DUPLICATE_SEMANTIC_LINK",
+                    target_id=link.id,
+                    message=(
+                        f"Link '{link.id}' duplicates '{seen_semantic_edges[sem_key]}' "
+                        f"({link.from_part_id} --[{link.relation_type}]--> {link.to_part_id})."
+                    ),
+                )
+            )
+        else:
+            seen_semantic_edges[sem_key] = link.id
+            pair_key = (link.from_part_id, link.to_part_id)
+            if pair_key in seen_directed_pairs:
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="PARALLEL_LINK",
+                        target_id=link.id,
+                        message=(
+                            f"Link '{link.id}' shares the same direction as '{seen_directed_pairs[pair_key]}' "
+                            f"({link.from_part_id} -> {link.to_part_id}) with a different relation_type."
+                        ),
+                    )
+                )
+            else:
+                seen_directed_pairs[pair_key] = link.id
+
+        if link.from_part_id == link.to_part_id:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="SELF_LOOP_LINK",
+                    target_id=link.id,
+                    message=(
+                        f"Link '{link.id}' is a self-loop on '{link.from_part_id}'. "
+                        "Confirm whether this is scientifically intended."
+                    ),
+                )
+            )
 
         if link.needs_attention:
             issues.append(
@@ -312,8 +359,45 @@ def validate_language_pack(pack: LanguagePack, graph: DiagramGraph | None = None
                             message=f"Quiz item '{item.id}' expected_order contains unknown part '{pid}'.",
                         )
                     )
+            if item.question_type == "ordering" and len(item.expected_order) >= 2:
+                directed_pairs = {(l.from_part_id, l.to_part_id) for l in graph.links}
+                for src, dst in zip(item.expected_order, item.expected_order[1:]):
+                    if src in graph_part_ids and dst in graph_part_ids and (src, dst) not in directed_pairs:
+                        issues.append(
+                            ValidationIssue(
+                                severity="warning",
+                                code="ORDERING_STEP_NOT_LINKED",
+                                target_id=item.id,
+                                message=(
+                                    f"Quiz item '{item.id}' ordering step '{src}' -> '{dst}' "
+                                    "has no direct link in the graph."
+                                ),
+                            )
+                        )
 
+        # AUDIT-02: enforce mandatory human graph approval & hash integrity on approved packs.
         graph_hash = compute_graph_hash(graph)
+        if pack.review.status == "approved":
+            if graph.structure_review.status != "approved":
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        code="GRAPH_NOT_APPROVED",
+                        message=(
+                            f"Approved language pack '{pack.language}' cannot be paired with "
+                            f"unapproved graph (status='{graph.structure_review.status}')."
+                        ),
+                    )
+                )
+            elif graph.structure_review.content_hash != graph_hash:
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        code="STALE_STRUCTURE_APPROVAL",
+                        message="Linked graph was modified after teacher approval. Re-approval is required.",
+                    )
+                )
+
         if pack.linked_graph_hash and pack.linked_graph_hash != graph_hash:
             severity = "error" if pack.review.status == "approved" else "warning"
             issues.append(
@@ -324,13 +408,25 @@ def validate_language_pack(pack: LanguagePack, graph: DiagramGraph | None = None
                 )
             )
         elif not pack.linked_graph_hash:
+            severity = "error" if pack.review.status == "approved" else "warning"
             issues.append(
                 ValidationIssue(
-                    severity="warning",
+                    severity=severity,
                     code="MISSING_LINKED_GRAPH_HASH",
                     message="Language pack is missing linked_graph_hash.",
                 )
             )
+    elif pack.review.status == "approved":
+        issues.append(
+            ValidationIssue(
+                severity="warning",
+                code="GRAPH_REQUIRED_FOR_APPROVAL_CHECK",
+                message=(
+                    f"Language pack '{pack.language}' is marked approved, but no graph was supplied "
+                    "to verify graph approval and linked_graph_hash."
+                ),
+            )
+        )
 
     present_quiz_types = {q.question_type for q in pack.quiz}
     for qtype in REQUIRED_QUIZ_TYPES:
