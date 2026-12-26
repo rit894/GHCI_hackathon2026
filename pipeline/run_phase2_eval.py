@@ -98,11 +98,14 @@ def main() -> int:
             print(f"[FAIL] {mod} ({kind}): {exc}")
             continue
 
-        _save_graph(extracted, DRAFTS_DIR / f"{mod}.raw_ai.graph.json")
-        save_eval_report(eval_report, EVAL_DIR / f"{mod}.initial_ai_raw.eval.json")
+        safe_model = "".join(ch if ch.isalnum() or ch in ".-_" else "_" for ch in model_name)
+        draft_out = DRAFTS_DIR / f"{mod}.{safe_model}.p{PROMPT_VERSION}.raw_ai.graph.json"
+        eval_out = EVAL_DIR / f"{mod}.{safe_model}.p{PROMPT_VERSION}.initial_ai_raw.eval.json"
+        _save_graph(extracted, draft_out)
+        save_eval_report(eval_report, eval_out)
         print(
             f"[OK] {mod}: valid={report.valid} errors={report.error_count} "
-            f"warnings={report.warning_count} saved eval report to data/sample_eval/"
+            f"warnings={report.warning_count} saved {eval_out.name}"
         )
     return 0
 

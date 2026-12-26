@@ -299,12 +299,21 @@ def test_local_review_app_edit_reset_and_audit10_gate(tmp_path: Path) -> None:
     assert store.resolve_image_path("../.env") is None
     assert store.resolve_image_path("/etc/passwd") is None
 
+    # Missing source image reports SOURCE_IMAGE_NOT_FOUND_LOCAL cleanly
+    missing_store = ReviewStore(graph_file, image_dir=tmp_path)
+    _, _, missing_meta = missing_store.load()
+    assert missing_meta["image_available"] is False
+    assert missing_meta["image_check"]["code"] == "SOURCE_IMAGE_NOT_FOUND_LOCAL"
+    assert missing_meta["image_check"]["severity"] == "warning"
+
     # 2. Rendered HTML & escaping check (always runs offline)
     from pipeline.review_app import _render_html
 
     rendered = _render_html('pos<script>"\'')
     assert "pos&lt;script&gt;&quot;&#x27;" in rendered
     assert "<script>\"'" not in rendered
+    assert 'id="imgMissing"' in rendered
+    assert "Source image not found locally (" in rendered
 
     # 3. HTTP server smoke check (bypassing any HTTP_PROXY env var for localhost)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -445,8 +454,10 @@ def test_audit17_needs_review_invalidates_linked_approved_pack() -> None:
     "exc,expected_kind",
     [
         (RuntimeError("401 API_KEY_INVALID"), "invalid_api_key"),
+        (RuntimeError("404 NOT_FOUND model unavailable"), "model_not_found"),
         (RuntimeError("429 RESOURCE_EXHAUSTED quota exceeded"), "quota_exceeded"),
         (TimeoutError("request timed out"), "network_or_timeout"),
+        (type("ReadTimeout", (Exception,), {})(""), "network_or_timeout"),
         (ConnectionError("network unreachable"), "network_or_timeout"),
     ],
 )
@@ -487,3 +498,28 @@ def test_audit18_bad_vlm_payload_handling(tmp_path: Path, bad_output: str, expec
     with pytest.raises(ExtractionError) as raised:
         extract_science_diagram(img_path, diagram_id="bad_json", vlm_caller=lambda **_: bad_output)
     assert raised.value.kind == expected_kind
+
+
+def test_invalid_guided_route_falls_back_to_empty_draft_route(tmp_path: Path) -> None:
+    img_path = tmp_path / "loop.png"
+    Image.new("RGB", (100, 100), (255, 255, 255)).save(img_path, format="PNG")
+    payload = json.dumps({
+        "diagram_type": "loop",
+        "parts": [
+            {"id": "a", "x": 0.2, "y": 0.2, "role": "node"},
+            {"id": "b", "x": 0.8, "y": 0.8, "role": "node"},
+        ],
+        "links": [
+            {"id": "l1", "from_part_id": "a", "to_part_id": "b", "relation_type": "flows_to"},
+            {"id": "l2", "from_part_id": "b", "to_part_id": "a", "relation_type": "returns_to"},
+        ],
+        # Invalid cycle route: repeated part 'a'
+        "guided_route": {"part_ids": ["a", "b", "a"], "link_ids": ["l1", "l2"], "is_cycle": True},
+    })
+    graph, report = extract_science_diagram(img_path, diagram_id="loop_test", vlm_caller=lambda **_: payload)
+    assert graph.structure_review.status == "draft"
+    assert graph.guided_route.part_ids == []
+    assert graph.guided_route.link_ids == []
+    assert "guided_route rejected" in graph.structure_review.notes
+    assert len(graph.parts) == 2 and len(graph.links) == 2
+    assert report.valid is True

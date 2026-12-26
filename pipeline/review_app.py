@@ -51,6 +51,12 @@ class ReviewStore:
         if img_path is not None:
             issue = verify_source_image_checksum(graph, img_path)
             image_check = issue.model_dump() if issue is not None else {"severity": "info", "code": "IMAGE_SHA256_OK", "message": "Source image SHA-256 verified."}
+        else:
+            image_check = {
+                "severity": "warning",
+                "code": "SOURCE_IMAGE_NOT_FOUND_LOCAL",
+                "message": f"Local source image '{graph.image.filename}' not found in the selected image directory.",
+            }
         return graph, report, {"image_available": img_path is not None, "image_check": image_check}
 
     def resolve_image_path(self, filename: str) -> Path | None:
@@ -165,6 +171,7 @@ def _render_html(diagram_id: str) -> str:
       <div class="img-wrap" id="imgWrap">
         <img id="diagramImg" alt="Source textbook diagram" />
         <svg id="overlay" viewBox="0 0 1 1" preserveAspectRatio="none"></svg>
+        <div id="imgMissing" style="display:none;padding:24px;text-align:center;color:#92400e;background:#fef3c7;border:1px dashed #d97706;border-radius:6px;font-size:13px;"></div>
       </div>
       <div class="item-list" id="summaryList"></div>
     </div>
@@ -191,6 +198,7 @@ const feedbackEl = document.getElementById("feedback");
 const overlayEl = document.getElementById("overlay");
 const summaryList = document.getElementById("summaryList");
 const imgEl = document.getElementById("diagramImg");
+const imgMissingEl = document.getElementById("imgMissing");
 
 function esc(s) {{
   return String(s)
@@ -239,9 +247,19 @@ function renderState(data) {{
   statusBadge.textContent = g.structure_review.status;
   statusBadge.className = "badge" + (g.structure_review.status === "approved" ? " approved" : "");
   if (data.image_available) {{
+    imgEl.style.display = "block";
     imgEl.src = "/api/image?t=" + Date.now();
+    overlayEl.style.display = "block";
+    imgMissingEl.style.display = "none";
+  }} else {{
+    imgEl.removeAttribute("src");
+    imgEl.style.display = "none";
+    overlayEl.style.display = "none";
+    imgMissingEl.style.display = "block";
+    imgMissingEl.textContent = "Source image not found locally (" + g.image.filename + ").";
   }}
   drawOverlay(g);
+  if (!data.image_available) overlayEl.innerHTML = "";
   const allIssues = [...(data.report.issues || [])];
   if (data.image_check) allIssues.push(data.image_check);
   issuesEl.innerHTML = allIssues.map(i => `<li class="${{i.severity==="error"?"err":(i.severity==="warning"?"warn":"info")}}">[${{esc(i.severity)}}] <strong>${{esc(i.code)}}</strong>: ${{esc(i.message)}}</li>`).join("");

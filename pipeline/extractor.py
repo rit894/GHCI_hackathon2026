@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -39,6 +40,7 @@ from .validator import LOW_CONFIDENCE_THRESHOLD, validate_graph
 ExtractionErrorKind = Literal[
     "missing_api_key",
     "invalid_api_key",
+    "model_not_found",
     "quota_exceeded",
     "network_or_timeout",
     "malformed_json",
@@ -65,9 +67,11 @@ def classify_api_exception(exc: Exception) -> ExtractionError:
     upper = raw_msg.upper()
     if any(tok in upper for tok in ("API_KEY_INVALID", "INVALID API KEY", "401", "UNAUTHENTICATED", "PERMISSION_DENIED", "403")):
         return ExtractionError("invalid_api_key", "Gemini API key was rejected (invalid or unauthorized). Check local .env.")
+    if any(tok in upper for tok in ("404", "NOT_FOUND", "NO LONGER AVAILABLE")):
+        return ExtractionError("model_not_found", "Configured GEMINI_MODEL was not found or is unavailable for this API key.")
     if any(tok in upper for tok in ("429", "RESOURCE_EXHAUSTED", "QUOTA", "RATE LIMIT")):
         return ExtractionError("quota_exceeded", "Gemini API quota or rate limit exceeded. Wait and retry later.")
-    if any(tok in upper for tok in ("TIMEOUT", "DEADLINE_EXCEEDED", "CONNECTION", "503", "504", "UNAVAILABLE")):
+    if any(tok in upper for tok in ("TIMEOUT", "DEADLINE_EXCEEDED", "CONNECTION", "503", "504", "UNAVAILABLE")) or "TIMEOUT" in exc.__class__.__name__.upper():
         return ExtractionError("network_or_timeout", "Gemini API request timed out or was temporarily unavailable.")
     return ExtractionError("unexpected_api_error", f"Gemini API call failed ({exc.__class__.__name__}).")
 
@@ -125,8 +129,9 @@ class VLMCaller(Protocol):
 
 def load_gemini_settings(env_path: Path | None = None) -> tuple[str, str]:
     """Load GEMINI_API_KEY and GEMINI_MODEL from .env / environment without hardcoding."""
-    if env_path is not None and env_path.is_file():
-        load_dotenv(env_path, override=False)
+    if env_path is not None:
+        if env_path.is_file():
+            load_dotenv(env_path, override=False)
     else:
         load_dotenv(override=False)
 
@@ -145,7 +150,11 @@ def load_gemini_settings(env_path: Path | None = None) -> tuple[str, str]:
     return api_key, model_name
 
 
-def make_gemini_vlm_caller(env_path: Path | None = None, timeout_ms: int = 60_000) -> VLMCaller:
+def make_gemini_vlm_caller(
+    env_path: Path | None = None,
+    timeout_ms: int = 120_000,
+    max_retries: int = 1,
+) -> VLMCaller:
     """Create a live google-genai VLM caller using environment credentials."""
     api_key, model_name = load_gemini_settings(env_path)
     from google import genai
@@ -161,19 +170,31 @@ def make_gemini_vlm_caller(env_path: Path | None = None, timeout_ms: int = 60_00
         user_prompt: str,
         response_schema: dict[str, Any],
     ) -> str:
-        response = client.models.generate_content(
-            model=model_name,
-            contents=[
-                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                user_prompt,
-            ],
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                response_mime_type="application/json",
-                response_schema=response_schema,
-            ),
-        )
-        return (response.text or "").strip()
+        last_exc: Exception | None = None
+        for attempt in range(max_retries + 1):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=[
+                        types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                        user_prompt,
+                    ],
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        response_mime_type="application/json",
+                        response_schema=response_schema,
+                    ),
+                )
+                return (response.text or "").strip()
+            except Exception as exc:
+                last_exc = exc
+                classified = classify_api_exception(exc)
+                if classified.kind == "network_or_timeout" and attempt < max_retries:
+                    time.sleep(2.0)
+                    continue
+                raise
+        assert last_exc is not None
+        raise last_exc
 
     return _call
 
@@ -275,6 +296,8 @@ def extract_science_diagram(
             )
         )
 
+    review_notes = "AI-extracted draft awaiting human teacher verification (never auto-approved)."
+    route_to_use = draft.guided_route
     try:
         graph = DiagramGraph(
             schema_version=SCHEMA_VERSION,
@@ -291,21 +314,59 @@ def extract_science_diagram(
             ),
             parts=parts,
             links=links,
-            guided_route=draft.guided_route,
+            guided_route=route_to_use,
             structure_review=StructureReview(
                 status="draft",
                 reviewer_name=None,
                 reviewed_at=None,
-                notes="AI-extracted draft awaiting human teacher verification (never auto-approved).",
+                notes=review_notes,
                 content_hash="",
             ),
         )
     except ValidationError as exc:
         first = exc.errors()[0]["msg"] if exc.errors() else str(exc)
-        raise ExtractionError(
-            "schema_validation_failed",
-            f"Extracted graph rejected by structural integrity check: {first}",
-        ) from exc
+        if "guided_route" not in first:
+            raise ExtractionError(
+                "schema_validation_failed",
+                f"Extracted graph rejected by structural integrity check: {first}",
+            ) from exc
+        # Keep valid AI parts/links as an unapproved draft rather than discarding the entire run;
+        # approval stays blocked until a human sets a valid guided_route.
+        review_notes = (
+            f"AI-extracted draft awaiting human teacher verification. "
+            f"AI guided_route rejected by validator ({first}); human must define a valid route before approval."
+        )
+        try:
+            graph = DiagramGraph(
+                schema_version=SCHEMA_VERSION,
+                content_kind="science_diagram",
+                diagram_id=diagram_id,
+                diagram_type=draft.diagram_type,
+                source=source or SourceInfo(),
+                image=ImageMetadata(
+                    filename=prep.path.name,
+                    width=prep.width,
+                    height=prep.height,
+                    coordinate_mode="normalized",
+                    sha256=prep.sha256,
+                ),
+                parts=parts,
+                links=links,
+                guided_route=GuidedRoute(part_ids=[], link_ids=[], is_cycle=False),
+                structure_review=StructureReview(
+                    status="draft",
+                    reviewer_name=None,
+                    reviewed_at=None,
+                    notes=review_notes,
+                    content_hash="",
+                ),
+            )
+        except ValidationError as retry_exc:
+            retry_first = retry_exc.errors()[0]["msg"] if retry_exc.errors() else str(retry_exc)
+            raise ExtractionError(
+                "schema_validation_failed",
+                f"Extracted graph rejected by structural integrity check: {retry_first}",
+            ) from retry_exc
 
     graph.structure_review.content_hash = compute_graph_hash(graph)
     report = validate_graph(graph)
