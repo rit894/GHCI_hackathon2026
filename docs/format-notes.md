@@ -50,6 +50,7 @@ To add another Indian language later (`hi`, `te`, `kn`, `ml`), add `<diagram_id>
 - Each part entry holds `label`, `english_term` (for the English-term button in Tamil mode), `explanation`, safe relative `audio_file` (`AUDIT-05`), and optional P1 `spatial_description`.
 - **`quiz`**: supports `direct`, `two_step`, `reverse`, and `ordering`, with strict unused-field rules (`AUDIT-05`) and mandatory `revisit_link_id` or `revisit_part_id`.
 - **`review`**: `status` (`"draft" | "in_review" | "approved"`), `is_dev_draft_only` (`true` unless approved), `approved_by`, `approved_at`, `terminology_reference`, `content_hash`.
+  *(Note on status names — `AUDIT-17`: graphs use **`"draft" | "needs_review" | "approved"`** in `structure_review.status`; language packs use **`"draft" | "in_review" | "approved"`** in `review.status`. Whenever a graph is edited in `review_app.py`, `structure_review.status` resets to `"needs_review"` AND its hash changes, so any previously linked approved language pack fails both `GRAPH_NOT_APPROVED` and `GRAPH_HASH_MISMATCH` in Python and `verifyLanguagePackApproval()` in TypeScript.)*
 
 ## 6. Cross-Language Safety Rules (Phases 4–6)
 

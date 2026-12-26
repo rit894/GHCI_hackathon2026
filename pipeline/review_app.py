@@ -193,7 +193,12 @@ const summaryList = document.getElementById("summaryList");
 const imgEl = document.getElementById("diagramImg");
 
 function esc(s) {{
-  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  return String(s)
+    .replace(/&/g,"&amp;")
+    .replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;")
+    .replace(/'/g,"&#39;");
 }}
 
 function drawOverlay(graph) {{
@@ -209,14 +214,14 @@ function drawOverlay(graph) {{
 
   let svg = "";
   for (const b of boxes) {{
-    const [x1,y1,x2,y2] = b.bbox;
+    const [x1,y1,x2,y2] = b.bbox.map(Number);
     const stroke = b.flag ? "#d97706" : "#2563eb";
     svg += `<rect x="${{x1}}" y="${{y1}}" width="${{x2-x1}}" height="${{y2-y1}}" fill="none" stroke="${{stroke}}" stroke-width="0.006" />`;
   }}
   for (const it of items) {{
     if (typeof it.x === "number" && typeof it.y === "number") {{
       const fill = it.flag ? "#d97706" : "#dc2626";
-      svg += `<circle cx="${{it.x}}" cy="${{it.y}}" r="0.01" fill="${{fill}}" stroke="#fff" stroke-width="0.003"><title>${{esc(it.id)}}</title></circle>`;
+      svg += `<circle cx="${{Number(it.x)}}" cy="${{Number(it.y)}}" r="0.01" fill="${{fill}}" stroke="#fff" stroke-width="0.003"><title>${{esc(it.id)}}</title></circle>`;
     }}
   }}
   overlayEl.innerHTML = svg;

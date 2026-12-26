@@ -191,6 +191,17 @@ for (const mod of modules) {
 
   // Approved pack paired with unapproved draft graph -> MUST fail (AUDIT-02)
   assert.equal(await verifyLanguagePackApproval(approvedEn, graph), false, `${mod.name}: approved EN passed with draft graph`);
+
+  // AUDIT-17: Edited graph with status 'needs_review' MUST fail both graph & pack approval
+  const needsReviewGraph = structuredClone(approvedGraph);
+  needsReviewGraph.structure_review = {
+    ...needsReviewGraph.structure_review,
+    status: "needs_review",
+    reviewer_name: null,
+    reviewed_at: null,
+  };
+  assert.equal(await verifyGraphApproval(needsReviewGraph), false, `${mod.name}: needs_review graph passed approval`);
+  assert.equal(await verifyLanguagePackApproval(approvedEn, needsReviewGraph), false, `${mod.name}: approved EN passed with needs_review graph`);
   passed++;
 }
 

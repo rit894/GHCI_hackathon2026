@@ -2,17 +2,20 @@
 
 Reads GEMINI_API_KEY and GEMINI_MODEL from environment / .env (never hardcoded).
 Supports injecting a mock client function for deterministic offline tests.
+Handles missing/invalid API keys, quota limits, network/timeout errors, malformed JSON,
+missing fields, and unexpected/invalid relationships cleanly via ExtractionError (AUDIT-18).
 All extracted outputs remain strictly status='draft' (never auto-approved).
 """
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import Any, Literal, Protocol
 
 from dotenv import load_dotenv
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from .hashing import compute_graph_hash
 from .image_prep import PreparedImage, prepare_image
@@ -31,6 +34,42 @@ from .schemas import (
     ValidationReport,
 )
 from .validator import LOW_CONFIDENCE_THRESHOLD, validate_graph
+
+
+ExtractionErrorKind = Literal[
+    "missing_api_key",
+    "invalid_api_key",
+    "quota_exceeded",
+    "network_or_timeout",
+    "malformed_json",
+    "schema_validation_failed",
+    "unexpected_api_error",
+]
+
+
+class ExtractionError(RuntimeError):
+    """Structured error raised when live or mocked VLM extraction fails cleanly."""
+
+    def __init__(self, kind: ExtractionErrorKind, message: str) -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+def classify_api_exception(exc: Exception) -> ExtractionError:
+    """Map provider/network exceptions into clear, secret-free ExtractionError values."""
+    if isinstance(exc, ExtractionError):
+        return exc
+    if isinstance(exc, (TimeoutError, ConnectionError, OSError)):
+        return ExtractionError("network_or_timeout", f"Network or timeout error calling Gemini API: {exc.__class__.__name__}.")
+    raw_msg = str(exc)
+    upper = raw_msg.upper()
+    if any(tok in upper for tok in ("API_KEY_INVALID", "INVALID API KEY", "401", "UNAUTHENTICATED", "PERMISSION_DENIED", "403")):
+        return ExtractionError("invalid_api_key", "Gemini API key was rejected (invalid or unauthorized). Check local .env.")
+    if any(tok in upper for tok in ("429", "RESOURCE_EXHAUSTED", "QUOTA", "RATE LIMIT")):
+        return ExtractionError("quota_exceeded", "Gemini API quota or rate limit exceeded. Wait and retry later.")
+    if any(tok in upper for tok in ("TIMEOUT", "DEADLINE_EXCEEDED", "CONNECTION", "503", "504", "UNAVAILABLE")):
+        return ExtractionError("network_or_timeout", "Gemini API request timed out or was temporarily unavailable.")
+    return ExtractionError("unexpected_api_error", f"Gemini API call failed ({exc.__class__.__name__}).")
 
 
 class SciencePartDraft(BaseModel):
@@ -94,23 +133,25 @@ def load_gemini_settings(env_path: Path | None = None) -> tuple[str, str]:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     model_name = os.environ.get("GEMINI_MODEL", "").strip()
     if not api_key:
-        raise RuntimeError(
-            "GEMINI_API_KEY is not set. Add it locally to .env (never commit .env to Git)."
+        raise ExtractionError(
+            "missing_api_key",
+            "GEMINI_API_KEY is not set. Add it locally to .env (never commit .env to Git).",
         )
     if not model_name:
-        raise RuntimeError(
-            "GEMINI_MODEL is not set. Set your active Gemini vision-language model ID in .env."
+        raise ExtractionError(
+            "missing_api_key",
+            "GEMINI_MODEL is not set. Set your active Gemini vision-language model ID in .env.",
         )
     return api_key, model_name
 
 
-def make_gemini_vlm_caller(env_path: Path | None = None) -> VLMCaller:
+def make_gemini_vlm_caller(env_path: Path | None = None, timeout_ms: int = 60_000) -> VLMCaller:
     """Create a live google-genai VLM caller using environment credentials."""
     api_key, model_name = load_gemini_settings(env_path)
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=timeout_ms))
 
     def _call(
         *,
@@ -137,6 +178,26 @@ def make_gemini_vlm_caller(env_path: Path | None = None) -> VLMCaller:
     return _call
 
 
+def _parse_json_draft(raw_json: str, model_cls: type[BaseModel]) -> Any:
+    """Parse VLM JSON strictly into a Pydantic model, classifying malformed/invalid outputs."""
+    if not raw_json or not raw_json.strip():
+        raise ExtractionError("malformed_json", "Gemini returned an empty response instead of JSON.")
+    try:
+        parsed = json.loads(raw_json)
+    except json.JSONDecodeError as exc:
+        raise ExtractionError("malformed_json", f"Gemini response was not valid JSON: {exc.msg}.") from exc
+    if not isinstance(parsed, dict):
+        raise ExtractionError("malformed_json", "Gemini JSON response must be a top-level object.")
+    try:
+        return model_cls.model_validate(parsed)
+    except ValidationError as exc:
+        first = exc.errors()[0]["msg"] if exc.errors() else str(exc)
+        raise ExtractionError(
+            "schema_validation_failed",
+            f"Gemini output failed schema validation ({len(exc.errors())} error(s)): {first}",
+        ) from exc
+
+
 def extract_science_diagram(
     image_path: Path,
     *,
@@ -158,14 +219,18 @@ def extract_science_diagram(
     prep = prepared_image or prepare_image(image_path)
     caller = vlm_caller or make_gemini_vlm_caller(env_path)
 
-    raw_json = caller(
-        image_bytes=prep.path.read_bytes(),
-        mime_type=prep.mime_type,
-        system_instruction=SCIENCE_EXTRACTION_SYSTEM_PROMPT,
-        user_prompt=build_science_extraction_prompt(diagram_type, diagram_id, hints=hints),
-        response_schema=ScienceExtractionDraft.model_json_schema(),
-    )
-    draft = ScienceExtractionDraft.model_validate_json(raw_json)
+    try:
+        raw_json = caller(
+            image_bytes=prep.path.read_bytes(),
+            mime_type=prep.mime_type,
+            system_instruction=SCIENCE_EXTRACTION_SYSTEM_PROMPT,
+            user_prompt=build_science_extraction_prompt(diagram_type, diagram_id, hints=hints),
+            response_schema=ScienceExtractionDraft.model_json_schema(),
+        )
+    except Exception as exc:
+        raise classify_api_exception(exc) from exc
+
+    draft: ScienceExtractionDraft = _parse_json_draft(raw_json, ScienceExtractionDraft)
 
     parts: list[DiagramPart] = []
     for p in draft.parts:
@@ -210,30 +275,38 @@ def extract_science_diagram(
             )
         )
 
-    graph = DiagramGraph(
-        schema_version=SCHEMA_VERSION,
-        content_kind="science_diagram",
-        diagram_id=diagram_id,
-        diagram_type=draft.diagram_type,
-        source=source or SourceInfo(),
-        image=ImageMetadata(
-            filename=prep.path.name,
-            width=prep.width,
-            height=prep.height,
-            coordinate_mode="normalized",
-            sha256=prep.sha256,
-        ),
-        parts=parts,
-        links=links,
-        guided_route=draft.guided_route,
-        structure_review=StructureReview(
-            status="draft",
-            reviewer_name=None,
-            reviewed_at=None,
-            notes="AI-extracted draft awaiting human teacher verification (never auto-approved).",
-            content_hash="",
-        ),
-    )
+    try:
+        graph = DiagramGraph(
+            schema_version=SCHEMA_VERSION,
+            content_kind="science_diagram",
+            diagram_id=diagram_id,
+            diagram_type=draft.diagram_type,
+            source=source or SourceInfo(),
+            image=ImageMetadata(
+                filename=prep.path.name,
+                width=prep.width,
+                height=prep.height,
+                coordinate_mode="normalized",
+                sha256=prep.sha256,
+            ),
+            parts=parts,
+            links=links,
+            guided_route=draft.guided_route,
+            structure_review=StructureReview(
+                status="draft",
+                reviewer_name=None,
+                reviewed_at=None,
+                notes="AI-extracted draft awaiting human teacher verification (never auto-approved).",
+                content_hash="",
+            ),
+        )
+    except ValidationError as exc:
+        first = exc.errors()[0]["msg"] if exc.errors() else str(exc)
+        raise ExtractionError(
+            "schema_validation_failed",
+            f"Extracted graph rejected by structural integrity check: {first}",
+        ) from exc
+
     graph.structure_review.content_hash = compute_graph_hash(graph)
     report = validate_graph(graph)
     return graph, report

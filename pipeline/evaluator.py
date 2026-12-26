@@ -1,12 +1,18 @@
 """Accuracy and spatial evaluation metrics for Phase 2 (science & math graphs).
 
-Science metrics:
-- Directed link precision, recall, F1-score, missed, invented, and reversed links.
+Science metrics (AUDIT-14):
+- Node precision, recall, F1, missed, and invented nodes.
+- Directed link precision, recall, F1, missed, invented, and reversed links.
+- Human correction count.
 - Supplementary (non-blocking): normalized centre-point distance error and bbox IoU.
 
 Math metrics:
 - Axis-label accuracy, scale/unit correctness, point precision/recall/F1, numeric MAE & max error,
   trend accuracy, and human correction count.
+
+Reproducible provenance (AUDIT-19):
+- model_name, prompt_version, stage ('initial_ai_raw' vs 'post_teacher_review'),
+  reference_graph_hash, extracted_graph_hash, and source_image_sha256.
 """
 
 from __future__ import annotations
@@ -14,11 +20,15 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from .hashing import compute_graph_hash
 from .schemas import DiagramGraph
+
+
+EvalStage = Literal["initial_ai_raw", "post_teacher_review"]
 
 
 def _safe_div(num: float, den: float) -> float:
@@ -69,9 +79,20 @@ class ScienceEvalReport(BaseModel):
     """Evaluation report comparing an extracted science DiagramGraph against reference."""
 
     diagram_id: str
+    stage: EvalStage = "initial_ai_raw"
+    model_name: str | None = None
+    prompt_version: str | None = None
+    reference_graph_hash: str = ""
+    extracted_graph_hash: str = ""
+    source_image_sha256: str | None = None
+    # Node-level metrics (AUDIT-14)
     matched_parts: list[str] = Field(default_factory=list)
     missed_parts: list[str] = Field(default_factory=list)
     invented_parts: list[str] = Field(default_factory=list)
+    node_precision: float = 0.0
+    node_recall: float = 0.0
+    node_f1: float = 0.0
+    # Link-level metrics
     matched_links: list[list[str]] = Field(default_factory=list)
     missed_links: list[list[str]] = Field(default_factory=list)
     invented_links: list[list[str]] = Field(default_factory=list)
@@ -79,6 +100,7 @@ class ScienceEvalReport(BaseModel):
     link_precision: float = 0.0
     link_recall: float = 0.0
     link_f1: float = 0.0
+    human_correction_count: int = 0
     # Supplementary non-blocking spatial metrics
     mean_center_distance_error: float | None = None
     max_center_distance_error: float | None = None
@@ -91,6 +113,12 @@ class MathEvalReport(BaseModel):
     """Evaluation report comparing an extracted math_graph against reference."""
 
     diagram_id: str
+    stage: EvalStage = "initial_ai_raw"
+    model_name: str | None = None
+    prompt_version: str | None = None
+    reference_graph_hash: str = ""
+    extracted_graph_hash: str = ""
+    source_image_sha256: str | None = None
     axis_label_accuracy: float
     x_scale_correct: bool
     y_scale_correct: bool
@@ -111,8 +139,13 @@ class MathEvalReport(BaseModel):
 def evaluate_science_extraction(
     extracted: DiagramGraph,
     reference: DiagramGraph,
+    *,
+    stage: EvalStage = "initial_ai_raw",
+    model_name: str | None = None,
+    prompt_version: str | None = None,
+    raw_before_review: DiagramGraph | None = None,
 ) -> ScienceEvalReport:
-    """Compare extracted vs. reference science_diagram parts, links, and spatial geometry."""
+    """Compare extracted vs. reference science_diagram nodes, links, and spatial geometry."""
     if extracted.content_kind != "science_diagram" or reference.content_kind != "science_diagram":
         raise ValueError("Both graphs must have content_kind='science_diagram'.")
 
@@ -122,6 +155,7 @@ def evaluate_science_extraction(
     matched_parts = sorted(set(ext_parts) & set(ref_parts))
     missed_parts = sorted(set(ref_parts) - set(ext_parts))
     invented_parts = sorted(set(ext_parts) - set(ref_parts))
+    node_precision, node_recall, node_f1 = _prf1(len(matched_parts), len(ext_parts), len(ref_parts))
 
     ext_edges = {(l.from_part_id.lower(), l.to_part_id.lower()) for l in extracted.links}
     ref_edges = {(l.from_part_id.lower(), l.to_part_id.lower()) for l in reference.links}
@@ -153,11 +187,23 @@ def evaluate_science_extraction(
     max_err = max(per_part_err.values()) if per_part_err else None
     mean_iou = round(sum(per_part_iou.values()) / len(per_part_iou), 4) if per_part_iou else None
 
+    baseline_for_edits = raw_before_review if raw_before_review is not None else extracted
+    corrections = count_human_corrections(baseline_for_edits, extracted if raw_before_review is not None else reference)
+
     return ScienceEvalReport(
         diagram_id=reference.diagram_id,
+        stage=stage,
+        model_name=model_name,
+        prompt_version=prompt_version,
+        reference_graph_hash=compute_graph_hash(reference),
+        extracted_graph_hash=compute_graph_hash(extracted),
+        source_image_sha256=extracted.image.sha256 or reference.image.sha256,
         matched_parts=matched_parts,
         missed_parts=missed_parts,
         invented_parts=invented_parts,
+        node_precision=node_precision,
+        node_recall=node_recall,
+        node_f1=node_f1,
         matched_links=[list(e) for e in sorted(matched)],
         missed_links=[list(e) for e in sorted(missed_only)],
         invented_links=[list(e) for e in sorted(invented_only)],
@@ -165,6 +211,7 @@ def evaluate_science_extraction(
         link_precision=precision,
         link_recall=recall,
         link_f1=f1,
+        human_correction_count=corrections,
         mean_center_distance_error=mean_err,
         max_center_distance_error=max_err,
         per_part_center_error=per_part_err,
@@ -179,6 +226,10 @@ def evaluate_math_extraction(
     *,
     x_tol: float = 0.1,
     y_tol: float = 1.0,
+    stage: EvalStage = "initial_ai_raw",
+    model_name: str | None = None,
+    prompt_version: str | None = None,
+    raw_before_review: DiagramGraph | None = None,
 ) -> MathEvalReport:
     """Compare extracted vs. reference math_graph axes, scale, points, errors, and trends."""
     if extracted.content_kind != "math_graph" or reference.content_kind != "math_graph":
@@ -248,8 +299,17 @@ def evaluate_math_extraction(
             if seg.trend == ref_seg_trends[(r_from, r_to)]:
                 trend_hits += 1
 
+    baseline_for_edits = raw_before_review if raw_before_review is not None else extracted
+    corrections = count_human_corrections(baseline_for_edits, extracted if raw_before_review is not None else reference)
+
     return MathEvalReport(
         diagram_id=reference.diagram_id,
+        stage=stage,
+        model_name=model_name,
+        prompt_version=prompt_version,
+        reference_graph_hash=compute_graph_hash(reference),
+        extracted_graph_hash=compute_graph_hash(extracted),
+        source_image_sha256=extracted.image.sha256 or reference.image.sha256,
         axis_label_accuracy=axis_label_acc,
         x_scale_correct=x_scale_ok,
         y_scale_correct=y_scale_ok,
@@ -264,7 +324,7 @@ def evaluate_math_extraction(
         mean_abs_error_y=round(sum(dy_errors) / len(dy_errors), 4) if dy_errors else None,
         max_abs_error_y=round(max(dy_errors), 4) if dy_errors else None,
         trend_accuracy=round(trend_hits / trend_total, 4) if trend_total > 0 else None,
-        human_correction_count=count_human_corrections(extracted, reference),
+        human_correction_count=corrections,
     )
 
 

@@ -6,6 +6,11 @@ Never trusts a VLM alone for exact numerical coordinates:
 3. Deterministic two-anchor linear calibration maps image positions to verified-candidate math values.
 4. Unreadable scales or weak signals are flagged needs_attention=True (never fabricated).
 5. All outputs stay strictly status='draft' with variable_relationship.needs_human_review=True.
+Supported graph constraints (AUDIT-15):
+- Clean straight-on linear Cartesian graph-paper plots with dark vertical Y-axis and dark
+  horizontal X-axis lines and a distinct colored (blue-dominant) plotted line.
+- Grayscale, heavily blurred/cropped, hand-drawn, perspective-skewed, or curved graphs
+  are flagged uncertain (`detected=False` or `needs_attention=True`) — never fabricated.
 """
 
 from __future__ import annotations
@@ -16,9 +21,15 @@ from pathlib import Path
 from typing import Any
 
 from PIL import Image
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
-from .extractor import VLMCaller, make_gemini_vlm_caller
+from .extractor import (
+    ExtractionError,
+    VLMCaller,
+    _parse_json_draft,
+    classify_api_exception,
+    make_gemini_vlm_caller,
+)
 from .hashing import compute_graph_hash
 from .image_prep import PreparedImage, prepare_image
 from .prompts import MATH_METADATA_SYSTEM_PROMPT, build_math_metadata_prompt
@@ -336,14 +347,17 @@ def extract_math_graph_draft(
     prep = prepared_image or prepare_image(image_path)
     if metadata is None:
         caller = vlm_caller or make_gemini_vlm_caller(env_path)
-        raw_meta = caller(
-            image_bytes=prep.path.read_bytes(),
-            mime_type=prep.mime_type,
-            system_instruction=MATH_METADATA_SYSTEM_PROMPT,
-            user_prompt=build_math_metadata_prompt(diagram_id),
-            response_schema=MathMetadataDraft.model_json_schema(),
-        )
-        metadata = MathMetadataDraft.model_validate_json(raw_meta)
+        try:
+            raw_meta = caller(
+                image_bytes=prep.path.read_bytes(),
+                mime_type=prep.mime_type,
+                system_instruction=MATH_METADATA_SYSTEM_PROMPT,
+                user_prompt=build_math_metadata_prompt(diagram_id),
+                response_schema=MathMetadataDraft.model_json_schema(),
+            )
+        except Exception as exc:
+            raise classify_api_exception(exc) from exc
+        metadata = _parse_json_draft(raw_meta, MathMetadataDraft)
 
     grid = detect_cartesian_grid(prep.path)
     if not grid.detected:

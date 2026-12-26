@@ -17,17 +17,19 @@ from pipeline.evaluator import (
     evaluate_math_extraction,
     evaluate_science_extraction,
 )
-from pipeline.extractor import extract_science_diagram, load_gemini_settings
-from pipeline.hashing import compute_graph_hash
+from pipeline.extractor import ExtractionError, extract_science_diagram, load_gemini_settings
+from pipeline.hashing import compute_graph_hash, compute_language_pack_hash
 from pipeline.image_prep import prepare_image
 from pipeline.math_extractor import (
     MathMetadataDraft,
     detect_cartesian_grid,
     extract_math_graph_draft,
+    sample_plotted_line_at_x_ticks,
 )
+from pipeline.prompts import PROMPT_VERSION
 from pipeline.review_app import ReviewStore, create_review_server
-from pipeline.schemas import DiagramGraph
-from pipeline.validator import load_and_validate_graph_file
+from pipeline.schemas import DiagramGraph, LanguagePack
+from pipeline.validator import load_and_validate_graph_file, validate_language_pack
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -117,11 +119,12 @@ def test_science_extractor_mocked_never_auto_approves(tmp_path: Path, monkeypatc
     assert next(p for p in graph.parts if p.id == "sensory_neuron").needs_attention is True
     assert next(l for l in graph.links if l.id == "l2").needs_attention is True
 
-    # Missing API key raises clear error (no hardcoded fallback)
+    # Missing API key raises structured ExtractionError (no hardcoded fallback)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
-    with pytest.raises(RuntimeError, match="GEMINI_API_KEY"):
+    with pytest.raises(ExtractionError) as exc_info:
         load_gemini_settings(tmp_path / "nonexistent.env")
+    assert exc_info.value.kind == "missing_api_key"
 
 
 def test_math_extractor_cv_calibration_synthetic_and_blank(tmp_path: Path) -> None:
@@ -162,6 +165,7 @@ def test_math_extractor_cv_calibration_synthetic_and_blank(tmp_path: Path) -> No
     assert blank_grid.uncertainty_note is not None
 
 
+@pytest.mark.local_scan
 def test_math_extractor_recovers_real_fig_4_11c_points() -> None:
     real_img = SCANS_DIR / "position_time_fig_4_11c.jpg"
     if not real_img.is_file():
@@ -222,13 +226,41 @@ def test_science_and_math_evaluators_and_iou() -> None:
     mod_data["guided_route"] = {"part_ids": [], "link_ids": [], "is_cycle": False}
     mod_graph = DiagramGraph.model_validate(mod_data)
 
-    ev = evaluate_science_extraction(mod_graph, ref)
+    ev = evaluate_science_extraction(
+        mod_graph,
+        ref,
+        stage="initial_ai_raw",
+        model_name="mock-model",
+        prompt_version=PROMPT_VERSION,
+    )
+    # AUDIT-14: explicit node-level & link-level metrics + human correction count
+    assert ev.node_precision == 1.0
+    assert ev.node_recall == 1.0
+    assert ev.node_f1 == 1.0
     assert ["sensory_neuron", "receptor"] in ev.reversed_links
     assert ["spinal_cord", "message_to_brain"] in ev.missed_links
     assert ["receptor", "effector"] in ev.invented_links
     assert ev.link_precision == round(5 / 7, 4)
     assert ev.link_recall == round(5 / 7, 4)
-    assert count_human_corrections(mod_graph, ref) >= 3
+    assert ev.human_correction_count >= 3
+    assert ev.stage == "initial_ai_raw"
+    assert ev.model_name == "mock-model"
+    assert ev.prompt_version == PROMPT_VERSION
+    assert ev.reference_graph_hash == compute_graph_hash(ref)
+    assert ev.extracted_graph_hash == compute_graph_hash(mod_graph)
+    assert ev.source_image_sha256 == ref.image.sha256
+
+    # Missing + invented node metrics check
+    node_mod = ref.model_dump(mode="json")
+    node_mod["parts"] = [p for p in node_mod["parts"] if p["id"] != "message_to_brain"]
+    node_mod["links"] = [l for l in node_mod["links"] if l["id"] != "l7"]
+    node_mod["parts"].append({"id": "extra_node", "x": 0.9, "y": 0.9, "role": "note"})
+    node_ev = evaluate_science_extraction(DiagramGraph.model_validate(node_mod), ref)
+    assert node_ev.missed_parts == ["message_to_brain"]
+    assert node_ev.invented_parts == ["extra_node"]
+    assert node_ev.node_precision == round(7 / 8, 4)
+    assert node_ev.node_recall == round(7 / 8, 4)
+    assert node_ev.node_f1 == round(7 / 8, 4)
 
 
 def test_local_review_app_edit_reset_and_audit10_gate(tmp_path: Path) -> None:
@@ -270,9 +302,9 @@ def test_local_review_app_edit_reset_and_audit10_gate(tmp_path: Path) -> None:
     # 2. Rendered HTML & escaping check (always runs offline)
     from pipeline.review_app import _render_html
 
-    rendered = _render_html("pos<script>")
-    assert "pos&lt;script&gt;" in rendered
-    assert "pos<script>" not in rendered
+    rendered = _render_html('pos<script>"\'')
+    assert "pos&lt;script&gt;&quot;&#x27;" in rendered
+    assert "<script>\"'" not in rendered
 
     # 3. HTTP server smoke check (bypassing any HTTP_PROXY env var for localhost)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -292,3 +324,166 @@ def test_local_review_app_edit_reset_and_audit10_gate(tmp_path: Path) -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_audit15_math_cv_robustness_variants(tmp_path: Path) -> None:
+    base_png = tmp_path / "base.png"
+    _make_synthetic_linear_graph_png(base_png)
+    meta = MathMetadataDraft(
+        graph_title="Robustness linear",
+        x_unit="s",
+        y_unit="m",
+        x_tick_values=[0, 1, 2, 3, 4, 5],
+        y_tick_values=[0, 2, 4, 6, 8, 10],
+        confidence=0.95,
+    )
+
+    with Image.open(base_png) as base:
+        # Resize 0.5x and 2.0x
+        for scale in (0.5, 2.0):
+            rpath = tmp_path / f"resize_{scale}.png"
+            base.resize((int(300 * scale), int(300 * scale))).save(rpath, format="PNG")
+            g, rep, grid = extract_math_graph_draft(rpath, diagram_id="r_test", metadata=meta, snap_y_step=1.0)
+            assert grid.detected is True and rep.valid is True
+            assert [p.math_y for p in g.math_spec.points] == [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
+
+        # JPEG compression (q=25 and q=60)
+        for q in (25, 60):
+            jpath = tmp_path / f"jpeg_{q}.jpg"
+            base.convert("RGB").save(jpath, format="JPEG", quality=q)
+            g, rep, grid = extract_math_graph_draft(jpath, diagram_id="j_test", metadata=meta, snap_y_step=1.0)
+            assert grid.detected is True and rep.valid is True
+            assert [p.math_y for p in g.math_spec.points] == [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
+
+        # Padding (20 px white border) & slight crop (8 px)
+        padded = Image.new("RGB", (340, 340), (255, 255, 255))
+        padded.paste(base, (20, 20))
+        ppath = tmp_path / "padded.png"
+        padded.save(ppath, format="PNG")
+        g_pad, rep_pad, grid_pad = extract_math_graph_draft(ppath, diagram_id="p_test", metadata=meta, snap_y_step=1.0)
+        assert grid_pad.detected is True and rep_pad.valid is True
+        assert [p.math_y for p in g_pad.math_spec.points] == [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
+
+        cpath = tmp_path / "cropped.png"
+        base.crop((8, 8, 292, 292)).save(cpath, format="PNG")
+        g_crop, rep_crop, grid_crop = extract_math_graph_draft(cpath, diagram_id="c_test", metadata=meta, snap_y_step=1.0)
+        assert grid_crop.detected is True and rep_crop.valid is True
+        assert [p.math_y for p in g_crop.math_spec.points] == [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
+
+        # Grayscale image: grid axes are still found, plotted line lacks blue contrast -> flagged uncertain (never fabricated!)
+        gpath = tmp_path / "gray.png"
+        base.convert("L").convert("RGB").save(gpath, format="PNG")
+        gray_grid = detect_cartesian_grid(gpath)
+        assert gray_grid.detected is True
+        gray_samples = sample_plotted_line_at_x_ticks(
+            gpath, gray_grid, [0, 1, 2, 3, 4, 5], x_min=0, x_max=5, y_min=0, y_max=10
+        )
+        assert all(not s.confident for s in gray_samples)
+
+    # Thin (1 px) lower-contrast blue line
+    thin = Image.new("RGB", (300, 300), (255, 255, 255))
+    td = ImageDraw.Draw(thin)
+    td.line([(60, 40), (60, 240)], fill=(20, 20, 20), width=2)
+    td.line([(60, 240), (260, 240)], fill=(20, 20, 20), width=2)
+    td.line([(60, 240), (260, 40)], fill=(120, 150, 210), width=1)
+    tpath = tmp_path / "thin.png"
+    thin.save(tpath, format="PNG")
+    t_grid = detect_cartesian_grid(tpath)
+    assert t_grid.detected is True
+    t_samples = sample_plotted_line_at_x_ticks(
+        tpath, t_grid, [0, 1, 2, 3, 4, 5], x_min=0, x_max=5, y_min=0, y_max=10
+    )
+    assert sum(1 for s in t_samples if s.confident) >= 5
+
+
+def test_audit17_needs_review_invalidates_linked_approved_pack() -> None:
+    ref_graph, _ = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
+    assert ref_graph is not None
+    raw_en = json.loads((REF_DIR / "reflex_arc.en.json").read_text(encoding="utf-8"))
+
+    # Start with approved graph (with unresolved teacher-review flags cleared per NEW-03) & linked approved pack
+    approved_graph = ref_graph.model_copy(deep=True)
+    for part in approved_graph.parts:
+        part.needs_attention = False
+        part.uncertainty_note = None
+    for link in approved_graph.links:
+        link.needs_attention = False
+        link.uncertainty_note = None
+    approved_graph.structure_review.status = "approved"
+    approved_graph.structure_review.reviewer_name = "Test Teacher"
+    approved_graph.structure_review.reviewed_at = "2026-12-26T14:00:00+05:30"
+    approved_graph.structure_review.content_hash = compute_graph_hash(approved_graph)
+
+    raw_en["linked_graph_hash"] = approved_graph.structure_review.content_hash
+    temp_en = LanguagePack.model_validate(raw_en)
+    raw_en["review"] = {
+        "status": "approved",
+        "is_dev_draft_only": False,
+        "approved_by": "Test Reviewer",
+        "approved_at": "2026-12-26T14:00:00+05:30",
+        "content_hash": compute_language_pack_hash(temp_en),
+    }
+    approved_en = LanguagePack.model_validate(raw_en)
+    assert validate_language_pack(approved_en, graph=approved_graph).valid is True
+
+    # Editing graph sets status to 'needs_review' and changes hash -> invalidates approved EN pack
+    edited_graph = approved_graph.model_copy(deep=True)
+    edited_graph.parts[0].x = 0.21
+    edited_graph.structure_review.status = "needs_review"
+    edited_graph.structure_review.reviewer_name = None
+    edited_graph.structure_review.reviewed_at = None
+    edited_graph.structure_review.content_hash = compute_graph_hash(edited_graph)
+
+    report = validate_language_pack(approved_en, graph=edited_graph)
+    assert report.valid is False
+    codes = {i.code for i in report.issues if i.severity == "error"}
+    assert "GRAPH_NOT_APPROVED" in codes
+    assert "GRAPH_HASH_MISMATCH" in codes
+
+
+@pytest.mark.parametrize(
+    "exc,expected_kind",
+    [
+        (RuntimeError("401 API_KEY_INVALID"), "invalid_api_key"),
+        (RuntimeError("429 RESOURCE_EXHAUSTED quota exceeded"), "quota_exceeded"),
+        (TimeoutError("request timed out"), "network_or_timeout"),
+        (ConnectionError("network unreachable"), "network_or_timeout"),
+    ],
+)
+def test_audit18_api_failure_classification(tmp_path: Path, exc: Exception, expected_kind: str) -> None:
+    img_path = tmp_path / "img.png"
+    Image.new("RGB", (100, 100), (255, 255, 255)).save(img_path, format="PNG")
+
+    def boom(**kwargs) -> str:
+        raise exc
+
+    with pytest.raises(ExtractionError) as raised:
+        extract_science_diagram(img_path, diagram_id="fail_test", vlm_caller=boom)
+    assert raised.value.kind == expected_kind
+
+
+@pytest.mark.parametrize(
+    "bad_output,expected_kind",
+    [
+        ("", "malformed_json"),
+        ("not json {{{", "malformed_json"),
+        ("[]", "malformed_json"),
+        ('{"diagram_type": "chain"}', "schema_validation_failed"),
+        (
+            json.dumps({
+                "diagram_type": "chain",
+                "parts": [{"id": "a", "x": 0.2, "y": 0.2, "role": "node"}],
+                "links": [{"id": "l1", "from_part_id": "a", "to_part_id": "ghost_part"}],
+                "guided_route": {"part_ids": [], "link_ids": [], "is_cycle": False},
+            }),
+            "schema_validation_failed",
+        ),
+    ],
+)
+def test_audit18_bad_vlm_payload_handling(tmp_path: Path, bad_output: str, expected_kind: str) -> None:
+    img_path = tmp_path / "img.png"
+    Image.new("RGB", (100, 100), (255, 255, 255)).save(img_path, format="PNG")
+
+    with pytest.raises(ExtractionError) as raised:
+        extract_science_diagram(img_path, diagram_id="bad_json", vlm_caller=lambda **_: bad_output)
+    assert raised.value.kind == expected_kind
