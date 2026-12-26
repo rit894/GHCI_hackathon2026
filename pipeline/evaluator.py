@@ -279,6 +279,8 @@ def evaluate_math_extraction(
     raw_y_by_id: dict[str, float] = {}
     if abs(y_span_img) > 1e-12:
         for ep in es.points:
+            if ep.image_y is None:
+                continue
             raw_y_by_id[ep.id] = cy.anchor_1.math_value + (
                 (ep.image_y - cy.anchor_1.image_y) / y_span_img
             ) * (cy.anchor_2.math_value - cy.anchor_1.math_value)

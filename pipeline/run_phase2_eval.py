@@ -52,6 +52,7 @@ def main() -> int:
         else (args.module,)
     )
 
+    had_failure = False
     for mod in targets:
         ref_graph, _ = load_and_validate_graph_file(REF_DIR / f"{mod}.graph.json")
         if ref_graph is None:
@@ -98,6 +99,7 @@ def main() -> int:
         except (ExtractionError, ValueError) as exc:
             kind = exc.kind if isinstance(exc, ExtractionError) else "extraction_error"
             print(f"[FAIL] {mod} ({kind}): {exc}")
+            had_failure = True
             continue
 
         safe_model = "".join(ch if ch.isalnum() or ch in ".-_" else "_" for ch in model_name)
@@ -109,7 +111,7 @@ def main() -> int:
             f"[OK] {mod}: valid={report.valid} errors={report.error_count} "
             f"warnings={report.warning_count} saved {eval_out.name}"
         )
-    return 0
+    return 1 if had_failure else 0
 
 
 if __name__ == "__main__":

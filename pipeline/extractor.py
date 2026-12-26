@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -65,13 +66,21 @@ def classify_api_exception(exc: Exception) -> ExtractionError:
         return ExtractionError("network_or_timeout", f"Network or timeout error calling Gemini API: {exc.__class__.__name__}.")
     raw_msg = str(exc)
     upper = raw_msg.upper()
-    if any(tok in upper for tok in ("API_KEY_INVALID", "INVALID API KEY", "401", "UNAUTHENTICATED", "PERMISSION_DENIED", "403")):
+    status_code = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+
+    def _has_http_code(*codes: int) -> bool:
+        if status_code in codes:
+            return True
+        alt = "|".join(str(c) for c in codes)
+        return bool(re.search(rf"(?:^\s*(?:{alt})\b|\b(?:HTTP|STATUS|CODE)\s*[:=]?\s*(?:{alt})\b)", upper))
+
+    if _has_http_code(401, 403) or any(tok in upper for tok in ("API_KEY_INVALID", "INVALID API KEY", "UNAUTHENTICATED", "PERMISSION_DENIED")):
         return ExtractionError("invalid_api_key", "Gemini API key was rejected (invalid or unauthorized). Check local .env.")
-    if any(tok in upper for tok in ("404", "NOT_FOUND", "NO LONGER AVAILABLE")):
+    if _has_http_code(404) or any(tok in upper for tok in ("NOT_FOUND", "NO LONGER AVAILABLE")):
         return ExtractionError("model_not_found", "Configured GEMINI_MODEL was not found or is unavailable for this API key.")
-    if any(tok in upper for tok in ("429", "RESOURCE_EXHAUSTED", "QUOTA", "RATE LIMIT")):
+    if _has_http_code(429) or any(tok in upper for tok in ("RESOURCE_EXHAUSTED", "QUOTA", "RATE LIMIT")):
         return ExtractionError("quota_exceeded", "Gemini API quota or rate limit exceeded. Wait and retry later.")
-    if any(tok in upper for tok in ("TIMEOUT", "DEADLINE_EXCEEDED", "CONNECTION", "503", "504", "UNAVAILABLE")) or "TIMEOUT" in exc.__class__.__name__.upper():
+    if _has_http_code(503, 504) or any(tok in upper for tok in ("TIMEOUT", "DEADLINE_EXCEEDED", "CONNECTION", "UNAVAILABLE")) or "TIMEOUT" in exc.__class__.__name__.upper():
         return ExtractionError("network_or_timeout", "Gemini API request timed out or was temporarily unavailable.")
     return ExtractionError("unexpected_api_error", f"Gemini API call failed ({exc.__class__.__name__}).")
 
@@ -106,10 +115,13 @@ class ScienceLinkDraft(BaseModel):
     uncertainty_note: str | None = None
 
 
+ScienceDiagramType = Literal["chain", "loop", "branching", "structure"]
+
+
 class ScienceExtractionDraft(BaseModel):
     """Top-level structured output returned by Gemini for a science diagram."""
 
-    diagram_type: DiagramType
+    diagram_type: ScienceDiagramType
     parts: list[SciencePartDraft] = Field(..., min_length=1)
     links: list[ScienceLinkDraft] = Field(default_factory=list)
     guided_route: GuidedRoute = Field(default_factory=GuidedRoute)
@@ -324,8 +336,13 @@ def extract_science_diagram(
             ),
         )
     except ValidationError as exc:
-        first = exc.errors()[0]["msg"] if exc.errors() else str(exc)
-        if "guided_route" not in first:
+        errs = exc.errors()
+        first = errs[0]["msg"] if errs else str(exc)
+        only_route_errors = bool(errs) and all(
+            e["msg"].replace("Value error, ", "").startswith(("guided_route", "Single-part"))
+            for e in errs
+        )
+        if not only_route_errors:
             raise ExtractionError(
                 "schema_validation_failed",
                 f"Extracted graph rejected by structural integrity check: {first}",

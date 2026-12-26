@@ -16,6 +16,7 @@ ALLOWED_FORMATS = {
     "WEBP": "image/webp",
 }
 DEFAULT_MAX_MB = 10
+MAX_IMAGE_PIXELS = 25_000_000
 
 
 @dataclass(frozen=True)
@@ -48,8 +49,16 @@ def prepare_image(
     if not image_path.is_file():
         raise FileNotFoundError(f"Image file not found: {image_path}")
 
-    raw_bytes = image_path.read_bytes()
     max_bytes = max_mb * 1024 * 1024
+    file_size = image_path.stat().st_size
+    if file_size == 0:
+        raise ValueError(f"Image file is empty: {image_path}")
+    if file_size > max_bytes:
+        raise ValueError(
+            f"Image file exceeds {max_mb} MB limit ({file_size} bytes)."
+        )
+
+    raw_bytes = image_path.read_bytes()
     if not raw_bytes:
         raise ValueError(f"Image file is empty: {image_path}")
     if len(raw_bytes) > max_bytes:
@@ -61,7 +70,13 @@ def prepare_image(
         with Image.open(BytesIO(raw_bytes)) as probe:
             img_format = (probe.format or "").upper()
             orig_w, orig_h = probe.size
+            if orig_w <= 0 or orig_h <= 0 or (orig_w * orig_h) > MAX_IMAGE_PIXELS:
+                raise ValueError(
+                    f"Image dimensions ({orig_w}x{orig_h}) exceed safe {MAX_IMAGE_PIXELS} pixel limit."
+                )
             probe.verify()
+    except ValueError:
+        raise
     except Exception as exc:
         raise ValueError(f"File is not a valid image: {image_path.name}") from exc
 
@@ -90,6 +105,8 @@ def prepare_image(
             crop_offset_y=0,
         )
 
+    if len(crop_box) != 4 or any(isinstance(v, bool) or not isinstance(v, int) for v in crop_box):
+        raise ValueError(f"crop_box must contain exactly 4 integer coordinates (got {crop_box}).")
     left, top, right, bottom = crop_box
     if left < 0 or top < 0 or right > orig_w or bottom > orig_h or right <= left or bottom <= top:
         raise ValueError(

@@ -278,9 +278,9 @@ def sample_plotted_line_at_x_ticks(
         norm_y = round(max(0.0, min(1.0, avg_y / h)), 4)
         math_y = calibrate_linear(
             norm_y,
-            grid.x_axis_y / h,
+            round(grid.x_axis_y / h, 4),
             y_min,
-            grid.grid_top_y / h,
+            round(grid.grid_top_y / h, 4),
             y_max,
         )
         samples.append(
@@ -333,6 +333,8 @@ def calibrate_points_raw_y(graph: DiagramGraph) -> dict[str, float]:
     cal = graph.math_spec.calibration.y
     raw_map: dict[str, float] = {}
     for pt in graph.math_spec.points:
+        if pt.image_y is None:
+            continue
         raw_map[pt.id] = calibrate_linear(
             pt.image_y,
             cal.anchor_1.image_y,
@@ -364,7 +366,7 @@ def extract_math_graph_draft(
     env_path: Path | None = None,
     snap_y_step: float | None = None,
     snap_to_tick_spacing: bool = False,
-    x_tolerance: float = 0.05,
+    x_tolerance: float | None = None,
     y_tolerance: float | None = None,
 ) -> tuple[DiagramGraph, ValidationReport, GridDetection]:
     """Extract a calibrated draft math_graph DiagramGraph from a straight-line graph image.
@@ -405,6 +407,17 @@ def extract_math_graph_draft(
     y_min = y_ticks[0]
     y_max = metadata.y_max_visible if metadata.y_max_visible is not None else y_ticks[-1]
 
+    if x_max <= x_min or y_max <= y_min:
+        raise ValueError(
+            f"Axis max must exceed min (got x=[{x_min}, {x_max}], y=[{y_min}, {y_max}])."
+        )
+    if x_min < 0 or y_min < 0:
+        raise ValueError(
+            "Automated Pillow CV grid detection currently supports first-quadrant graphs only "
+            f"(x_min >= 0, y_min >= 0; got x_min={x_min}, y_min={y_min}). Annotate negative-axis graphs manually."
+        )
+
+    eff_x_tol = x_tolerance if x_tolerance is not None else min(0.05, max(1e-6, (x_spacing or 1.0) * 0.1))
     y_tol = y_tolerance if y_tolerance is not None else max(0.05, (y_spacing or 1.0) * 0.1)
     y_axis_norm_x = round(grid.y_axis_x / prep.width, 4)
     x_axis_norm_y = round(grid.x_axis_y / prep.height, 4)
@@ -425,16 +438,20 @@ def extract_math_graph_draft(
     points: list[MathPoint] = []
     for idx, s in enumerate(samples):
         val_y, _ = _maybe_snap_to_step(s.math_y, effective_snap_step, y_tol)
-        val_y = max(y_min, min(y_max, val_y))
+        clamped_y = max(y_min, min(y_max, val_y))
+        was_clamped = abs(clamped_y - val_y) > y_tol
+        val_y = clamped_y
         x1 = round(max(0.0, s.image_x - 0.025), 4)
         y1 = round(max(0.0, s.image_y - 0.025), 4)
         x2 = round(min(1.0, s.image_x + 0.025), 4)
         y2 = round(min(1.0, s.image_y + 0.025), 4)
         bbox = [x1, y1, x2, y2] if (x2 > x1 and y2 > y1) else None
-        needs_attn = (not s.confident) or (metadata.confidence < 0.80)
+        needs_attn = (not s.confident) or (metadata.confidence < 0.80) or was_clamped
         note = None
         if not s.confident:
             note = f"Weak plotted-line signal at x={s.tick_x} (contrast={s.contrast_score:.0f}); verify manually."
+        elif was_clamped:
+            note = f"Detected Y value at x={s.tick_x} was clamped to axis bound {val_y}; verify manually."
         points.append(
             MathPoint(
                 id=f"p{idx}",
@@ -516,7 +533,7 @@ def extract_math_graph_draft(
                 x=AxisCalibration(
                     anchor_1=CalibrationAnchor(image_x=y_axis_norm_x, image_y=x_axis_norm_y, math_value=x_min),
                     anchor_2=CalibrationAnchor(image_x=x_right_norm, image_y=x_axis_norm_y, math_value=x_max),
-                    tolerance=x_tolerance,
+                    tolerance=eff_x_tol,
                 ),
                 y=AxisCalibration(
                     anchor_1=CalibrationAnchor(image_x=y_axis_norm_x, image_y=x_axis_norm_y, math_value=y_min),
