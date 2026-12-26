@@ -14,7 +14,8 @@
     "filename": "reflex_arc_fig_6_2.jpg",
     "width": 1340,
     "height": 920,
-    "coordinate_mode": "normalized"
+    "coordinate_mode": "normalized",
+    "sha256": "92f4535326c740b80eda9fd748f34c4ad29956133870555a00999aef9c5f3925"
   },
   "parts": [
     {
@@ -235,6 +236,6 @@
     "reviewer_name": null,
     "reviewed_at": null,
     "notes": "Hand-encoded against NCERT Fig. 6.2 (p. 103, Reprint 2026-2027) with visually verified normalized coordinates and bounding boxes. Awaiting teacher sign-off.",
-    "content_hash": "326537a2b65b930e043c1388eb8d72b5634203fa4e42195076e1367c813c6f38"
+    "content_hash": "1bdbdedb1c1ddd75452012cca1d48c92a33e08b48c615bc7df7dbe416c1b4dbb"
   }
 }

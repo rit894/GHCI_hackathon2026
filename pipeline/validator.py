@@ -7,6 +7,7 @@ and stale approvals — NOT scientific or pedagogical judgment. Teacher review r
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import deque
 from pathlib import Path
@@ -87,6 +88,118 @@ def _validate_structure_approval(graph: DiagramGraph, issues: list[ValidationIss
                 message=f"Graph structure status is '{graph.structure_review.status}' (teacher approval pending).",
             )
         )
+
+
+def _collect_unresolved_math_review_errors(graph: DiagramGraph) -> list[ValidationIssue]:
+    """AUDIT-10: unresolved mandatory mathematical review flags block final approval."""
+    errors: list[ValidationIssue] = []
+    spec = graph.math_spec
+    if spec is None:
+        return errors
+    if spec.variable_relationship.needs_human_review:
+        errors.append(
+            ValidationIssue(
+                severity="error",
+                code="UNRESOLVED_VARIABLE_RELATIONSHIP_REVIEW",
+                message=(
+                    "Cannot approve math_graph while variable_relationship.needs_human_review is True."
+                ),
+            )
+        )
+    for axis_name in ("x", "y"):
+        axis = getattr(spec.axes, axis_name)
+        if axis.uncertainty_note:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="UNRESOLVED_AXIS_UNCERTAINTY",
+                    target_id=f"{axis_name}_axis",
+                    message=(
+                        f"Cannot approve math_graph with unresolved {axis_name.upper()}-axis "
+                        f"uncertainty_note: {axis.uncertainty_note}"
+                    ),
+                )
+            )
+    for pt in spec.points:
+        if pt.needs_attention:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="UNRESOLVED_POINT_REVIEW",
+                    target_id=pt.id,
+                    message=f"Cannot approve math_graph while point '{pt.id}' has needs_attention=True.",
+                )
+            )
+        if pt.confidence is not None and pt.confidence < LOW_CONFIDENCE_THRESHOLD:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="UNRESOLVED_LOW_CONFIDENCE_POINT",
+                    target_id=pt.id,
+                    message=(
+                        f"Cannot approve math_graph while point '{pt.id}' has low confidence "
+                        f"({pt.confidence:.2f} < {LOW_CONFIDENCE_THRESHOLD:.2f})."
+                    ),
+                )
+            )
+    for seg in spec.segments:
+        if seg.needs_attention:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="UNRESOLVED_SEGMENT_REVIEW",
+                    target_id=seg.id,
+                    message=f"Cannot approve math_graph while segment '{seg.id}' has needs_attention=True.",
+                )
+            )
+        if seg.confidence is not None and seg.confidence < LOW_CONFIDENCE_THRESHOLD:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="UNRESOLVED_LOW_CONFIDENCE_SEGMENT",
+                    target_id=seg.id,
+                    message=(
+                        f"Cannot approve math_graph while segment '{seg.id}' has low confidence "
+                        f"({seg.confidence:.2f} < {LOW_CONFIDENCE_THRESHOLD:.2f})."
+                    ),
+                )
+            )
+    if not graph.guided_route.part_ids:
+        errors.append(
+            ValidationIssue(
+                severity="error",
+                code="EMPTY_GUIDED_ROUTE_FOR_APPROVAL",
+                message="Cannot approve math_graph with an empty guided_route.",
+            )
+        )
+    return errors
+
+
+def verify_source_image_checksum(graph: DiagramGraph, image_path: Path) -> ValidationIssue | None:
+    """Verify local cropped image file matches graph.image.sha256 (when file is present)."""
+    if not graph.image.sha256:
+        return ValidationIssue(
+            severity="info",
+            code="IMAGE_SHA256_MISSING",
+            message="Graph image.sha256 is not set; cannot verify cropped source image integrity.",
+        )
+    if not image_path.is_file():
+        return ValidationIssue(
+            severity="info",
+            code="SOURCE_IMAGE_NOT_FOUND_LOCAL",
+            message=f"Local source image '{image_path.name}' not found (raw scans are gitignored).",
+        )
+    actual = hashlib.sha256(image_path.read_bytes()).hexdigest()
+    if actual != graph.image.sha256:
+        return ValidationIssue(
+            severity="error",
+            code="IMAGE_SHA256_MISMATCH",
+            message=(
+                f"Source image '{image_path.name}' SHA-256 ({actual[:12]}...) does not match "
+                f"graph image.sha256 ({graph.image.sha256[:12]}...); coordinates may be misaligned."
+            ),
+        )
+    return None
 
 
 def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
@@ -301,6 +414,75 @@ def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
             )
         )
 
+    # AUDIT-07: verify all points in a straight-line (linear_cartesian) graph share a consistent slope.
+    if spec.graph_type == "linear_cartesian" and len(spec.points) >= 3:
+        sorted_pts = sorted(spec.points, key=lambda p: (p.math_x, p.math_y))
+        dx_total = sorted_pts[-1].math_x - sorted_pts[0].math_x
+        eps = 1e-9
+        if abs(dx_total) <= eps:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="VERTICAL_LINE_POINTS",
+                    message="All plotted points share the same X value (vertical line, not a function of X).",
+                )
+            )
+        else:
+            ref_dx = sorted_pts[1].math_x - sorted_pts[0].math_x
+            if abs(ref_dx) <= eps:
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        code="INCONSISTENT_LINEAR_SLOPE",
+                        target_id=sorted_pts[1].id,
+                        message=(
+                            f"Points '{sorted_pts[0].id}' and '{sorted_pts[1].id}' share the same X value "
+                            "while other points differ; not a single non-vertical straight line."
+                        ),
+                    )
+                )
+            else:
+                ref_slope = (sorted_pts[1].math_y - sorted_pts[0].math_y) / ref_dx
+                slope_tol = 1e-6 * max(1.0, abs(ref_slope))
+                for p_a, p_b in zip(sorted_pts[1:], sorted_pts[2:]):
+                    dx = p_b.math_x - p_a.math_x
+                    if abs(dx) <= eps:
+                        issues.append(
+                            ValidationIssue(
+                                severity="error",
+                                code="INCONSISTENT_LINEAR_SLOPE",
+                                target_id=p_b.id,
+                                message=(
+                                    f"Points '{p_a.id}' and '{p_b.id}' share the same X value "
+                                    "while earlier points have finite slope."
+                                ),
+                            )
+                        )
+                        continue
+                    seg_slope = (p_b.math_y - p_a.math_y) / dx
+                    if abs(seg_slope - ref_slope) > slope_tol:
+                        issues.append(
+                            ValidationIssue(
+                                severity="error",
+                                code="INCONSISTENT_LINEAR_SLOPE",
+                                target_id=p_b.id,
+                                message=(
+                                    f"Point pair '{p_a.id}' -> '{p_b.id}' has slope {seg_slope:.6g}, "
+                                    f"which differs from reference slope {ref_slope:.6g} "
+                                    f"('{sorted_pts[0].id}' -> '{sorted_pts[1].id}')."
+                                ),
+                            )
+                        )
+
+    if not graph.image.sha256:
+        issues.append(
+            ValidationIssue(
+                severity="info",
+                code="IMAGE_SHA256_MISSING",
+                message="image.sha256 is not set; cropped source image integrity cannot be checked.",
+            )
+        )
+
     if spec.variable_relationship.needs_human_review:
         issues.append(
             ValidationIssue(
@@ -309,6 +491,10 @@ def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
                 message="variable_relationship is flagged for human mathematical review.",
             )
         )
+
+    # AUDIT-10: unresolved mandatory mathematical review flags block final approval.
+    if graph.structure_review.status == "approved":
+        issues.extend(_collect_unresolved_math_review_errors(graph))
 
     _validate_structure_approval(graph, issues)
     has_cycle = _detect_cycle(set(point_map.keys()), adjacency)
@@ -494,6 +680,15 @@ def validate_graph(graph: DiagramGraph) -> ValidationReport:
             )
         )
 
+    if not graph.image.sha256:
+        issues.append(
+            ValidationIssue(
+                severity="info",
+                code="IMAGE_SHA256_MISSING",
+                message="image.sha256 is not set; cropped source image integrity cannot be checked.",
+            )
+        )
+
     _validate_structure_approval(graph, issues)
     return _build_report(issues, has_cycle=has_cycle)
 
@@ -652,6 +847,9 @@ def validate_language_pack(pack: LanguagePack, graph: DiagramGraph | None = None
                         message="Linked graph was modified after teacher approval. Re-approval is required.",
                     )
                 )
+            elif graph.content_kind == "math_graph":
+                # AUDIT-10: also block approved math language pack when graph review flags remain unresolved.
+                issues.extend(_collect_unresolved_math_review_errors(graph))
 
         if pack.linked_graph_hash and pack.linked_graph_hash != graph_hash:
             severity = "error" if pack.review.status == "approved" else "warning"
@@ -780,13 +978,19 @@ def _cli() -> int:
 
     graph_path = Path(sys.argv[1])
     graph, graph_report = load_and_validate_graph_file(graph_path)
+    img_issue = None
+    if graph is not None:
+        candidate_img = Path(__file__).resolve().parents[1] / "data" / "raw_scans" / graph.image.filename
+        img_issue = verify_source_image_checksum(graph, candidate_img)
     print(f"[GRAPH] {graph_path.name}: valid={graph_report.valid} "
           f"errors={graph_report.error_count} warnings={graph_report.warning_count} "
           f"info={graph_report.info_count} has_cycle={graph_report.has_cycle}")
     for issue in graph_report.issues:
         print(f"  - [{issue.severity}] {issue.code}: {issue.message}")
+    if img_issue is not None:
+        print(f"  - [{img_issue.severity}] {img_issue.code}: {img_issue.message}")
 
-    ok = graph_report.valid
+    ok = graph_report.valid and not (img_issue and img_issue.severity == "error")
     for lp_arg in sys.argv[2:]:
         lp_path = Path(lp_arg)
         _, lp_report = load_and_validate_language_pack_file(lp_path, graph=graph)

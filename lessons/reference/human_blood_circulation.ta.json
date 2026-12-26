@@ -2,7 +2,7 @@
   "schema_version": "1.1",
   "diagram_id": "human_blood_circulation",
   "language": "ta",
-  "linked_graph_hash": "9d477a820728a4f0ccd0ceb3cfed55a102efe5c9b2bd66971973279efc1f8eb4",
+  "linked_graph_hash": "40ece811fb24933e3e987afd00f36fd6fcf2e618449d32231406ac4f19d38225",
   "overview": {
     "title": "மனித இரத்த ஓட்டம் (இரட்டை இரத்த ஓட்டம்)",
     "summary": "ஒரு முழுச் சுற்றில் இரத்தம் இதயத்தின் வழியாக இரண்டு முறை செல்லும் மூடிய வளையத்தை இந்தப் படம் காட்டுகிறது: ஒரு முறை ஆக்சிஜன் மிகுந்த இரத்தம் உடல் உறுப்புகளுக்கும், மறுமுறை ஆக்சிஜன் குறைந்த இரத்தம் வாயுப் பரிமாற்றத்திற்காக நுரையீரல்களுக்கும் செல்கிறது.",
@@ -246,6 +246,6 @@
     "approved_at": null,
     "terminology_reference": "lessons/glossary/ta_terms.json (pending teacher check)",
     "notes": "Hand-encoded Phase 1 reference draft grounded in NCERT Fig. 5.11 (p. 92, Reprint 2026-2027). NOT teacher-approved. Verify Tamil terms against Tamil-medium textbook.",
-    "content_hash": "8438206ee9109bb50253adf98ace26db9ac4ddaa28de06bf0c93931bde0c76f3"
+    "content_hash": "adcfc89714980c075c287d86ddfdb53ebf26db24473f0d5dfa21c79eae98a984"
   }
 }

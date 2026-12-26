@@ -128,12 +128,17 @@ class SourceInfo(BaseModel):
 
 
 class ImageMetadata(BaseModel):
-    """Source diagram image dimensions and top-left origin coordinate system."""
+    """Source diagram image dimensions, top-left origin coordinate system, and integrity hash."""
 
     filename: str = Field(..., min_length=1)
     width: int | None = Field(default=None, gt=0)
     height: int | None = Field(default=None, gt=0)
     coordinate_mode: CoordinateMode = "normalized"
+    sha256: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="Optional lowercase hex SHA-256 checksum of the local cropped source image.",
+    )
 
 
 class DiagramPart(BaseModel):
@@ -193,7 +198,7 @@ class DiagramLink(BaseModel):
 class AxisSpec(BaseModel):
     """Definition of one linear Cartesian axis."""
 
-    label_key: str = Field(..., min_length=1, max_length=64)
+    label_key: str = Field(..., min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")
     min: float
     max: float
     unit: str | None = None
@@ -238,6 +243,15 @@ class MathAxes(BaseModel):
 
     @model_validator(mode="after")
     def check_axis_directions(self) -> MathAxes:
+        # AUDIT-09: enforce canonical, distinct axis label_keys matching MATH_AXIS_IDS.
+        if self.x.label_key != "x_axis":
+            raise ValueError(
+                f"X axis label_key must be 'x_axis' to match language packs (got '{self.x.label_key}')."
+            )
+        if self.y.label_key != "y_axis":
+            raise ValueError(
+                f"Y axis label_key must be 'y_axis' to match language packs (got '{self.y.label_key}')."
+            )
         if self.x.direction not in ("left_to_right", "right_to_left"):
             raise ValueError(
                 f"X axis direction must be 'left_to_right' or 'right_to_left' (got '{self.x.direction}')."
@@ -396,10 +410,14 @@ class MathSpec(BaseModel):
                 "Y-axis calibration contradicts 'top_to_bottom' direction."
             )
 
-        # 2. Unique point IDs, unique (math_x, math_y), and range checks
+        # 2. Unique point IDs, reserved axis ID check (AUDIT-09), unique (math_x, math_y), and range checks
         point_ids: set[str] = set()
         seen_coords: set[tuple[float, float]] = set()
         for pt in self.points:
+            if pt.id in MATH_AXIS_IDS:
+                raise ValueError(
+                    f"MathPoint ID '{pt.id}' conflicts with reserved axis ID {sorted(MATH_AXIS_IDS)}."
+                )
             if pt.id in point_ids:
                 raise ValueError(f"Duplicate math point ID '{pt.id}'.")
             point_ids.add(pt.id)
@@ -597,6 +615,11 @@ class DiagramGraph(BaseModel):
     def _validate_math_graph(self) -> DiagramGraph:
         if self.math_spec is None:
             raise ValueError("content_kind='math_graph' requires math_spec.")
+        # AUDIT-06: prevent mathematical graph from using incompatible science diagram types (e.g. 'loop').
+        if self.diagram_type != "linear_cartesian":
+            raise ValueError(
+                f"content_kind='math_graph' requires diagram_type='linear_cartesian' (got '{self.diagram_type}')."
+            )
         if self.parts or self.links:
             raise ValueError("content_kind='math_graph' must store structure in math_spec (leave parts/links empty).")
 
@@ -639,28 +662,52 @@ class DiagramGraph(BaseModel):
             if sid not in seg_map:
                 raise ValueError(f"math_graph guided_route references unknown segment ID '{sid}'.")
 
+        # AUDIT-08: reject incomplete, cyclic, or disconnected mathematical guided routes.
         if not route_items:
             if route_segs:
                 raise ValueError("guided_route cannot specify link_ids when part_ids is empty.")
             if self.guided_route.is_cycle:
                 raise ValueError("guided_route cannot set is_cycle=True when part_ids is empty.")
-        elif route_segs:
-            point_only = [item for item in route_items if item in point_ids]
-            expected_segs = len(point_only) if self.guided_route.is_cycle else len(point_only) - 1
-            if len(point_only) < 2 or len(route_segs) != expected_segs:
+        else:
+            if self.guided_route.is_cycle:
+                raise ValueError("linear_cartesian math_graph guided_route cannot set is_cycle=True.")
+
+            point_indices = [idx for idx, item in enumerate(route_items) if item in point_ids]
+            point_only = [route_items[idx] for idx in point_indices]
+
+            if set(point_only) != point_ids:
+                missing_pts = sorted(point_ids - set(point_only))
                 raise ValueError(
-                    f"math_graph guided_route has {len(route_segs)} segment link_ids, "
-                    f"expected {max(0, expected_segs)} for {len(point_only)} routed point(s)."
+                    f"math_graph guided_route is incomplete; missing point(s): {missing_pts}."
                 )
-            for idx, sid in enumerate(route_segs):
-                seg = seg_map[sid]
-                src = point_only[idx]
-                dst = point_only[(idx + 1) % len(point_only)]
-                if seg.from_point_id != src or seg.to_point_id != dst:
+            if point_indices and point_indices != list(
+                range(point_indices[0], point_indices[0] + len(point_indices))
+            ):
+                raise ValueError(
+                    "math_graph guided_route must keep plotted points contiguous (axes cannot split points)."
+                )
+
+            if len(point_only) == 1:
+                if route_segs:
                     raise ValueError(
-                        f"math_graph guided_route segment '{sid}' connects '{seg.from_point_id}' -> "
-                        f"'{seg.to_point_id}', expected '{src}' -> '{dst}'."
+                        "Single-point non-cyclic math_graph guided_route cannot include segment link_ids."
                     )
+            else:
+                expected_segs = len(point_only) - 1
+                if len(route_segs) != expected_segs:
+                    raise ValueError(
+                        f"math_graph guided_route is incomplete or disconnected: has {len(route_segs)} "
+                        f"segment link_ids, expected {expected_segs} for {len(point_only)} routed points."
+                    )
+                for idx, sid in enumerate(route_segs):
+                    seg = seg_map[sid]
+                    src = point_only[idx]
+                    dst = point_only[idx + 1]
+                    if seg.from_point_id != src or seg.to_point_id != dst:
+                        raise ValueError(
+                            f"math_graph guided_route segment '{sid}' connects '{seg.from_point_id}' -> "
+                            f"'{seg.to_point_id}', expected '{src}' -> '{dst}'."
+                        )
         return self
 
 

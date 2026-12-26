@@ -36,57 +36,70 @@ assert.throws(() => canonicalJson({ bad: Number.NaN }));
 assert.throws(() => canonicalJson({ bad: Number.POSITIVE_INFINITY }));
 passed++;
 
-// Verify real reference files match Python-stored hashes directly (recomputed in TS, not just compared!)
-const graph = JSON.parse(fs.readFileSync(path.join(refDir, "reflex_arc.graph.json"), "utf-8"));
-const en = JSON.parse(fs.readFileSync(path.join(refDir, "reflex_arc.en.json"), "utf-8"));
-const ta = JSON.parse(fs.readFileSync(path.join(refDir, "reflex_arc.ta.json"), "utf-8"));
+// AUDIT-11: Verify ALL 3 reference modules directly in TypeScript (recomputed, not just compared!)
+const modules = [
+  { name: "reflex_arc", tamperGraph: (g: any) => { g.parts[0].x = 0.2; }, tamperEnKey: "receptor" },
+  { name: "human_blood_circulation", tamperGraph: (g: any) => { g.parts[0].y = 0.15; }, tamperEnKey: "aorta" },
+  { name: "position_time_graph", tamperGraph: (g: any) => { g.math_spec.points[1].math_y = 21; }, tamperEnKey: "p1" },
+];
 
-const graphHash = await computeGraphHash(graph);
-assert.equal(graphHash, graph.structure_review.content_hash, "TS graph hash != stored hash");
-assert.equal(graphHash, en.linked_graph_hash, "TS graph hash != EN linked_graph_hash");
-assert.equal(graphHash, ta.linked_graph_hash, "TS graph hash != TA linked_graph_hash");
-assert.equal(await computeLanguagePackHash(en), en.review.content_hash, "TS EN hash != stored hash");
-assert.equal(await computeLanguagePackHash(ta), ta.review.content_hash, "TS TA hash != stored hash");
-passed++;
+for (const mod of modules) {
+  const graph = JSON.parse(fs.readFileSync(path.join(refDir, `${mod.name}.graph.json`), "utf-8"));
+  const en = JSON.parse(fs.readFileSync(path.join(refDir, `${mod.name}.en.json`), "utf-8"));
+  const ta = JSON.parse(fs.readFileSync(path.join(refDir, `${mod.name}.ta.json`), "utf-8"));
 
-// Draft graph/packs MUST fail approval verification even with valid hashes
-assert.equal(await verifyGraphApproval(graph), false);
-assert.equal(await verifyLanguagePackApproval(en, graph), false);
+  const graphHash = await computeGraphHash(graph);
+  assert.equal(graphHash, graph.structure_review.content_hash, `${mod.name}: TS graph hash != stored hash`);
+  assert.equal(graphHash, en.linked_graph_hash, `${mod.name}: TS graph hash != EN linked_graph_hash`);
+  assert.equal(graphHash, ta.linked_graph_hash, `${mod.name}: TS graph hash != TA linked_graph_hash`);
+  assert.equal(await computeLanguagePackHash(en), en.review.content_hash, `${mod.name}: TS EN hash != stored hash`);
+  assert.equal(await computeLanguagePackHash(ta), ta.review.content_hash, `${mod.name}: TS TA hash != stored hash`);
 
-// Simulated valid approval passes, then single-character tampering MUST fail!
-const approvedGraph = structuredClone(graph);
-approvedGraph.structure_review = {
-  ...approvedGraph.structure_review,
-  status: "approved",
-  reviewer_name: "Test Teacher",
-  reviewed_at: "2026-12-26T08:00:00+05:30",
-  content_hash: graphHash,
-};
-const approvedEn = structuredClone(en);
-approvedEn.review = {
-  ...approvedEn.review,
-  status: "approved",
-  is_dev_draft_only: false,
-  approved_by: "Test Reviewer",
-  approved_at: "2026-12-26T08:00:00+05:30",
-  content_hash: await computeLanguagePackHash(approvedEn),
-};
-assert.equal(await verifyGraphApproval(approvedGraph), true);
-assert.equal(await verifyLanguagePackApproval(approvedEn, approvedGraph), true);
+  // Draft graph/packs MUST fail approval verification even with valid hashes
+  assert.equal(await verifyGraphApproval(graph), false, `${mod.name}: draft graph passed approval`);
+  assert.equal(await verifyLanguagePackApproval(en, graph), false, `${mod.name}: draft EN passed approval`);
+  assert.equal(await verifyLanguagePackApproval(ta, graph), false, `${mod.name}: draft TA passed approval`);
 
-// Tamper with graph after approval -> both graph & pack approval fail
-const tamperedGraph = structuredClone(approvedGraph);
-tamperedGraph.parts[0].x = 0.2;
-assert.equal(await verifyGraphApproval(tamperedGraph), false);
-assert.equal(await verifyLanguagePackApproval(approvedEn, tamperedGraph), false);
+  // Simulated valid approval passes, then single-field tampering MUST fail!
+  const approvedGraph = structuredClone(graph);
+  approvedGraph.structure_review = {
+    ...approvedGraph.structure_review,
+    status: "approved",
+    reviewer_name: "Test Teacher",
+    reviewed_at: "2026-12-26T08:00:00+05:30",
+    content_hash: graphHash,
+  };
+  const approvedEn = structuredClone(en);
+  approvedEn.review = {
+    ...approvedEn.review,
+    status: "approved",
+    is_dev_draft_only: false,
+    approved_by: "Test Reviewer",
+    approved_at: "2026-12-26T08:00:00+05:30",
+    content_hash: await computeLanguagePackHash(approvedEn),
+  };
+  assert.equal(await verifyGraphApproval(approvedGraph), true, `${mod.name}: approved graph failed`);
+  assert.equal(await verifyLanguagePackApproval(approvedEn, approvedGraph), true, `${mod.name}: approved EN failed`);
 
-// Tamper with EN pack text while leaving stored hash untouched -> MUST fail
-const tamperedEn = structuredClone(approvedEn);
-tamperedEn.parts.receptor.explanation += " ";
-assert.equal(await verifyLanguagePackApproval(tamperedEn, approvedGraph), false);
+  // Tamper with graph structure / math values -> both graph & pack approval fail
+  const tamperedGraph = structuredClone(approvedGraph);
+  mod.tamperGraph(tamperedGraph);
+  assert.equal(await verifyGraphApproval(tamperedGraph), false, `${mod.name}: tampered graph passed`);
+  assert.equal(await verifyLanguagePackApproval(approvedEn, tamperedGraph), false, `${mod.name}: pack passed with tampered graph`);
 
-// Approved pack paired with unapproved draft graph -> MUST fail (AUDIT-02)
-assert.equal(await verifyLanguagePackApproval(approvedEn, graph), false);
-passed++;
+  // Tamper with image.sha256 -> graph & pack approval fail
+  const tamperedImgHashGraph = structuredClone(approvedGraph);
+  tamperedImgHashGraph.image.sha256 = "0".repeat(64);
+  assert.equal(await verifyGraphApproval(tamperedImgHashGraph), false, `${mod.name}: tampered image.sha256 passed`);
+
+  // Tamper with EN pack text while leaving stored hash untouched -> MUST fail
+  const tamperedEn = structuredClone(approvedEn);
+  tamperedEn.parts[mod.tamperEnKey].explanation += " ";
+  assert.equal(await verifyLanguagePackApproval(tamperedEn, approvedGraph), false, `${mod.name}: tampered EN passed`);
+
+  // Approved pack paired with unapproved draft graph -> MUST fail (AUDIT-02)
+  assert.equal(await verifyLanguagePackApproval(approvedEn, graph), false, `${mod.name}: approved EN passed with draft graph`);
+  passed++;
+}
 
 console.log(`TS/JS hash interop checks passed: ${passed} group(s)`);

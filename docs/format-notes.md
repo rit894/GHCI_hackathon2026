@@ -23,22 +23,23 @@ To add another Indian language later (`hi`, `te`, `kn`, `ml`), add `<diagram_id>
 ## 3. Science Diagram (`content_kind: "science_diagram"`)
 
 - **`diagram_type`**: `"chain"`, `"loop"`, `"branching"`, or `"structure"`
-- **`image`**: `filename`, `width`, `height`, `coordinate_mode` (`"normalized"` in `[0.0, 1.0]` with top-left origin `(0, 0)`, `+x` right, `+y` down — or `"pixel"`)
+- **`image`**: `filename`, `width`, `height`, `coordinate_mode` (`"normalized"` in `[0.0, 1.0]` with top-left origin `(0, 0)`, `+x` right, `+y` down — or `"pixel"`), and optional **`sha256`** (64-char lowercase hex checksum of the cropped local source image to prevent image-coordinate mismatches; verified by `verify_source_image_checksum()` when the scan is present locally).
 - **`parts`**: `id`, paired finite `x`/`y`, optional `bbox` (`null` when unavailable — never required for navigation or vibration), `role`, review flags, and optional P1 **`spatial_description`** (human-verified, diagram-relative text; never confuses screen left/right with anatomical left/right).
 - **`links`**: `id`, `from_part_id`, `to_part_id`, `relation_type`, `sequence_hint`, review flags. Duplicate semantic `(from, to, relation_type)` links are rejected; parallel links and self-loops are warned (`AUDIT-04`).
 - **`guided_route`**: unique `part_ids`, continuous `link_ids`, `is_cycle: true` when looping back to start.
 
 ## 4. Linear Mathematical Graph (`content_kind: "math_graph"`)
 
-- Leaves `parts: []` and `links: []`; stores structure in **`math_spec`**:
+- Leaves `parts: []` and `links: []` and **must set `diagram_type: "linear_cartesian"`** (`AUDIT-06`); stores structure in **`math_spec`**:
   - **`graph_type`**: `"linear_cartesian"`
   - **`graph_title`**: title string
-  - **`axes`**: `x` and `y` (`label_key`, `min`, `max`, `unit`, `direction`, `origin_visible`, strictly increasing `tick_values`, `scale_type: "linear"`, optional `tick_spacing`, optional `uncertainty_note`)
-  - **`calibration`**: two anchors per axis mapping `(image_x, image_y)` ↔ `math_value` with non-zero separation, direction consistency (remember top-left origin means larger `y` math value has **smaller** `image_y` for `bottom_to_top`), and `tolerance` in math axis units
-  - **`points`**: unique IDs, **strictly separated** image coordinates (`image_x`, `image_y`, optional `bbox`) and mathematical coordinates (`math_x`, `math_y`, negative values and decimals supported), plus review flags. Duplicate `(math_x, math_y)` rejected.
+  - **`axes`**: `x` (`label_key: "x_axis"`) and `y` (`label_key: "y_axis"`) (`AUDIT-09`: canonical lowercase keys matching `LanguagePack.parts`; `min`, `max`, `unit`, `direction`, `origin_visible`, strictly increasing `tick_values`, `scale_type: "linear"`, optional `tick_spacing`, optional `uncertainty_note`)
+  - **`calibration`**: two anchors per axis mapping `(image_x, image_y)` ↔ `math_value` with non-zero separation, direction consistency (remember top-left origin means larger `y` math value has **smaller** `image_y` for `bottom_to_top`), and `tolerance` in math axis units. X-axis anchors sit along the horizontal X-axis (`y = 0`); Y-axis anchors sit along the vertical Y-axis (`x = 0`).
+  - **`points`**: unique IDs (**cannot use reserved IDs `"x_axis"` or `"y_axis"`**, `AUDIT-09`), **strictly separated** image coordinates (`image_x`, `image_y`, optional `bbox`) and mathematical coordinates (`math_x`, `math_y`, negative values and decimals supported), plus review flags. Duplicate `(math_x, math_y)` rejected. All points in a `linear_cartesian` graph must share a consistent slope (`AUDIT-07`).
   - **`segments`**: unique IDs, `from_point_id`, `to_point_id`, `trend` (`"increasing" | "decreasing" | "constant"` checked against slope!), optional `intercept_note`, review flags.
   - **`variable_relationship`**: `description_key` + `needs_human_review` (default `true`).
-- **`guided_route`**: ordered unique point IDs and/or `"x_axis"` / `"y_axis"`, plus continuous segment `link_ids` when routing along segments.
+- **`guided_route`**: must be non-cyclic (`is_cycle: false`), complete (all plotted points included once, contiguous without axes interrupting the point sequence), and connected by exact matching segment `link_ids` (`AUDIT-08`).
+- **Approval gate (`AUDIT-10`):** final approval is blocked on `math_graph` while `variable_relationship.needs_human_review`, any `axes.{x,y}.uncertainty_note`, any point/segment `needs_attention`, low confidence (`< 0.80`), or an empty `guided_route` remains unresolved.
 - **Resizing never changes `math_x` / `math_y` values** — overlays scale only from `image_x`/`image_y`/`bbox` using actual rendered image dimensions and offsets.
 
 ## 5. Language Pack (`*.<lang>.json`)

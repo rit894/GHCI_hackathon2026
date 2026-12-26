@@ -79,13 +79,14 @@ def _sample_math_graph_dict() -> dict:
                 },
             },
             "calibration": {
-                # X: [0.1, 0.9] -> [-4, 4] (slope 10 units per normalized 1.0)
+                # AUDIT-12: X-axis (y = 0) lies at image_y = 0.58; Y-axis (x = 0) lies at image_x = 0.5.
+                # X: [0.1, 0.9] -> [-4, 4] (10 units per normalized 1.0)
                 "x": {
-                    "anchor_1": {"image_x": 0.1, "image_y": 0.5, "math_value": -4},
-                    "anchor_2": {"image_x": 0.9, "image_y": 0.5, "math_value": 4},
+                    "anchor_1": {"image_x": 0.1, "image_y": 0.58, "math_value": -4},
+                    "anchor_2": {"image_x": 0.9, "image_y": 0.58, "math_value": 4},
                     "tolerance": 0.05,
                 },
-                # Y (top-left origin): image_y=0.9 -> -4, image_y=0.1 -> 6
+                # Y (top-left origin): image_y=0.9 -> -4, image_y=0.1 -> 6 (origin y=0 at 0.9 - 0.4*0.8 = 0.58)
                 "y": {
                     "anchor_1": {"image_x": 0.5, "image_y": 0.9, "math_value": -4},
                     "anchor_2": {"image_x": 0.5, "image_y": 0.1, "math_value": 6},
@@ -399,3 +400,189 @@ def test_position_time_graph_reference_valid_and_unapproved() -> None:
         assert pack.review.content_hash == compute_language_pack_hash(pack)
         assert pack.review.status == "draft"
         assert pack.review.is_dev_draft_only is True
+
+
+def test_audit06_math_graph_rejects_incompatible_diagram_type() -> None:
+    for bad_type in ("loop", "chain", "branching", "structure"):
+        data = _sample_math_graph_dict()
+        data["diagram_type"] = bad_type
+        with pytest.raises(ValidationError, match="linear_cartesian"):
+            DiagramGraph.model_validate(data)
+
+
+def test_audit07_linear_graph_rejects_inconsistent_slope() -> None:
+    data = _sample_math_graph_dict()
+    # Change p3 from (2, 3) to (2, 5) — keep image_y consistent with calibration so only slope fails
+    data["math_spec"]["points"][2]["math_y"] = 5.0
+    data["math_spec"]["points"][2]["image_y"] = 0.18
+    _, report = validate_graph_dict(data)
+    assert report.valid is False
+    assert any(i.code == "INCONSISTENT_LINEAR_SLOPE" for i in report.issues)
+
+
+def test_audit08_math_graph_rejects_incomplete_or_disconnected_guided_route() -> None:
+    # Missing plotted point p3
+    missing_pt = _sample_math_graph_dict()
+    missing_pt["guided_route"] = {"part_ids": ["x_axis", "y_axis", "p1", "p2"], "link_ids": ["s1"], "is_cycle": False}
+    with pytest.raises(ValidationError, match="incomplete"):
+        DiagramGraph.model_validate(missing_pt)
+
+    # Omitted segment link_ids when routing multiple points
+    no_segs = _sample_math_graph_dict()
+    no_segs["guided_route"]["link_ids"] = []
+    with pytest.raises(ValidationError, match="incomplete or disconnected"):
+        DiagramGraph.model_validate(no_segs)
+
+    # Axis interrupting contiguous point sequence
+    split_axes = _sample_math_graph_dict()
+    split_axes["guided_route"] = {"part_ids": ["p1", "x_axis", "p2", "p3"], "link_ids": ["s1", "s2"], "is_cycle": False}
+    with pytest.raises(ValidationError, match="contiguous"):
+        DiagramGraph.model_validate(split_axes)
+
+    # Cycle flag disallowed on linear_cartesian
+    cyclic = _sample_math_graph_dict()
+    cyclic["guided_route"]["is_cycle"] = True
+    with pytest.raises(ValidationError, match="is_cycle"):
+        DiagramGraph.model_validate(cyclic)
+
+    # Wrong segment order (disconnected)
+    wrong_seg = _sample_math_graph_dict()
+    wrong_seg["guided_route"]["link_ids"] = ["s2", "s1"]
+    with pytest.raises(ValidationError, match="connects"):
+        DiagramGraph.model_validate(wrong_seg)
+
+
+def test_audit09_reserved_axis_ids_and_label_key_validation() -> None:
+    for reserved in ("x_axis", "y_axis"):
+        conflict = _sample_math_graph_dict()
+        conflict["math_spec"]["points"][0]["id"] = reserved
+        conflict["math_spec"]["segments"][0]["from_point_id"] = reserved
+        conflict["guided_route"]["part_ids"] = [reserved, "p2", "p3"]
+        with pytest.raises(ValidationError, match="reserved axis ID"):
+            DiagramGraph.model_validate(conflict)
+
+    bad_x_key = _sample_math_graph_dict()
+    bad_x_key["math_spec"]["axes"]["x"]["label_key"] = "time_axis"
+    with pytest.raises(ValidationError, match="x_axis"):
+        DiagramGraph.model_validate(bad_x_key)
+
+    bad_y_key = _sample_math_graph_dict()
+    bad_y_key["math_spec"]["axes"]["y"]["label_key"] = "Y Axis"
+    with pytest.raises(ValidationError):
+        DiagramGraph.model_validate(bad_y_key)
+
+
+def test_audit10_blocks_approval_when_math_review_flags_unresolved() -> None:
+    data = _sample_math_graph_dict()
+    data["math_spec"]["axes"]["x"]["uncertainty_note"] = "Scale blurry."
+    data["math_spec"]["points"][0]["needs_attention"] = True
+    data["math_spec"]["segments"][0]["confidence"] = 0.65
+    temp = DiagramGraph.model_validate(data)
+    data["structure_review"] = {
+        "status": "approved",
+        "reviewer_name": "Math Teacher",
+        "reviewed_at": "2026-12-26T14:00:00+05:30",
+        "content_hash": compute_graph_hash(temp),
+    }
+    graph, report = validate_graph_dict(data)
+    assert graph is not None
+    assert report.valid is False
+    codes = {i.code for i in report.issues if i.severity == "error"}
+    assert "UNRESOLVED_VARIABLE_RELATIONSHIP_REVIEW" in codes
+    assert "UNRESOLVED_AXIS_UNCERTAINTY" in codes
+    assert "UNRESOLVED_POINT_REVIEW" in codes
+    assert "UNRESOLVED_LOW_CONFIDENCE_SEGMENT" in codes
+
+    # Also blocks approved math language pack paired with that graph
+    pack_data = _sample_math_lang_pack(graph)
+    temp_pack = LanguagePack.model_validate(pack_data)
+    pack_data["review"] = {
+        "status": "approved",
+        "is_dev_draft_only": False,
+        "approved_by": "Reviewer",
+        "approved_at": "2026-12-26T14:00:00+05:30",
+        "content_hash": compute_language_pack_hash(temp_pack),
+    }
+    approved_pack = LanguagePack.model_validate(pack_data)
+    lp_report = validate_language_pack(approved_pack, graph=graph)
+    assert lp_report.valid is False
+    assert any(i.code == "UNRESOLVED_VARIABLE_RELATIONSHIP_REVIEW" for i in lp_report.issues)
+
+
+def test_audit12_axis_intersection_matches_calibrated_origin() -> None:
+    from pipeline.validator import _linear_calibrate
+
+    # 1. Synthetic test fixture: X-axis line (y=0) meets Y-axis line (x=0) at (0.5, 0.58)
+    syn = DiagramGraph.model_validate(_sample_math_graph_dict())
+    assert syn.math_spec is not None
+    cx, cy = syn.math_spec.calibration.x, syn.math_spec.calibration.y
+    assert cx.anchor_1.image_y == cx.anchor_2.image_y == 0.58
+    assert cy.anchor_1.image_x == cy.anchor_2.image_x == 0.5
+    ix, iy = cy.anchor_1.image_x, cx.anchor_1.image_y
+    ox = _linear_calibrate(ix, cx.anchor_1.image_x, cx.anchor_1.math_value, cx.anchor_2.image_x, cx.anchor_2.math_value)
+    oy = _linear_calibrate(iy, cy.anchor_1.image_y, cy.anchor_1.math_value, cy.anchor_2.image_y, cy.anchor_2.math_value)
+    assert abs(ox - 0.0) <= 1e-9
+    assert abs(oy - 0.0) <= 1e-9
+
+    # 2. Real Fig. 4.11(c) reference graph: X and Y axes meet at calibrated origin (0 s, 0 m)
+    pos, _ = load_and_validate_graph_file(REF_DIR / "position_time_graph.graph.json")
+    assert pos is not None and pos.math_spec is not None
+    pcx, pcy = pos.math_spec.calibration.x, pos.math_spec.calibration.y
+    assert pcx.anchor_1.image_y == pcx.anchor_2.image_y
+    assert pcy.anchor_1.image_x == pcy.anchor_2.image_x
+    pix, piy = pcy.anchor_1.image_x, pcx.anchor_1.image_y
+    assert _linear_calibrate(pix, pcx.anchor_1.image_x, pcx.anchor_1.math_value, pcx.anchor_2.image_x, pcx.anchor_2.math_value) == 0.0
+    assert _linear_calibrate(piy, pcy.anchor_1.image_y, pcy.anchor_1.math_value, pcy.anchor_2.image_y, pcy.anchor_2.math_value) == 0.0
+
+
+def test_source_image_checksum_verification_and_v1_0_compat(tmp_path: Path) -> None:
+    from pipeline.validator import verify_source_image_checksum
+
+    # Legacy v1.0 dict without v1.1 fields or image.sha256 still validates and hashes identically
+    raw_v1 = json.loads((REF_DIR / "reflex_arc.graph.json").read_text(encoding="utf-8"))
+    raw_v1["image"].pop("sha256", None)
+    legacy = DiagramGraph.model_validate(raw_v1)
+    assert legacy.image.sha256 is None
+    assert compute_graph_hash(legacy) == "326537a2b65b930e043c1388eb8d72b5634203fa4e42195076e1367c813c6f38"
+
+    # Real Fig. 4.11(c) image checksum verification: passes on real scan, fails on tampered bytes
+    pos, _ = load_and_validate_graph_file(REF_DIR / "position_time_graph.graph.json")
+    assert pos is not None and pos.image.sha256 is not None
+    real_img = REPO_ROOT / "data" / "raw_scans" / pos.image.filename
+    if real_img.is_file():
+        assert verify_source_image_checksum(pos, real_img) is None
+    bad_img = tmp_path / "wrong_scan.jpg"
+    bad_img.write_bytes(b"wrong image bytes")
+    err = verify_source_image_checksum(pos, bad_img)
+    assert err is not None and err.severity == "error" and err.code == "IMAGE_SHA256_MISMATCH"
+
+
+def test_student_facing_text_has_no_internal_point_or_segment_ids() -> None:
+    import re
+
+    pat = re.compile(r"\b([psl][0-9]+)\b")
+    for fname in (
+        "reflex_arc.en.json",
+        "reflex_arc.ta.json",
+        "human_blood_circulation.en.json",
+        "human_blood_circulation.ta.json",
+        "position_time_graph.en.json",
+        "position_time_graph.ta.json",
+    ):
+        data = json.loads((REF_DIR / fname).read_text(encoding="utf-8"))
+        texts: list[str] = [
+            data["overview"]["title"],
+            data["overview"]["summary"],
+            data["overview"]["part_count_text"],
+        ]
+        for p in data["parts"].values():
+            texts.extend([p["label"], p["english_term"], p["explanation"]])
+            if p.get("spatial_description"):
+                texts.append(p["spatial_description"])
+        for l in data["links"].values():
+            texts.extend([l["label"], l["explanation"]])
+        for q in data["quiz"]:
+            texts.extend([q["prompt"], q["feedback_correct"], q["feedback_wrong"]])
+            texts.extend(o["text"] for o in q["options"])
+        for t in texts:
+            assert not pat.search(t), f"Internal ID found in student-facing text of {fname}: {t}"

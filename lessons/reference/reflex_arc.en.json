@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "diagram_id": "reflex_arc",
   "language": "en",
-  "linked_graph_hash": "326537a2b65b930e043c1388eb8d72b5634203fa4e42195076e1367c813c6f38",
+  "linked_graph_hash": "1bdbdedb1c1ddd75452012cca1d48c92a33e08b48c615bc7df7dbe416c1b4dbb",
   "overview": {
     "title": "Reflex Arc",
     "summary": "This sequential diagram shows how the body reacts quickly to touching a hot vessel by sending a signal through the spinal cord and relay neuron to the arm muscle, while also sending a message upward to the brain.",
@@ -209,6 +209,6 @@
     "approved_at": null,
     "terminology_reference": null,
     "notes": "Hand-encoded Phase 1 reference draft grounded in NCERT Fig. 6.2 (p. 103, Reprint 2026-2027). NOT teacher-approved.",
-    "content_hash": "4bec7a54e687ff4a9db593f45657838dc8f77c10f73cb55994e287ceafbfd49a"
+    "content_hash": "4eb8722301352f8748a84562c455138ff3927779b323d5dc6cbe6edf79e0b2e1"
   }
 }

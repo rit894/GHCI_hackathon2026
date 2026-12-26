@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "diagram_id": "reflex_arc",
   "language": "ta",
-  "linked_graph_hash": "326537a2b65b930e043c1388eb8d72b5634203fa4e42195076e1367c813c6f38",
+  "linked_graph_hash": "1bdbdedb1c1ddd75452012cca1d48c92a33e08b48c615bc7df7dbe416c1b4dbb",
   "overview": {
     "title": "அனிச்சை வில்",
     "summary": "சூடான பாத்திரத்தைத் தொடும்போது, தண்டுவடமும் இணைப்பு நரம்பணுவும் வழியாகக் கைத் தசைக்கு உடனடிக் கட்டளை செல்லும் வழியையும், அதே நேரம் மூளைக்குச் செய்தி செல்லும் கிளை வழியையும் இந்த வரிசைப் படம் காட்டுகிறது.",
@@ -209,6 +209,6 @@
     "approved_at": null,
     "terminology_reference": "lessons/glossary/ta_terms.json (pending teacher check)",
     "notes": "Hand-encoded Phase 1 reference draft grounded in NCERT Fig. 6.2 (p. 103, Reprint 2026-2027). NOT teacher-approved. Verify Tamil terms against Tamil-medium textbook.",
-    "content_hash": "a3f6751b7f31fb200938553cb981630327fa041677dc45daa2324fcb706767ab"
+    "content_hash": "b260152fce70e0c543c4f540e3ca149dc9403c785b873712e954e1087a3b548a"
   }
 }

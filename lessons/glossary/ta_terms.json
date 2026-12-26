@@ -37,6 +37,11 @@
     "x_axis": { "en": "X-axis", "ta": "X அச்சு (கிடைமட்ட அச்சு)" },
     "y_axis": { "en": "Y-axis", "ta": "Y அச்சு (செங்குத்து அச்சு)" },
     "uniform speed": { "en": "Uniform speed", "ta": "சீரான வேகம்" },
+    "velocity": { "en": "Velocity", "ta": "திசைவேகம்" },
+    "constant velocity": { "en": "Constant velocity", "ta": "மாறாத திசைவேகம்" },
+    "slope": { "en": "Slope", "ta": "சாய்வு" },
+    "coordinates": { "en": "Coordinates", "ta": "ஆயத்தொலைவுகள்" },
+    "scale": { "en": "Scale", "ta": "அளவுத்திட்டம்" },
     "straight line graph": { "en": "Straight-line graph", "ta": "நேர்க்கோட்டு வரைபடம்" }
   }
 }

@@ -15,7 +15,8 @@
     "filename": "position_time_fig_4_11c.jpg",
     "width": 346,
     "height": 340,
-    "coordinate_mode": "normalized"
+    "coordinate_mode": "normalized",
+    "sha256": "2c68566beaa74da3e5b4c14e56e5666a709de98484c1bc11de81e12d2a4b30d1"
   },
   "parts": [],
   "links": [],
@@ -300,6 +301,6 @@
     "reviewer_name": null,
     "reviewed_at": null,
     "notes": "Hand-encoded against NCERT Exploration Grade 9 Science Fig. 4.11(c) (p. 58, First Edition April 2026) with pixel-verified linear calibration and bounding boxes. Awaiting teacher sign-off.",
-    "content_hash": "bc4bbcdcb88308a6219da55ecb9ccdc124785c0723065468ad66e651a9eb2fe7"
+    "content_hash": "56a5072a383fe97145d2433d9679d24298710bdcad3a8aaef5f3afdd9060d0a2"
   }
 }

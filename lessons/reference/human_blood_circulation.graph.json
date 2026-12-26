@@ -15,7 +15,8 @@
     "filename": "human_blood_circulation_fig_5_11.jpg",
     "width": 906,
     "height": 820,
-    "coordinate_mode": "normalized"
+    "coordinate_mode": "normalized",
+    "sha256": "3d2676731dcf63a84efbec3226a2c6c8603b4a818ab0024c3770c7c14118c659"
   },
   "parts": [
     {
@@ -314,6 +315,6 @@
     "reviewer_name": null,
     "reviewed_at": null,
     "notes": "Hand-encoded against NCERT Fig. 5.11 (p. 92, Reprint 2026-2027) with visually verified normalized coordinates, bounding boxes, and screen-vs-anatomical spatial notes. Awaiting teacher sign-off.",
-    "content_hash": "9d477a820728a4f0ccd0ceb3cfed55a102efe5c9b2bd66971973279efc1f8eb4"
+    "content_hash": "40ece811fb24933e3e987afd00f36fd6fcf2e618449d32231406ac4f19d38225"
   }
 }

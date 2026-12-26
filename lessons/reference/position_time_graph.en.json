@@ -2,10 +2,10 @@
   "schema_version": "1.1",
   "diagram_id": "position_time_graph",
   "language": "en",
-  "linked_graph_hash": "bc4bbcdcb88308a6219da55ecb9ccdc124785c0723065468ad66e651a9eb2fe7",
+  "linked_graph_hash": "56a5072a383fe97145d2433d9679d24298710bdcad3a8aaef5f3afdd9060d0a2",
   "overview": {
     "title": "Position–Time Graph (Uniform Motion)",
-    "summary": "This straight-line Cartesian graph shows how position in metres increases steadily with time in seconds. Starting at the origin (0 s, 0 m), position rises by 20 m every 1 second, showing a constant speed of 20 m/s.",
+    "summary": "This straight-line Cartesian graph shows how position in metres increases steadily with time in seconds. Starting at the origin (0 s, 0 m), the constant slope rises by +20 m every 1 second, representing a constant positive velocity of 20 m/s.",
     "part_count_text": "There are 2 axes (Time in seconds and Position in metres) and 7 plotted points from (0 s, 0 m) to (6 s, 120 m).",
     "audio_file": null
   },
@@ -77,32 +77,32 @@
   "links": {
     "s1": {
       "label": "increases steadily (0 s to 1 s)",
-      "explanation": "From 0 seconds to 1 second, position increases from 0 metres to 20 metres (+20 m in 1 s).",
+      "explanation": "From 0 seconds to 1 second, position increases from 0 metres to 20 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
       "audio_file": null
     },
     "s2": {
       "label": "increases steadily (1 s to 2 s)",
-      "explanation": "From 1 second to 2 seconds, position increases from 20 metres to 40 metres (+20 m in 1 s).",
+      "explanation": "From 1 second to 2 seconds, position increases from 20 metres to 40 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
       "audio_file": null
     },
     "s3": {
       "label": "increases steadily (2 s to 3 s)",
-      "explanation": "From 2 seconds to 3 seconds, position increases from 40 metres to 60 metres (+20 m in 1 s).",
+      "explanation": "From 2 seconds to 3 seconds, position increases from 40 metres to 60 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
       "audio_file": null
     },
     "s4": {
       "label": "increases steadily (3 s to 4 s)",
-      "explanation": "From 3 seconds to 4 seconds, position increases from 60 metres to 80 metres (+20 m in 1 s).",
+      "explanation": "From 3 seconds to 4 seconds, position increases from 60 metres to 80 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
       "audio_file": null
     },
     "s5": {
       "label": "increases steadily (4 s to 5 s)",
-      "explanation": "From 4 seconds to 5 seconds, position increases from 80 metres to 100 metres (+20 m in 1 s).",
+      "explanation": "From 4 seconds to 5 seconds, position increases from 80 metres to 100 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
       "audio_file": null
     },
     "s6": {
       "label": "increases steadily (5 s to 6 s)",
-      "explanation": "From 5 seconds to 6 seconds, position increases from 100 metres to 120 metres (+20 m in 1 s).",
+      "explanation": "From 5 seconds to 6 seconds, position increases from 100 metres to 120 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
       "audio_file": null
     }
   },
@@ -128,7 +128,7 @@
       "correct_option_id": "b",
       "expected_order": [],
       "feedback_correct": "Correct. At 3 seconds, the plotted point is (3 s, 60 m).",
-      "feedback_wrong": "Not quite. Check point p3 on the Position–Time graph.",
+      "feedback_wrong": "Not quite. Check the plotted point at 3 seconds (3 s, 60 m) on the Position–Time graph.",
       "revisit_link_id": "s3",
       "revisit_part_id": "p3",
       "audio_file": null
@@ -153,8 +153,8 @@
       ],
       "correct_option_id": "a",
       "expected_order": [],
-      "feedback_correct": "Correct. Position rises 20 m each second, so over 2 seconds it increases from 40 m to 80 m.",
-      "feedback_wrong": "Trace two segments forward from p2 (2 s, 40 m) through p3 to p4.",
+      "feedback_correct": "Correct. Because the slope gives a constant positive velocity of 20 m/s, over 2 seconds the position increases from 40 m to 80 m.",
+      "feedback_wrong": "Trace two intervals forward from (2 s, 40 m) through (3 s, 60 m) to (4 s, 80 m).",
       "revisit_link_id": "s4",
       "revisit_part_id": "p4",
       "audio_file": null
@@ -179,7 +179,7 @@
       ],
       "correct_option_id": "c",
       "expected_order": [],
-      "feedback_correct": "Correct. The dashed guide line from 100 m meets the graph at 5 seconds (point p5).",
+      "feedback_correct": "Correct. The dashed guide line from 100 m meets the graph at 5 seconds, at the coordinates (5 s, 100 m).",
       "feedback_wrong": "Check the X value corresponding to 100 m on the Y-axis.",
       "revisit_link_id": "s5",
       "revisit_part_id": "p5",
@@ -218,6 +218,6 @@
     "approved_at": null,
     "terminology_reference": null,
     "notes": "Hand-encoded Phase 1 reference draft grounded in NCERT Exploration Grade 9 Science Fig. 4.11(c) (p. 58, First Edition April 2026). NOT teacher-approved.",
-    "content_hash": "a937f76d673f1bdf8d8c3beb155e62a84ed8a470ad146e586675258aa1d07cfa"
+    "content_hash": "2520cdeec397872b3d7798522b4d57488fb75aeeecd6d7d74a5f8908c366f175"
   }
 }

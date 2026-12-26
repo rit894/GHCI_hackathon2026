@@ -105,6 +105,8 @@ def compute_graph_hash(graph: DiagramGraph) -> str:
     ):
         payload.pop("content_kind", None)
         payload.pop("math_spec", None)
+        if isinstance(payload.get("image"), dict) and payload["image"].get("sha256") is None:
+            payload["image"].pop("sha256", None)
         for part in payload.get("parts", []):
             if part.get("spatial_description") is None:
                 part.pop("spatial_description", None)
