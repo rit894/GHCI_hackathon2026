@@ -69,14 +69,16 @@ def main() -> int:
                     diagram_id=mod,
                     source=ref_graph.source,
                     env_path=args.env,
-                    snap_y_step=20.0,
+                    snap_to_tick_spacing=True,
                 )
+                y_spacing = extracted.math_spec.axes.y.tick_spacing if extracted.math_spec else None
                 eval_report = evaluate_math_extraction(
                     extracted,
                     ref_graph,
                     stage="initial_ai_raw",
                     model_name=model_name,
                     prompt_version=PROMPT_VERSION,
+                    snap_step_used=y_spacing,
                 )
             else:
                 extracted, report = extract_science_diagram(

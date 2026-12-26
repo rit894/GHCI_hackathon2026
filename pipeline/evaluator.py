@@ -132,6 +132,14 @@ class MathEvalReport(BaseModel):
     max_abs_error_x: float | None = None
     mean_abs_error_y: float | None = None
     max_abs_error_y: float | None = None
+    # Explicit separation of raw unsnapped CV error vs. snapped value error
+    raw_mean_abs_error_y: float | None = None
+    raw_max_abs_error_y: float | None = None
+    snapped_mean_abs_error_y: float | None = None
+    snapped_max_abs_error_y: float | None = None
+    snapping_applied: bool = False
+    snap_step_used: float | None = None
+    metrics_note: str | None = None
     trend_accuracy: float | None = None
     human_correction_count: int = 0
 
@@ -230,8 +238,15 @@ def evaluate_math_extraction(
     model_name: str | None = None,
     prompt_version: str | None = None,
     raw_before_review: DiagramGraph | None = None,
+    snap_step_used: float | None = None,
+    snapping_applied: bool | None = None,
+    metrics_note: str | None = None,
 ) -> MathEvalReport:
-    """Compare extracted vs. reference math_graph axes, scale, points, errors, and trends."""
+    """Compare extracted vs. reference math_graph axes, scale, points, errors, and trends.
+
+    Always computes raw unsnapped CV errors directly from ``image_y`` and calibration anchors
+    alongside any snapped stored ``math_y`` errors so snapping never hides CV offset.
+    """
     if extracted.content_kind != "math_graph" or reference.content_kind != "math_graph":
         raise ValueError("Both graphs must have content_kind='math_graph'.")
     assert extracted.math_spec is not None and reference.math_spec is not None
@@ -258,11 +273,23 @@ def evaluate_math_extraction(
         and es.axes.y.tick_values == rs.axes.y.tick_values
     )
 
+    # Compute raw unsnapped CV math_y directly from image_y + calibration anchors
+    cy = es.calibration.y
+    y_span_img = cy.anchor_2.image_y - cy.anchor_1.image_y
+    raw_y_by_id: dict[str, float] = {}
+    if abs(y_span_img) > 1e-12:
+        for ep in es.points:
+            raw_y_by_id[ep.id] = cy.anchor_1.math_value + (
+                (ep.image_y - cy.anchor_1.image_y) / y_span_img
+            ) * (cy.anchor_2.math_value - cy.anchor_1.math_value)
+
     # Greedy 1-to-1 matching by (math_x, math_y) closeness within tolerances
     unmatched_ext = list(es.points)
     matched_pairs: list[tuple[Any, Any]] = []
     dx_errors: list[float] = []
     dy_errors: list[float] = []
+    raw_dy_errors: list[float] = []
+    any_diff_from_raw = False
 
     for rp in rs.points:
         best_idx = None
@@ -280,6 +307,11 @@ def evaluate_math_extraction(
             matched_pairs.append((ep, rp))
             dx_errors.append(abs(ep.math_x - rp.math_x))
             dy_errors.append(abs(ep.math_y - rp.math_y))
+            if ep.id in raw_y_by_id:
+                raw_y = raw_y_by_id[ep.id]
+                raw_dy_errors.append(abs(raw_y - rp.math_y))
+                if abs(raw_y - ep.math_y) > 1e-3:
+                    any_diff_from_raw = True
 
     matched_n = len(matched_pairs)
     missed_n = len(rs.points) - matched_n
@@ -302,6 +334,18 @@ def evaluate_math_extraction(
     baseline_for_edits = raw_before_review if raw_before_review is not None else extracted
     corrections = count_human_corrections(baseline_for_edits, extracted if raw_before_review is not None else reference)
 
+    snapped_flag = bool(snapping_applied) if snapping_applied is not None else any_diff_from_raw
+    raw_mae_y = round(sum(raw_dy_errors) / len(raw_dy_errors), 4) if raw_dy_errors else None
+    raw_max_y = round(max(raw_dy_errors), 4) if raw_dy_errors else None
+    stored_mae_y = round(sum(dy_errors) / len(dy_errors), 4) if dy_errors else None
+    stored_max_y = round(max(dy_errors), 4) if dy_errors else None
+    note = metrics_note
+    if note is None and snapped_flag and raw_mae_y is not None:
+        note = (
+            f"Raw unsnapped CV error (mean={raw_mae_y}, max={raw_max_y}) differs from stored "
+            f"snapped error (mean={stored_mae_y}, max={stored_max_y})."
+        )
+
     return MathEvalReport(
         diagram_id=reference.diagram_id,
         stage=stage,
@@ -321,8 +365,15 @@ def evaluate_math_extraction(
         point_f1=p_f1,
         mean_abs_error_x=round(sum(dx_errors) / len(dx_errors), 4) if dx_errors else None,
         max_abs_error_x=round(max(dx_errors), 4) if dx_errors else None,
-        mean_abs_error_y=round(sum(dy_errors) / len(dy_errors), 4) if dy_errors else None,
-        max_abs_error_y=round(max(dy_errors), 4) if dy_errors else None,
+        mean_abs_error_y=stored_mae_y,
+        max_abs_error_y=stored_max_y,
+        raw_mean_abs_error_y=raw_mae_y,
+        raw_max_abs_error_y=raw_max_y,
+        snapped_mean_abs_error_y=stored_mae_y if snapped_flag else None,
+        snapped_max_abs_error_y=stored_max_y if snapped_flag else None,
+        snapping_applied=snapped_flag,
+        snap_step_used=snap_step_used,
+        metrics_note=note,
         trend_accuracy=round(trend_hits / trend_total, 4) if trend_total > 0 else None,
         human_correction_count=corrections,
     )

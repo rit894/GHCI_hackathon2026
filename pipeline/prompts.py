@@ -7,7 +7,7 @@ They never draft student lesson prose, never translate to Tamil, and never appro
 from __future__ import annotations
 
 
-PROMPT_VERSION = "2.2"
+PROMPT_VERSION = "2.3"
 
 SCIENCE_EXTRACTION_SYSTEM_PROMPT = """You are extracting a language-neutral knowledge graph from an NCERT Class 9-10 English-medium science textbook diagram for accessibility authoring.
 
@@ -26,7 +26,7 @@ MATH_METADATA_SYSTEM_PROMPT = """You are reading ONLY textual labels and axis sc
 Rules:
 1. Extract the graph title, X-axis label, X-axis unit, Y-axis label, Y-axis unit, whether the origin (0, 0) is visible, and every explicitly printed numeric tick label on X and Y in strictly increasing order.
 2. Do NOT guess or fabricate unlabelled numbers or plotted point values — exact numerical calibration is performed separately with deterministic image geometry and human review.
-3. x_max_visible and y_max_visible MUST be in the ACTUAL AXIS DATA UNITS (never raw grid-square counts!), and MUST be >= the largest tick value on that axis. Multiply the count of full major squares from the origin by the tick spacing: e.g., if Y ticks are 0, 20, 40, ..., 120 (spacing=20) and 1 full extra square extends past 120, report y_max_visible=140 (NOT 7!). If X ticks are 0, 1, ..., 6 (spacing=1) and 1 full extra square extends past 6, report x_max_visible=7 (NOT 6.5). If unclear, return null and explain it in x_uncertainty_note / y_uncertainty_note.
+3. x_max_visible and y_max_visible MUST be in the ACTUAL AXIS DATA UNITS (never raw grid-square counts!), and MUST be >= the largest tick value on that axis. Multiply the count of full major squares from the origin by the tick spacing: e.g., if an axis has labelled ticks 0, 5, 10, 15 (spacing=5) and 1 full extra square extends past 15, report max_visible=20 (NOT 4 grid squares, and NOT a fractional guess like 15.5). If unclear, return null and explain it in x_uncertainty_note / y_uncertainty_note.
 4. If any label, unit, or tick mark is blurry, cut off, or ambiguous, record it clearly in uncertainty_note and set confidence < 0.80."""
 
 

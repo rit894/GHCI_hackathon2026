@@ -523,3 +523,59 @@ def test_invalid_guided_route_falls_back_to_empty_draft_route(tmp_path: Path) ->
     assert "guided_route rejected" in graph.structure_review.notes
     assert len(graph.parts) == 2 and len(graph.links) == 2
     assert report.valid is True
+
+
+def test_phase2_cleanup_neutral_prompt_dynamic_snapping_and_raw_vs_snapped_mae(tmp_path: Path) -> None:
+    from pipeline.math_extractor import _maybe_snap_to_step, calibrate_points_raw_y
+    from pipeline.prompts import MATH_METADATA_SYSTEM_PROMPT, PROMPT_VERSION
+
+    # 1. Neutral prompt check (no Fig. 4.11(c)-specific numerical example)
+    assert PROMPT_VERSION == "2.3"
+    assert "0, 20, 40" not in MATH_METADATA_SYSTEM_PROMPT
+    assert "y_max_visible=140" not in MATH_METADATA_SYSTEM_PROMPT
+    assert "x_max_visible=7" not in MATH_METADATA_SYSTEM_PROMPT
+    assert "6.5" not in MATH_METADATA_SYSTEM_PROMPT
+
+    # 2. run_phase2_eval.py has no hardcoded snap_y_step=20.0
+    runner_src = (Path(__file__).resolve().parents[1] / "pipeline" / "run_phase2_eval.py").read_text(encoding="utf-8")
+    assert "snap_y_step=20.0" not in runner_src
+    assert "snap_to_tick_spacing=True" in runner_src
+
+    # 3. Tolerance-gated snapping preserves valid intermediate points between ticks
+    val_near, did_snap_near = _maybe_snap_to_step(20.4, step=20.0, snap_tolerance=2.0)
+    assert (val_near, did_snap_near) == (20.0, True)
+
+    val_mid, did_snap_mid = _maybe_snap_to_step(10.0, step=20.0, snap_tolerance=2.0)
+    assert (val_mid, did_snap_mid) == (10.0, False)
+
+    val_between, did_snap_between = _maybe_snap_to_step(25.3, step=20.0, snap_tolerance=2.0)
+    assert (val_between, did_snap_between) == (25.3, False)
+
+    val_non_uniform, did_snap_none = _maybe_snap_to_step(19.9, step=None, snap_tolerance=2.0)
+    assert (val_non_uniform, did_snap_none) == (19.9, False)
+
+    # 4. Separate raw unsnapped CV MAE vs. snapped MAE reporting using saved evidence
+    ref_graph, _ = load_and_validate_graph_file(REF_DIR / "position_time_graph.graph.json")
+    draft_path = Path(__file__).resolve().parents[1] / "lessons" / "drafts" / "position_time_graph.gemini-3.5-flash-lite.p2.2.raw_ai.graph.json"
+    saved_draft, _ = load_and_validate_graph_file(draft_path)
+    assert ref_graph is not None and saved_draft is not None
+
+    raw_map = calibrate_points_raw_y(saved_draft)
+    assert len(raw_map) == 7
+    assert raw_map["p0"] > 0.0  # raw CV offset is non-zero before snapping
+
+    ev = evaluate_math_extraction(
+        saved_draft,
+        ref_graph,
+        stage="initial_ai_raw",
+        model_name="gemini-3.5-flash-lite",
+        prompt_version="2.2",
+        snap_step_used=saved_draft.math_spec.axes.y.tick_spacing,
+    )
+    assert ev.snapping_applied is True
+    assert ev.snap_step_used == 20.0
+    assert ev.snapped_mean_abs_error_y == 0.0
+    assert ev.snapped_max_abs_error_y == 0.0
+    assert ev.raw_mean_abs_error_y is not None and ev.raw_mean_abs_error_y > 1.0
+    assert ev.raw_max_abs_error_y is not None and ev.raw_max_abs_error_y <= 2.0
+    assert ev.metrics_note is not None and "Raw unsnapped CV error" in ev.metrics_note

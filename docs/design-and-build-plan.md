@@ -8,8 +8,11 @@ Diagram Walkthrough enables blind and low-vision Tamil-speaking Class 9–10 stu
 
 > **Repository implementation status (audited 26 December 2026):**
 > - **`main` (`6ba503c1` → updated by this commit):** Documentation and GitHub workflow only (`README.md`, `docs/design-and-build-plan.md`, `docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`).
-> - **Branch `yashika/phases-1-3` (open PR #3 — not yet merged):** Phase 1 complete in draft form with `AUDIT-01`–`12` hardening applied (`46/46` pytest + `9/9` Node TypeScript hash interop groups passed): `pipeline/{__init__,hashing,schemas,validator}.py` (`v1.0`/`v1.1` `content_kind`, `MathSpec`, `image.sha256`), `shared/canonicalHash.ts`, `lessons/glossary/ta_terms.json`, draft reference packs for all 3 modules (`reflex_arc`, `human_blood_circulation`, `position_time_graph`), `docs/{content-scope,format-notes}.md`, and `tests/{test_phase1_schema,test_phase1_audit_regressions,test_phase1_v1_1_math_and_circulation}.py` + `tests/verify_hash_interop.ts`. Raw NCERT scans remain local and gitignored.
-> - **Not yet implemented:** VLM/OCR/CV extraction runner (`pipeline/math_extractor.py`, Phase 2), DBpedia lookup script (optional P2), teacher review UI (Phase 2), React/TypeScript/Vite student app (Phases 4–6), recorded audio, teacher/bilingual sign-off, Divendraa schema freeze, and learner test results.
+> - **Branch `yashika/phases-1-3` (open PR #3 — not yet merged):**
+>   - **Phase 1 complete in draft form** (`AUDIT-01`–`12`, `NEW-01`–`10`): `pipeline/{__init__,hashing,schemas,validator}.py` (`v1.0`/`v1.1` `content_kind`, `MathSpec`, `image.sha256`), `shared/canonicalHash.ts`, `lessons/glossary/ta_terms.json`, unapproved draft reference packs for all 3 modules (`reflex_arc`, `human_blood_circulation`, `position_time_graph`), `docs/{content-scope,format-notes}.md`.
+>   - **Phase 2 implemented & live-evaluated** (`AUDIT-13`–`20`, `83/83` pytest, `82 passed, 1 deselected` clean-clone, `10/10` Node TS hash interop groups): `pipeline/{image_prep,prompts,extractor,math_extractor,evaluator,review_app,run_phase2_eval}.py`, `pytest.ini`, `tests/test_phase2_pipeline.py`, live Gemini `initial_ai_raw` reports in `data/sample_eval/` (5 original reports + separate raw-vs-snapped metrics report), raw AI draft graphs in `lessons/drafts/`, and live browser review testing (`AUDIT-16`). Schemas (`pipeline/schemas.py`), validators (`pipeline/validator.py`), and `shared/canonicalHash.ts` are **unchanged** in Phase 2.
+>   - **Key Phase 2 honest disclosures:** `human_blood_circulation` AI draft has an **empty `guided_route` requiring human correction**; structural validation success (`valid=True`) does **not** guarantee scientific accuracy; Gemini self-reported confidence scores cannot replace human verification; **all extracted drafts and reference JSONs remain unapproved (`status: "draft"`)**; teacher approval of the reference graphs remains a mandatory **Phase 3 prerequisite**.
+>   - **Not yet implemented:** Optional P2 DBpedia lookup script, Phase 3 teacher-verified EN/TA generation & handover, React/TypeScript/Vite student app (Phases 4–6), QA/learner tests (Phases 7–9), recorded audio, Divendraa schema freeze, and human approvals. Raw NCERT scans remain local and gitignored.
 
 ## Design principles
 
@@ -286,14 +289,14 @@ Yashika completes Phases 1–3, then Divendraa completes Phases 4–6, then Vish
 4. Prepare slides covering barrier, solution, demo, collected results only, limitations, and future scope.
 5. Verify official GHCI 2026 rules, test every link, keep backup copy, and submit before **3 January 2027** *(exact time per official rules)*.
 
-## Phase 1 implemented vs. remaining Phase 2–6 source-code changes
+## Phase 1 & Phase 2 implemented vs. remaining Phase 3–6 source-code changes
 
-1. **`pipeline/schemas.py` *(done in PR #3)*:** Backwards-compatible `v1.0`/`v1.1` `content_kind`, `MathSpec`, `image.sha256`, optional `spatial_description`, `AUDIT-06`/`08`/`09` guards.
-2. **`pipeline/validator.py` *(done in PR #3)*:** Tick-spacing, calibration, slope consistency (`AUDIT-07`), trend-vs-point, unresolved-review approval blocking (`AUDIT-10`), and local `image.sha256` verification.
-3. **`lessons/reference/` *(drafts done in PR #3)*:** `reflex_arc`, `human_blood_circulation`, and `position_time_graph` `{graph,en,ta}.json`.
-4. **`tests/verify_hash_interop.ts` & `hash_interop_fixtures.json` *(done in PR #3)*:** Verified all 3 modules + `math_graph_negative_decimal_tamil` (`AUDIT-11`, `9/9` TS interop groups).
-5. **`pipeline/math_extractor.py` *(Phase 2 — not started)*:** VLM + lightweight OCR/CV + deterministic linear calibration pipeline & accuracy evaluator.
-6. **Frontend app (`src/`, Phases 4–6 — not started):** React/TS/Vite HTTPS PWA supporting both `science_diagram` and `math_graph` (axis/point/segment buttons, accessible `<table>`, Focus Mode, P1 speeds, Service Worker, optional P2 haptics).
+1. **`pipeline/schemas.py` *(Phase 1 — unchanged in Phase 2)*:** Backwards-compatible `v1.0`/`v1.1` `content_kind`, `MathSpec`, `image.sha256`, optional `spatial_description`, `AUDIT-06`/`08`/`09` guards.
+2. **`pipeline/validator.py` *(Phase 1 — unchanged in Phase 2)*:** Tick-spacing, calibration, slope consistency (`AUDIT-07`), trend-vs-point, unresolved-review approval blocking (`AUDIT-10`, `NEW-03`), and local `image.sha256` verification.
+3. **`lessons/reference/` *(drafts done in Phase 1)*:** `reflex_arc`, `human_blood_circulation`, and `position_time_graph` `{graph,en,ta}.json` (all unapproved `status: "draft"`; teacher approval required before Phase 3 final lesson generation).
+4. **`tests/verify_hash_interop.ts` & `hash_interop_fixtures.json` *(Phase 1 + `AUDIT-17`)*:** Verified all 3 modules + `math_graph_negative_decimal_tamil` + `"needs_review"` invalidation (**10/10** TS interop groups).
+5. **Phase 2 pipeline (`pipeline/{image_prep,prompts,extractor,math_extractor,evaluator,review_app,run_phase2_eval}.py` — *implemented on `yashika/phases-1-3`*):** Image preprocessing/SHA-256, neutral prompt templates (`PROMPT_VERSION = "2.3"`), live Gemini VLM caller with retry & structured error classification, pure-Pillow CV + deterministic calibration with tolerance-gated dynamic tick snapping, separate raw-unsnapped vs. snapped MAE reporting, localhost teacher review web UI (tested live in browser), and 5 preserved `initial_ai_raw` live evaluation reports plus supplemental raw-vs-snapped metrics (`data/sample_eval/`). Note: `human_blood_circulation` AI draft has an empty `guided_route` requiring human correction; `valid=True` does not guarantee scientific accuracy; AI confidence scores cannot replace human verification.
+6. **Frontend app (`src/`, Phases 4–6 — *not started*):** React/TS/Vite HTTPS PWA supporting both `science_diagram` and `math_graph` (axis/point/segment buttons, accessible `<table>`, Focus Mode, P1 speeds, Service Worker, optional P2 haptics).
 
 ## Known limitations & risk mitigation
 

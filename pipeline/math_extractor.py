@@ -309,10 +309,38 @@ def _infer_trend(p1: MathPoint, p2: MathPoint, eps: float = 1e-6) -> SegmentTren
     return "constant"
 
 
-def _round_to_step(value: float, step: float | None) -> float:
-    if step is None or step <= 0:
-        return round(value, 3)
-    return round(round(value / step) * step, 6)
+def _maybe_snap_to_step(
+    value: float,
+    step: float | None,
+    snap_tolerance: float,
+) -> tuple[float, bool]:
+    """Snap to nearest multiple of ``step`` ONLY when within ``snap_tolerance``.
+
+    Valid intermediate plotted points lying between tick intervals are preserved untouched.
+    """
+    if step is None or step <= 0 or snap_tolerance <= 0:
+        return round(value, 2), False
+    nearest = round(round(value / step) * step, 6)
+    if abs(value - nearest) <= snap_tolerance:
+        return nearest, True
+    return round(value, 2), False
+
+
+def calibrate_points_raw_y(graph: DiagramGraph) -> dict[str, float]:
+    """Recompute raw, unsnapped calibrated math_y values from stored image_y anchors."""
+    if graph.content_kind != "math_graph" or graph.math_spec is None:
+        return {}
+    cal = graph.math_spec.calibration.y
+    raw_map: dict[str, float] = {}
+    for pt in graph.math_spec.points:
+        raw_map[pt.id] = calibrate_linear(
+            pt.image_y,
+            cal.anchor_1.image_y,
+            cal.anchor_1.math_value,
+            cal.anchor_2.image_y,
+            cal.anchor_2.math_value,
+        )
+    return raw_map
 
 
 def _infer_tick_spacing(ticks: list[float]) -> float | None:
@@ -335,6 +363,7 @@ def extract_math_graph_draft(
     prepared_image: PreparedImage | None = None,
     env_path: Path | None = None,
     snap_y_step: float | None = None,
+    snap_to_tick_spacing: bool = False,
     x_tolerance: float = 0.05,
     y_tolerance: float | None = None,
 ) -> tuple[DiagramGraph, ValidationReport, GridDetection]:
@@ -342,6 +371,8 @@ def extract_math_graph_draft(
 
     Either pass ``metadata`` (for deterministic offline tests/calibration) or supply/use a
     ``vlm_caller`` so Gemini reads printed axis labels/units/ticks only.
+    When ``snap_to_tick_spacing=True`` (or ``snap_y_step`` is supplied), snapping is gated
+    by ``y_tol`` so valid plotted points falling between ticks are never blindly distorted.
     Outputs stay strictly status='draft' with variable_relationship.needs_human_review=True.
     """
     prep = prepared_image or prepare_image(image_path)
@@ -390,9 +421,10 @@ def extract_math_graph_draft(
         y_max=y_max,
     )
 
+    effective_snap_step = snap_y_step if snap_y_step is not None else (y_spacing if snap_to_tick_spacing else None)
     points: list[MathPoint] = []
     for idx, s in enumerate(samples):
-        val_y = _round_to_step(s.math_y, snap_y_step) if snap_y_step is not None else round(s.math_y, 2)
+        val_y, _ = _maybe_snap_to_step(s.math_y, effective_snap_step, y_tol)
         val_y = max(y_min, min(y_max, val_y))
         x1 = round(max(0.0, s.image_x - 0.025), 4)
         y1 = round(max(0.0, s.image_y - 0.025), 4)
