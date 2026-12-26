@@ -4,11 +4,11 @@ Explore the relationships in **science diagrams and a linear mathematical graph*
 
 > Built for **GHCI 2026 (GHCI 27 Hackathon)** · Internal freeze target: **1 January 2027** *(proposed)* · Official submission deadline: **3 January 2027** *(exact time per official rules)*. See the full technical plan in [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md) and the consolidated Word document in [`docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`](docs/GHCI_Diagram_Walkthrough_Master_Plan.docx).
 >
-> **Status (26 December 2026):** On **`main`**, this repository contains documentation and GitHub workflow only. On **`yashika/phases-1-3` (open [PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3), not yet merged)**, **Phase 1 and Phase 2 are implemented and tested (unapproved drafts)**: backwards-compatible `v1.0`/`v1.1` schemas (`content_kind`, `MathSpec`, optional `spatial_description`, `image.sha256`), structural & mathematical validation (`AUDIT-01`–`AUDIT-12`, `NEW-01`–`NEW-10`), cross-language hashing (`shared/canonicalHash.ts`, **10/10** TS interop groups), Phase 2 extraction/calibration/evaluation/review pipeline (`image_prep.py`, `prompts.py` v2.3, `extractor.py`, `math_extractor.py`, `evaluator.py`, `review_app.py`, `run_phase2_eval.py`), **live Gemini evaluation reports for all 3 required modules** (`data/sample_eval/`), live browser review testing (`AUDIT-16`), and **`83/83` Python tests** (`82 passed, 1 deselected` clean-clone). **Optional P2 DBpedia enrichment, teacher/reviewer sign-off, tester outreach, audio recording, Divendraa schema freeze, and Phases 3–9 are not started yet.**
+> **Status (26 December 2026):** **[PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3) is merged into `main` (`3e665502`) as an internal development baseline** — **Phases 1 and 2 are implemented, hardened (`60d5ff1e`), and tested, with ALL lessons remaining unapproved drafts (`status: "draft"`, `is_dev_draft_only: true`).** Includes backwards-compatible `v1.0`/`v1.1` schemas (`content_kind`, `MathSpec`, optional `spatial_description`, `image.sha256`), structural & mathematical validation (`AUDIT-01`–`AUDIT-12`, `NEW-01`–`NEW-10`), cross-language hashing (`shared/canonicalHash.ts`, **10/10** TS interop groups), Phase 2 pipeline (`image_prep.py`, `prompts.py` v2.3, `extractor.py`, `math_extractor.py`, `evaluator.py`, `review_app.py`, `run_phase2_eval.py`), **5 preserved live Gemini `initial_ai_raw` evaluation reports + 1 raw-vs-snapped metrics file** (`data/sample_eval/`), and **`89 passed, 1 skipped` Python tests** (`test_math_extractor_recovers_real_fig_4_11c_points` skipped on clean clones because raw NCERT scans are gitignored). **Not started yet:** teacher/bilingual approvals, audio recording (`0/130` clips), optional P2 DBpedia lookup, Divendraa's React/TS/Vite student PWA (Phases 4–6), and Vishanth's QA/learner testing & submission (Phases 7–9).
 
 ## Three Required Hackathon Modules
 
-| # | Module | Relationship Focus | Source | Current State (PR #3) |
+| # | Module | Relationship Focus | Source | Current State (`main` — dev draft) |
 | --- | --- | --- | --- | --- |
 | 1 | **Reflex arc** (`reflex_arc`) | Sequential biological chain (+ branch to brain) | NCERT Class 10 Science (Reprint 2026–2027), Ch. 6, Fig. 6.2, p. 103 | Draft JSON (`v1.0`), `image.sha256`, tests passing *(awaiting human review)* |
 | 2 | **Human blood circulation** (`human_blood_circulation`) | Cyclic / interconnected biological loop | NCERT Class 10 Science (Reprint 2026–2027), Ch. 5, Fig. 5.11, p. 92 | Draft JSON (`v1.1`), `image.sha256`, tests passing *(awaiting human review)* |
@@ -68,9 +68,9 @@ Work runs sequentially across 9 phases (**proposed internal milestones** between
 
 | Phases | Owner | Responsibilities | Current State |
 | --- | --- | --- | --- |
-| Phases 1–3 | Yashika (`@Yashika016`) | Select linear math graph; extend JSON/math validation & OCR/CV calibration; `reflex_arc` + `human_blood_circulation` + `position_time_graph`; optional P2 DBpedia; teacher review & TA/EN packs | Phases 1–2 implemented & live-evaluated (`83/83` pytest, `82` clean-clone, `10/10` TS interop) on `yashika/phases-1-3`; approvals, optional DBpedia & Phase 3 pending |
-| Phases 4–6 | Divendraa (`@divyendrhaa`) | React/TS/Vite HTTPS PWA for all 3 modules; responsive scaling; axes/points/tables/quiz/revision; P1 speeds; Focus Mode; offline SW; P2 haptics | Not started (`divendraa/phases-4-6` behind `main`) |
-| Phases 7–9 | Vishanth (`@vishanth14`) | QA across all 3 modules (math accuracy, TalkBack, airplane mode, resize); counterbalanced learner evaluation vs. fair text/table baseline; demo, slides & submission | Not started (`vishanth/phases-7-9` behind `main`) |
+| Phases 1–3 | Yashika (`@Yashika016`) | Select linear math graph; extend JSON/math validation & OCR/CV calibration; `reflex_arc` + `human_blood_circulation` + `position_time_graph`; optional P2 DBpedia; teacher review & TA/EN packs | Phases 1–2 merged into `main` (`3e665502`, `89 passed / 1 skipped` pytest, `10/10` TS interop, hardened `60d5ff1e`); Phase 3 approvals, `130` audio clips & optional DBpedia pending |
+| Phases 4–6 | Divendraa (`@divyendrhaa`) | React/TS/Vite HTTPS PWA for all 3 modules; responsive scaling; axes/points/tables/quiz/revision; P1 speeds; Focus Mode; offline SW; P2 haptics | Not started (`divendraa/phases-4-6` 11+ commits behind `main` — pull `main` and start now in dev-draft mode) |
+| Phases 7–9 | Vishanth (`@vishanth14`) | QA across all 3 modules (math accuracy, TalkBack, airplane mode, resize); counterbalanced learner evaluation vs. fair text/table baseline; demo, slides & submission | Not started (`vishanth/phases-7-9` 11+ commits behind `main` — pull `main` and prep baselines/consent now) |
 
 ## How We Collaborate (Branches & PRs)
 
@@ -85,16 +85,28 @@ Work runs sequentially across 9 phases (**proposed internal milestones** between
 4. Open a **Pull Request** into `main` when a change or phase is ready (if editing on GitHub's web UI, choose *"Create a new branch for this commit and start a pull request"*).
 5. Get **1 review approval**, merge into `main`, and let the next teammate pull `main` before starting.
 
+## Live AI Extraction Accuracy *(Raw vs. Snapped)*
+
+| Module · Model / Prompt | Raw AI / Unsnapped Accuracy | Tick-Snapped Accuracy | Notes |
+| --- | --- | --- | --- |
+| `reflex_arc` · `gemini-3.5-flash-lite` (`p2.1`) | Node F1 `0.8571`, Link F1 `0.8333` (`valid=True`) | N/A | Missed `stimulus` & `message_to_brain`; `16` full-dict diffs |
+| `reflex_arc` · `gemini-3.8-flash` (`p2.1`) | Node F1 `0.5333`, Link F1 `0.1667` (`valid=True`) | N/A | `spinal_cord` isolated (`2` warnings); `19` full-dict diffs |
+| `human_blood_circulation` · `gemini-3.5-flash-lite` (`p2.2`) | Node F1 `0.7059`, Link F1 `0.2222` (`valid=True`) | N/A | Collapsed heart halves; **empty `guided_route` warning**; `22` full-dict diffs |
+| `position_time_graph` · `gemini-3.5-flash-lite` (`p2.0`) | **`valid=False`** (`6` `CALIBRATION_POINT_MISMATCH`, `x_scale_correct=False`) | Stored `MAE=0.0 m` *(distorted by `x_max=6.5`)* | Baseline failure caught by validator |
+| `position_time_graph` · `gemini-3.5-flash-lite` (`p2.2`) | **Raw unsnapped CV:** `MAE=1.2937 m`, `max=1.7028 m` (`valid=True`) | **Snapped:** `MAE=0.0 m`, `max=0.0 m` *(tolerance-gated)* | Saved separately in `raw_vs_snapped_metrics.json` |
+
+*All 5 raw AI drafts live in `lessons/drafts/` (`status: "draft"`); zero teacher approvals exist yet.*
+
 ## Known Limitations & Future Scope
 
-**Current limitations & Phase 2 evaluation disclosures:**
-- Phase 1 reference JSONs and Phase 2 pipeline/live evaluations sit on `yashika/phases-1-3` (open PR #3), awaiting review, Divendraa's `v1.1` schema confirmation, and human sign-off. Student PWA (Phases 4–6), QA/learner evaluation (Phases 7–9), recorded audio clips, and optional P2 DBpedia lookup are not built yet.
-- **Human blood circulation AI draft** (`human_blood_circulation.gemini-3.5-flash-lite.p2.2.raw_ai.graph.json`) has an **empty `guided_route` requiring human correction** (Gemini returned 8 links for 7 parts; the pipeline refused to save a broken route and approval stays blocked until a valid route is set).
-- **Structural validation success (`valid=True`) does not guarantee scientific accuracy** — e.g., `reflex_arc` (`gemini-3.8-flash`) passed with 0 errors but skipped `spinal_cord` links (`ISOLATED_PART` warning), and `human_blood_circulation` (`gemini-3.5-flash-lite`) collapsed heart halves into one node and omitted two outer vessels.
-- **Self-reported Gemini confidence scores cannot replace human verification** — e.g., `gemini-3.5-flash-lite` reported `confidence: 0.99` on blood-circulation parts whose bounding boxes had `IoU = 0.0`.
-- **All extracted drafts and reference JSONs remain strictly unapproved (`status: "draft"`)**. Teacher/human approval of the reference graphs remains a mandatory **Phase 3 prerequisite**.
-- **Math graph CV error reporting:** For `position_time_graph` (`gemini-3.5-flash-lite`, p2.2), **raw unsnapped CV error** is `mean=1.2937 m`, `max=1.7028 m` (within `tolerance=2.0 m`), distinct from **snapped error** `mean=0.0 m`, `max=0.0 m` (saved separately in `data/sample_eval/position_time_graph.gemini-3.5-flash-lite.p2.2.raw_vs_snapped_metrics.json`). Snapping is derived dynamically from uniform `y_tick_spacing` and tolerance-gated so valid intermediate points between ticks are never blindly distorted.
-- VLMs alone cannot guarantee exact numerical measurements (requires CV + deterministic calibration + human review). DBpedia coverage/licenses vary. Vibration API varies by device; `HTMLMediaElement.playbackRate` does not affect TalkBack speech rate; raw NCERT scans remain gitignored locally (integrity checked via `image.sha256` when present locally).
+**Current limitations & evaluator disclosures:**
+- **Not yet built:** Phase 3 teacher approvals & `130` recorded audio clips (`65` EN + `65` TA), student PWA (Phases 4–6), QA/learner evaluation (Phases 7–9), and optional P2 DBpedia lookup.
+- **Skipped physical-image test:** `test_math_extractor_recovers_real_fig_4_11c_points` (`@pytest.mark.local_scan`) is skipped on clean clones because raw NCERT scans (`data/raw_scans/`) remain local and gitignored (integrity checked via `image.sha256` when present locally).
+- **Structural validity ≠ scientific accuracy:** `valid=True` can still miss nodes/links (`gemini-3.8-flash` skipped `spinal_cord`), and self-reported Gemini confidence (e.g., `0.99` on `IoU = 0.0` boxes) cannot replace human review.
+- **Evaluator limitations:** `count_human_corrections()` diffs full `model_dump()` dicts (including `confidence`, `uncertainty_note`, `spatial_description`), so counts reflect metadata changes as well as structural edits; `evaluate_science_extraction()` matches directed links by `(from, to)` ignoring `relation_type`; `sample_plotted_line_at_x_ticks()` assigns `math_y = y_min` when `confident=False` (properly flagged `needs_attention=True`).
+- **CV math extractor scope:** Pure-Pillow grid detection supports clean straight-on **first-quadrant** (`x_min >= 0, y_min >= 0`) blue-stroke graph-paper plots only; negative-axis 4-quadrant plots raise `ValueError` and require manual annotation.
+- **Integrity vs. identity:** Canonical SHA-256 hashes prove **tamper detection**, not cryptographic teacher identity (no authentication/signing system exists). `review_app.py` binds strictly to `127.0.0.1` with CSRF/Host/Origin/CSP/atomic-write hardening (`60d5ff1e`).
+- **Platform limits:** DBpedia coverage/licenses vary; Vibration API varies by device; `HTMLMediaElement.playbackRate` does not affect TalkBack speech rate; `human_blood_circulation` AI draft has an empty `guided_route` requiring human correction.
 
 **Future scope (outside current hackathon):**
 - Complex polynomial curves, logarithmic graphs, exponential graphs, and 3D mathematical graphs.
@@ -107,9 +119,23 @@ Work runs sequentially across 9 phases (**proposed internal milestones** between
 ```text
 .
 ├── README.md
-└── docs/
-    ├── design-and-build-plan.md
-    └── GHCI_Diagram_Walkthrough_Master_Plan.docx
+├── .env.example                 # Empty local Gemini template (never commit .env)
+├── .gitignore                   # Blocks .env, data/raw_scans/, venvs & caches
+├── pytest.ini
+├── requirements.txt
+├── docs/
+│   ├── content-scope.md
+│   ├── design-and-build-plan.md
+│   ├── format-notes.md
+│   └── GHCI_Diagram_Walkthrough_Master_Plan.docx
+├── pipeline/                    # Phase 1–2 Python pipeline, CV calibration, evaluator & review UI
+├── shared/
+│   └── canonicalHash.ts         # Browser/Node canonical SHA-256 + approval/flag enforcement
+├── lessons/
+│   ├── glossary/ta_terms.json
+│   ├── reference/               # 3 draft module triples ({graph,en,ta}.json — unapproved)
+│   └── drafts/                  # 5 preserved raw AI draft graphs (unapproved)
+├── data/
+│   └── sample_eval/             # 5 live initial_ai_raw evals + 1 raw-vs-snapped metrics file
+└── tests/                       # 90 pytest tests (89 passed, 1 local_scan skipped) + 10 TS interop groups
 ```
-
-*Phase 1 code and `reflex_arc` drafts (`pipeline/`, `shared/`, `lessons/`, `tests/`, `docs/content-scope.md`, `docs/format-notes.md`) currently sit in open [PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3) on `yashika/phases-1-3`.*
