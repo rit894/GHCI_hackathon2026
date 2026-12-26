@@ -30,6 +30,13 @@
     "vena cava lower": { "en": "Vena Cava from lower body", "ta": "கீழ் பெருஞ்சிரை" },
     "body organs": { "en": "Body organs", "ta": "உடல் உறுப்புகள்" },
     "oxygenated blood": { "en": "Oxygenated blood", "ta": "ஆக்சிஜன் மிகுந்த இரத்தம்" },
-    "deoxygenated blood": { "en": "Deoxygenated blood", "ta": "ஆக்சிஜன் குறைந்த இரத்தம்" }
+    "deoxygenated blood": { "en": "Deoxygenated blood", "ta": "ஆக்சிஜன் குறைந்த இரத்தம்" },
+    "time": { "en": "Time (s)", "ta": "நேரம் (வி)" },
+    "position": { "en": "Position (m)", "ta": "நிலை (மீ)" },
+    "origin": { "en": "Origin (0, 0)", "ta": "தொடக்கப் புள்ளி" },
+    "x_axis": { "en": "X-axis", "ta": "X அச்சு (கிடைமட்ட அச்சு)" },
+    "y_axis": { "en": "Y-axis", "ta": "Y அச்சு (செங்குத்து அச்சு)" },
+    "uniform speed": { "en": "Uniform speed", "ta": "சீரான வேகம்" },
+    "straight line graph": { "en": "Straight-line graph", "ta": "நேர்க்கோட்டு வரைபடம்" }
   }
 }

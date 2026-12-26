@@ -1,6 +1,6 @@
 # Phase 1 Content Scope & Early Requests
 
-> **Status (updated 26 Dec 2026):** Textbook metadata for the science diagrams (Fig. 6.2, Fig. 5.11, and supplementary Fig. 5.10) is confirmed from the uploaded NCERT scans. The newly added **linear mathematical graph** module (`linear_cartesian`), teacher review, Tamil/English wording approval, and student tester permissions remain **PENDING** — never fabricated.
+> **Status (updated 26 Dec 2026):** Textbook metadata and local cropped scans for **all 3 required modules** (Fig. 6.2, Fig. 5.11, and Fig. 4.11(c)) plus supplementary Fig. 5.10 are confirmed and encoded as drafts. Teacher/math reviewer sign-off, Tamil/English wording approval, and student tester permissions remain **PENDING** — never fabricated.
 > **Targets:** Internal freeze **1 January 2027** *(proposed)* · Official submission **3 January 2027** *(exact time per official rules)*.
 
 ## 1. Three Required Modules + Optional Supplementary Reference
@@ -11,7 +11,7 @@ Primary input diagrams come from **NCERT Class 9–10 English-medium textbooks**
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `reflex_arc` | **Required** (sequential) | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 6 (*Control and Coordination*), **Fig. 6.2**, p. 103 | `data/raw_scans/reflex_arc_fig_6_2.jpg` | 1340 × 920 | `chain` | Draft JSON ready (`v1.0`, PR #3) |
 | 2 | `human_blood_circulation` | **Required** (cyclic loop) | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 5 (*Life Processes*), **Fig. 5.11**, p. 92 | `data/raw_scans/human_blood_circulation_fig_5_11.jpg` | 906 × 820 | `loop` | Draft JSON ready (`v1.1`, Phase 1 update) |
-| 3 | `linear_cartesian` *(exact ID TBD)* | **Required** (math graph) | One clearly labelled NCERT Class 9–10 linear Cartesian graph — *title, edition, chapter, figure no., page no.: **PENDING CONFIRMATION*** | *PENDING UPLOAD* | *PENDING* | `linear_cartesian` | Schema & validator ready (`v1.1`); reference JSON pending NCERT image |
+| 3 | `position_time_graph` | **Required** (math graph) | NCERT – *Exploration: Textbook of Science for Grade 9* (English medium, First Edition, April 2026), Ch. 4 (*Describing Motion Around Us*), **Fig. 4.11(c)** (*Making a graph*), p. 58 | `data/raw_scans/position_time_fig_4_11c.jpg` | 346 × 340 | `linear_cartesian` | Draft JSON ready (`v1.1`, Phase 1 update) |
 | *Opt.* | `human_heart` | Supplementary cross-reference | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 5 (*Life Processes*), **Fig. 5.10**, p. 92 | `data/raw_scans/human_heart_fig_5_10.jpg` | 1058 × 920 | `structure` | Reference table below (outside 3 required modules) |
 
 ## 2. Early People Requests
@@ -63,14 +63,14 @@ Primary input diagrams come from **NCERT Class 9–10 English-medium textbooks**
 
 **Directed loop links:** `l1` (`lung_capillaries -> pulmonary_vein`), `l2` (`pulmonary_vein -> heart_left_side`), `l3` (`heart_left_side -> aorta`, `pumps_to`), `l4` (`aorta -> artery_to_body`), `l5` (`artery_to_body -> body_capillaries`), `l6` (`body_capillaries -> vein_from_body`), `l7` (`vein_from_body -> vena_cava`), `l8` (`vena_cava -> heart_right_side`), `l9` (`heart_right_side -> pulmonary_artery`, `pumps_to`), `l10` (`pulmonary_artery -> lung_capillaries`, `returns_to`).
 
-### C. Linear Mathematical Graph — `linear_cartesian` *(PENDING CONFIRMATION)*
+### C. Linear Mathematical Graph — Fig. 4.11(c) (`position_time_graph`, `linear_cartesian`)
 
-**Required elements to list once the NCERT Class 9–10 linear graph image is uploaded:**
-- Graph title & exact textbook citation (`edition`, `chapter`, `figure_number`, `page_number`)
-- `x_axis` & `y_axis`: labels (EN/TA), units, min/max range, direction, origin visibility, tick values & tick spacing
-- Two verified calibration anchors per axis (`image_x`/`image_y` ↔ `math_value`) + tolerance in math units
-- Plotted points (`id`, separate `image_x`/`image_y` + optional `bbox`, verified `math_x`/`math_y` incl. negative values)
-- Segments (`id`, `from_point_id`, `to_point_id`, `trend`, optional `intercept_note`) and `variable_relationship` description key
+**Exact visible elements in Fig. 4.11(c): *Making a graph* (NCERT Grade 9 *Exploration*, First Edition April 2026, Ch. 4, p. 58):**
+- **X-axis (`x_axis`):** `Time (s)` / `நேரம் (வி)`, ticks labelled `0, 1, 2, 3, 4, 5, 6` (`tick_spacing: 1`, grid extends to `7 s`).
+- **Y-axis (`y_axis`):** `Position (m)` / `நிலை (மீ)`, ticks labelled `0, 20, 40, 60, 80, 100, 120` (`tick_spacing: 20`, grid extends to `140 m`).
+- **Calibration anchors (top-left origin, `346 × 340` px):** X `(0.237, 0.7529) -> 0 s`, `(0.8464, 0.7529) -> 6 s`; Y `(0.237, 0.7529) -> 0 m`, `(0.237, 0.1353) -> 120 m`.
+- **Plotted points:** `p0 (0, 0)` (origin / intercepts), `p1 (1, 20)`, `p2 (2, 40)`, `p3 (3, 60)`, `p4 (4, 80)`, `p5 (5, 100)`, `p6 (6, 120)`.
+- **Segments & relationship:** `s1..s6` (all `increasing`, +20 m per 1 s, constant slope `20 m/s` uniform speed). Teacher must confirm wording and values before approval.
 
 ### D. Human Heart (Supplementary Cross-Reference) — Figure 5.10 (`human_heart`, page 92)
 

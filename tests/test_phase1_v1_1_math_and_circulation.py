@@ -362,3 +362,40 @@ def test_content_kind_isolation_guards() -> None:
     blood_raw["math_spec"] = _sample_math_graph_dict()["math_spec"]
     with pytest.raises(ValidationError):
         DiagramGraph.model_validate(blood_raw)
+
+
+def test_position_time_graph_reference_valid_and_unapproved() -> None:
+    math_graph_path = REF_DIR / "position_time_graph.graph.json"
+    math_en_path = REF_DIR / "position_time_graph.en.json"
+    math_ta_path = REF_DIR / "position_time_graph.ta.json"
+
+    graph, report = load_and_validate_graph_file(math_graph_path)
+    assert graph is not None
+    assert graph.schema_version == "1.1"
+    assert graph.content_kind == "math_graph"
+    assert graph.diagram_type == "linear_cartesian"
+    assert graph.source.edition == "First Edition, April 2026"
+    assert graph.source.figure_number == "Fig. 4.11(c)"
+    assert graph.source.page_number == "58"
+    assert graph.image.filename == "position_time_fig_4_11c.jpg"
+    assert graph.image.width == 346 and graph.image.height == 340
+    assert graph.math_spec is not None
+    assert len(graph.math_spec.points) == 7
+    assert len(graph.math_spec.segments) == 6
+    assert report.valid is True
+    assert report.error_count == 0
+    assert report.has_cycle is False
+    assert graph.structure_review.status == "draft"
+    assert graph.structure_review.content_hash == compute_graph_hash(graph)
+
+    for path, lang in ((math_en_path, "en"), (math_ta_path, "ta")):
+        pack, lp_report = load_and_validate_language_pack_file(path, graph=graph)
+        assert pack is not None
+        assert pack.language == lang
+        assert lp_report.valid is True
+        assert lp_report.error_count == 0
+        assert lp_report.warning_count == 0
+        assert pack.linked_graph_hash == compute_graph_hash(graph)
+        assert pack.review.content_hash == compute_language_pack_hash(pack)
+        assert pack.review.status == "draft"
+        assert pack.review.is_dev_draft_only is True
