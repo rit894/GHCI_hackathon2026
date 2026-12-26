@@ -172,6 +172,77 @@ def _collect_unresolved_math_review_errors(graph: DiagramGraph) -> list[Validati
                 message="Cannot approve math_graph with an empty guided_route.",
             )
         )
+    if len(spec.points) >= 2:
+        xs = [p.math_x for p in spec.points]
+        if max(xs) - min(xs) <= 1e-9:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="VERTICAL_LINE_NOT_FUNCTION_OF_X",
+                    message=(
+                        "Cannot approve a vertical line as a linear_cartesian function graph "
+                        "(all plotted points share the same X value)."
+                    ),
+                )
+            )
+    return errors
+
+
+def _collect_unresolved_science_review_errors(graph: DiagramGraph) -> list[ValidationIssue]:
+    """NEW-03: unresolved mandatory review flags block final approval on science diagrams too."""
+    errors: list[ValidationIssue] = []
+    for part in graph.parts:
+        if part.needs_attention:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="UNRESOLVED_PART_REVIEW",
+                    target_id=part.id,
+                    message=f"Cannot approve science_diagram while part '{part.id}' has needs_attention=True.",
+                )
+            )
+        if part.confidence is not None and part.confidence < LOW_CONFIDENCE_THRESHOLD:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="UNRESOLVED_LOW_CONFIDENCE_PART",
+                    target_id=part.id,
+                    message=(
+                        f"Cannot approve science_diagram while part '{part.id}' has low confidence "
+                        f"({part.confidence:.2f} < {LOW_CONFIDENCE_THRESHOLD:.2f})."
+                    ),
+                )
+            )
+    for link in graph.links:
+        if link.needs_attention:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="UNRESOLVED_LINK_REVIEW",
+                    target_id=link.id,
+                    message=f"Cannot approve science_diagram while link '{link.id}' has needs_attention=True.",
+                )
+            )
+        if link.confidence is not None and link.confidence < LOW_CONFIDENCE_THRESHOLD:
+            errors.append(
+                ValidationIssue(
+                    severity="error",
+                    code="UNRESOLVED_LOW_CONFIDENCE_LINK",
+                    target_id=link.id,
+                    message=(
+                        f"Cannot approve science_diagram while link '{link.id}' has low confidence "
+                        f"({link.confidence:.2f} < {LOW_CONFIDENCE_THRESHOLD:.2f})."
+                    ),
+                )
+            )
+    if not graph.guided_route.part_ids:
+        errors.append(
+            ValidationIssue(
+                severity="error",
+                code="EMPTY_GUIDED_ROUTE_FOR_APPROVAL",
+                message="Cannot approve science_diagram with an empty guided_route.",
+            )
+        )
     return errors
 
 
@@ -208,13 +279,14 @@ def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
     spec = graph.math_spec
     assert spec is not None
 
-    # 1. Tick spacing & uncertainty checks on both axes
+    # 1. Tick spacing, calibration orthogonality/origin/tolerance, & uncertainty checks on both axes
     for axis_name in ("x", "y"):
         axis = getattr(spec.axes, axis_name)
+        cal = getattr(spec.calibration, axis_name)
+        gaps = [b - a for a, b in zip(axis.tick_values, axis.tick_values[1:])]
         if axis.tick_spacing is not None:
             tol = 1e-6 * max(1.0, axis.tick_spacing)
-            for a, b in zip(axis.tick_values, axis.tick_values[1:]):
-                gap = b - a
+            for a, b, gap in zip(axis.tick_values, axis.tick_values[1:], gaps):
                 if abs(gap - axis.tick_spacing) > tol:
                     issues.append(
                         ValidationIssue(
@@ -227,6 +299,39 @@ def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
                             ),
                         )
                     )
+            effective_spacing = axis.tick_spacing
+        elif len(gaps) >= 2:
+            ref_gap = gaps[0]
+            tol = 1e-6 * max(1.0, min(gaps))
+            for a, b, gap in zip(axis.tick_values, axis.tick_values[1:], gaps):
+                if abs(gap - ref_gap) > tol:
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            code="UNEVEN_LINEAR_TICKS",
+                            target_id=f"{axis_name}_axis",
+                            message=(
+                                f"{axis_name.upper()} axis linear tick_values have uneven gap "
+                                f"({a} -> {b} = {gap}, expected {ref_gap})."
+                            ),
+                        )
+                    )
+            effective_spacing = min(gaps)
+        else:
+            effective_spacing = gaps[0] if gaps else (axis.max - axis.min)
+
+        if cal.tolerance > 0.5 * effective_spacing:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="EXCESSIVE_CALIBRATION_TOLERANCE",
+                    target_id=f"{axis_name}_axis",
+                    message=(
+                        f"{axis_name.upper()} axis calibration tolerance ({cal.tolerance}) exceeds "
+                        f"half the tick spacing ({0.5 * effective_spacing})."
+                    ),
+                )
+            )
         if axis.uncertainty_note:
             issues.append(
                 ValidationIssue(
@@ -237,9 +342,81 @@ def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
                 )
             )
 
-    # 2. Point calibration, image coordinates, optional bbox, and review flags
+    # 1b. Calibration orthogonality & origin alignment (AUDIT-12 enforced in validator; NEW-04)
     cal_x = spec.calibration.x
     cal_y = spec.calibration.y
+    if graph.image.coordinate_mode == "pixel":
+        x_tilt_tol = 0.01 * float(graph.image.height or 1)
+        y_tilt_tol = 0.01 * float(graph.image.width or 1)
+    else:
+        x_tilt_tol = 0.01
+        y_tilt_tol = 0.01
+    if abs(cal_x.anchor_2.image_y - cal_x.anchor_1.image_y) > x_tilt_tol:
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="TILTED_CALIBRATION_AXIS",
+                target_id="x_axis",
+                message=(
+                    f"X-axis calibration anchors are not horizontal "
+                    f"(image_y {cal_x.anchor_1.image_y} vs {cal_x.anchor_2.image_y})."
+                ),
+            )
+        )
+    if abs(cal_y.anchor_2.image_x - cal_y.anchor_1.image_x) > y_tilt_tol:
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="TILTED_CALIBRATION_AXIS",
+                target_id="y_axis",
+                message=(
+                    f"Y-axis calibration anchors are not vertical "
+                    f"(image_x {cal_y.anchor_1.image_x} vs {cal_y.anchor_2.image_x})."
+                ),
+            )
+        )
+    if spec.axes.y.min <= 0.0 <= spec.axes.y.max:
+        x_axis_math_y = _linear_calibrate(
+            cal_x.anchor_1.image_y,
+            cal_y.anchor_1.image_y,
+            cal_y.anchor_1.math_value,
+            cal_y.anchor_2.image_y,
+            cal_y.anchor_2.math_value,
+        )
+        if abs(x_axis_math_y) > cal_y.tolerance:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="MISALIGNED_AXIS_ORIGIN",
+                    target_id="x_axis",
+                    message=(
+                        f"X-axis calibration line sits at y={x_axis_math_y:.4f} instead of y=0 "
+                        f"(tolerance={cal_y.tolerance})."
+                    ),
+                )
+            )
+    if spec.axes.x.min <= 0.0 <= spec.axes.x.max:
+        y_axis_math_x = _linear_calibrate(
+            cal_y.anchor_1.image_x,
+            cal_x.anchor_1.image_x,
+            cal_x.anchor_1.math_value,
+            cal_x.anchor_2.image_x,
+            cal_x.anchor_2.math_value,
+        )
+        if abs(y_axis_math_x) > cal_x.tolerance:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="MISALIGNED_AXIS_ORIGIN",
+                    target_id="y_axis",
+                    message=(
+                        f"Y-axis calibration line sits at x={y_axis_math_x:.4f} instead of x=0 "
+                        f"(tolerance={cal_x.tolerance})."
+                    ),
+                )
+            )
+
+    # 2. Point calibration, image coordinates, optional bbox, and review flags
     point_map = {pt.id: pt for pt in spec.points}
     adjacency: dict[str, list[str]] = {pt.id: [] for pt in spec.points}
 
@@ -304,6 +481,20 @@ def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
                     ),
                 )
             )
+        elif pt.image_x is not None and pt.image_y is not None:
+            bx1, by1, bx2, by2 = pt.bbox
+            if not (bx1 <= pt.image_x <= bx2 and by1 <= pt.image_y <= by2):
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="CENTRE_OUTSIDE_BBOX",
+                        target_id=pt.id,
+                        message=(
+                            f"Point '{pt.id}' image centre ({pt.image_x}, {pt.image_y}) lies outside "
+                            f"its bbox {pt.bbox}."
+                        ),
+                    )
+                )
         if pt.needs_attention:
             issues.append(
                 ValidationIssue(
@@ -428,39 +619,52 @@ def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
                 )
             )
         else:
-            ref_dx = sorted_pts[1].math_x - sorted_pts[0].math_x
-            if abs(ref_dx) <= eps:
-                issues.append(
-                    ValidationIssue(
-                        severity="error",
-                        code="INCONSISTENT_LINEAR_SLOPE",
-                        target_id=sorted_pts[1].id,
-                        message=(
-                            f"Points '{sorted_pts[0].id}' and '{sorted_pts[1].id}' share the same X value "
-                            "while other points differ; not a single non-vertical straight line."
-                        ),
-                    )
+            # Reference slope across the full span avoids amplifying noise from adjacent points.
+            ref_slope = (sorted_pts[-1].math_y - sorted_pts[0].math_y) / dx_total
+            exact_slope_tol = 1e-6 * max(1.0, abs(ref_slope))
+            residual_tol = cal_y.tolerance + abs(ref_slope) * cal_x.tolerance
+            all_within_cal_tol = all(
+                abs(
+                    pt.math_y
+                    - (sorted_pts[0].math_y + ref_slope * (pt.math_x - sorted_pts[0].math_x))
                 )
-            else:
-                ref_slope = (sorted_pts[1].math_y - sorted_pts[0].math_y) / ref_dx
-                slope_tol = 1e-6 * max(1.0, abs(ref_slope))
-                for p_a, p_b in zip(sorted_pts[1:], sorted_pts[2:]):
-                    dx = p_b.math_x - p_a.math_x
-                    if abs(dx) <= eps:
+                <= residual_tol
+                for pt in sorted_pts
+            )
+            is_draft_within_cal = (
+                graph.structure_review.status != "approved" and all_within_cal_tol
+            )
+            for p_a, p_b in zip(sorted_pts[:-1], sorted_pts[1:]):
+                dx = p_b.math_x - p_a.math_x
+                if abs(dx) <= eps:
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            code="INCONSISTENT_LINEAR_SLOPE",
+                            target_id=p_b.id,
+                            message=(
+                                f"Points '{p_a.id}' and '{p_b.id}' share the same X value "
+                                "while earlier points have finite slope."
+                            ),
+                        )
+                    )
+                    continue
+                seg_slope = (p_b.math_y - p_a.math_y) / dx
+                if abs(seg_slope - ref_slope) > exact_slope_tol:
+                    if is_draft_within_cal:
                         issues.append(
                             ValidationIssue(
-                                severity="error",
-                                code="INCONSISTENT_LINEAR_SLOPE",
+                                severity="warning",
+                                code="SLIGHT_SLOPE_DEVIATION_WITHIN_TOLERANCE",
                                 target_id=p_b.id,
                                 message=(
-                                    f"Points '{p_a.id}' and '{p_b.id}' share the same X value "
-                                    "while earlier points have finite slope."
+                                    f"Draft point pair '{p_a.id}' -> '{p_b.id}' has slope {seg_slope:.6g} "
+                                    f"(overall slope {ref_slope:.6g}), within calibration tolerance "
+                                    f"({residual_tol:.4g}); teacher must confirm exact values before approval."
                                 ),
                             )
                         )
-                        continue
-                    seg_slope = (p_b.math_y - p_a.math_y) / dx
-                    if abs(seg_slope - ref_slope) > slope_tol:
+                    else:
                         issues.append(
                             ValidationIssue(
                                 severity="error",
@@ -469,7 +673,7 @@ def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
                                 message=(
                                     f"Point pair '{p_a.id}' -> '{p_b.id}' has slope {seg_slope:.6g}, "
                                     f"which differs from reference slope {ref_slope:.6g} "
-                                    f"('{sorted_pts[0].id}' -> '{sorted_pts[1].id}')."
+                                    f"('{sorted_pts[0].id}' -> '{sorted_pts[-1].id}')."
                                 ),
                             )
                         )
@@ -617,6 +821,20 @@ def validate_graph(graph: DiagramGraph) -> ValidationReport:
                     ),
                 )
             )
+        elif part.x is not None and part.y is not None:
+            bx1, by1, bx2, by2 = part.bbox
+            if not (bx1 <= part.x <= bx2 and by1 <= part.y <= by2):
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="CENTRE_OUTSIDE_BBOX",
+                        target_id=part.id,
+                        message=(
+                            f"Part '{part.id}' centre ({part.x}, {part.y}) lies outside "
+                            f"its bbox {part.bbox}."
+                        ),
+                    )
+                )
         if part.needs_attention:
             issues.append(
                 ValidationIssue(
@@ -689,6 +907,10 @@ def validate_graph(graph: DiagramGraph) -> ValidationReport:
             )
         )
 
+    # NEW-03: unresolved mandatory science review flags block final approval.
+    if graph.structure_review.status == "approved":
+        issues.extend(_collect_unresolved_science_review_errors(graph))
+
     _validate_structure_approval(graph, issues)
     return _build_report(issues, has_cycle=has_cycle)
 
@@ -724,6 +946,29 @@ def validate_language_pack(pack: LanguagePack, graph: DiagramGraph | None = None
                     message=(
                         f"Language pack diagram_id '{pack.diagram_id}' does not match "
                         f"graph diagram_id '{graph.diagram_id}'."
+                    ),
+                )
+            )
+
+        if graph.content_kind == "math_graph" and pack.schema_version != "1.1":
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="INCOMPATIBLE_SCHEMA_VERSION",
+                    message=(
+                        f"math_graph language pack '{pack.language}' requires schema_version='1.1' "
+                        f"(got '{pack.schema_version}')."
+                    ),
+                )
+            )
+        elif pack.schema_version != graph.schema_version:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="SCHEMA_VERSION_MISMATCH",
+                    message=(
+                        f"Language pack '{pack.language}' schema_version '{pack.schema_version}' "
+                        f"differs from graph schema_version '{graph.schema_version}'."
                     ),
                 )
             )
@@ -801,7 +1046,19 @@ def validate_language_pack(pack: LanguagePack, graph: DiagramGraph | None = None
                     )
                 )
             for pid in item.expected_order:
-                if pid not in graph_part_ids:
+                if graph.content_kind == "math_graph" and pid in MATH_AXIS_IDS:
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            code="AXIS_ID_IN_ORDERING_QUIZ",
+                            target_id=item.id,
+                            message=(
+                                f"Quiz item '{item.id}' expected_order must reference plotted points only, "
+                                f"not axis ID '{pid}'."
+                            ),
+                        )
+                    )
+                elif pid not in graph_part_ids:
                     issues.append(
                         ValidationIssue(
                             severity="error",
@@ -850,6 +1107,9 @@ def validate_language_pack(pack: LanguagePack, graph: DiagramGraph | None = None
             elif graph.content_kind == "math_graph":
                 # AUDIT-10: also block approved math language pack when graph review flags remain unresolved.
                 issues.extend(_collect_unresolved_math_review_errors(graph))
+            else:
+                # NEW-03: also block approved science language pack when graph review flags remain unresolved.
+                issues.extend(_collect_unresolved_science_review_errors(graph))
 
         if pack.linked_graph_hash and pack.linked_graph_hash != graph_hash:
             severity = "error" if pack.review.status == "approved" else "warning"

@@ -11,26 +11,36 @@ from __future__ import annotations
 
 import math
 import re
+from pathlib import PurePosixPath
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 _SAFE_AUDIO_REL_PATH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/\-]*$")
+_ALLOWED_AUDIO_EXTENSIONS = frozenset({".mp3", ".wav", ".m4a", ".ogg", ".opus", ".webm", ".aac"})
 
 
 def _validate_audio_file_path(value: str | None) -> str | None:
-    """Allow only safe relative POSIX audio asset paths (no traversal, absolute paths, or schemes)."""
+    """Allow only safe relative POSIX audio asset paths (no traversal, absolute paths, schemes, or non-audio files)."""
     if value is None:
         return None
     if not value or value != value.strip():
         raise ValueError("audio_file must be a non-empty relative path without leading/trailing whitespace.")
     if "\x00" in value or "\\" in value or ":" in value or value.startswith("/") or "//" in value:
         raise ValueError(f"Unsafe audio_file path '{value}'. Use a relative POSIX path inside the lesson package.")
-    if any(seg in ("", ".", "..") for seg in value.split("/")):
-        raise ValueError(f"audio_file path '{value}' must not contain empty, '.' or '..' path segments.")
+    segments = value.split("/")
+    if any(seg in ("", ".", "..") or seg.startswith(".") or ".." in seg for seg in segments):
+        raise ValueError(
+            f"audio_file path '{value}' must not contain empty, hidden, '.' or '..' segments."
+        )
     if not _SAFE_AUDIO_REL_PATH_RE.match(value):
         raise ValueError(f"audio_file path '{value}' contains disallowed characters.")
+    ext = PurePosixPath(value).suffix.lower()
+    if ext not in _ALLOWED_AUDIO_EXTENSIONS:
+        raise ValueError(
+            f"audio_file '{value}' must use a supported audio extension ({sorted(_ALLOWED_AUDIO_EXTENSIONS)})."
+        )
     return value
 
 
@@ -232,6 +242,10 @@ class AxisSpec(BaseModel):
                 raise ValueError(
                     f"Axis '{self.label_key}' tick value {v} is outside [{self.min}, {self.max}]."
                 )
+        if self.origin_visible and not (self.min <= 0.0 <= self.max):
+            raise ValueError(
+                f"Axis '{self.label_key}' cannot set origin_visible=True when 0 is outside [{self.min}, {self.max}]."
+            )
         return self
 
 
@@ -506,6 +520,8 @@ class DiagramGraph(BaseModel):
             raise ValueError(
                 f"Unsupported schema_version '{self.schema_version}'. Expected one of {SUPPORTED_SCHEMA_VERSIONS}."
             )
+        if self.content_kind == "math_graph" and self.schema_version != "1.1":
+            raise ValueError("content_kind='math_graph' requires schema_version='1.1'.")
 
         # Image dimensions check for pixel mode (AUDIT-01)
         if self.image.coordinate_mode == "pixel" and (

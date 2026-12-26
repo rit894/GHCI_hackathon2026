@@ -128,7 +128,7 @@
       "correct_option_id": "b",
       "expected_order": [],
       "feedback_correct": "சரி. 3 வினாடியில் குறிக்கப்பட்ட புள்ளி (3 வி, 60 மீ).",
-      "feedback_wrong": "மீண்டும் பாருங்கள். நிலை–நேர வரைபடத்தில் 3 வினாடியில் உள்ள (3 வி, 60 மீ) புள்ளியைச் சரிபாருங்கள்.",
+      "feedback_wrong": "மீண்டும் பாருங்கள். X அச்சில் 3 வினாடிக்கு நேராக மேலே உள்ள புள்ளியைப் பார்த்து, Y அச்சில் அதன் மதிப்பைப் படியுங்கள்.",
       "revisit_link_id": "s3",
       "revisit_part_id": "p3",
       "audio_file": null
@@ -154,7 +154,7 @@
       "correct_option_id": "a",
       "expected_order": [],
       "feedback_correct": "சரி. சாய்வு 20 மீ/வி மாறாத நேர்மறை திசைவேகத்தைக் காட்டுவதால், 2 வினாடிகளில் நிலை 40 மீட்டரிலிருந்து 80 மீட்டராக உயர்கிறது.",
-      "feedback_wrong": "(2 வி, 40 மீ) இலிருந்து (3 வி, 60 மீ) வழியாக (4 வி, 80 மீ) வரை இரண்டு இடைவெளிகளைப் பாருங்கள்.",
+      "feedback_wrong": "மீண்டும் பாருங்கள். 2 வினாடிக்கான புள்ளியிலிருந்து கோட்டின் வழியாக இரண்டு 1-வினாடி இடைவெளிகள் முன்னே சென்று, புதிய நிலைக்கும் தொடக்க நிலைக்கும் உள்ள வேறுபாட்டைக் காணுங்கள்.",
       "revisit_link_id": "s4",
       "revisit_part_id": "p4",
       "audio_file": null
@@ -218,6 +218,6 @@
     "approved_at": null,
     "terminology_reference": "lessons/glossary/ta_terms.json (pending teacher check)",
     "notes": "Hand-encoded Phase 1 reference draft grounded in NCERT Exploration Grade 9 Science Fig. 4.11(c) (p. 58, First Edition April 2026). NOT teacher-approved. Verify Tamil terms against Tamil-medium textbook.",
-    "content_hash": "e5a438d927b419fa2c95a356f681427ec473af21981af5f6b175c5edadcef73a"
+    "content_hash": "bac8d087f1ae4dc70dde0dee249b33d0797b65aec56ad7e36a97694a6b0e6525"
   }
 }

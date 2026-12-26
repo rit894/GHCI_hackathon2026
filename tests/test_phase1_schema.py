@@ -179,7 +179,13 @@ def test_cannot_mark_approved_without_human_fields_or_flag() -> None:
 def test_edit_after_approval_is_flagged_as_stale() -> None:
     graph, _ = load_and_validate_graph_file(GRAPH_PATH)
     assert graph is not None
-    # Approve the graph copy first so valid approval satisfies AUDIT-02 cross-check.
+    # Clear pending draft review flags before simulating teacher approval (AUDIT-02 + NEW-03).
+    graph = graph.model_copy(
+        update={
+            "parts": [p.model_copy(update={"needs_attention": False, "uncertainty_note": None}) for p in graph.parts],
+            "links": [l.model_copy(update={"needs_attention": False, "uncertainty_note": None}) for l in graph.links],
+        }
+    )
     graph_hash = compute_graph_hash(graph)
     graph.structure_review = graph.structure_review.model_copy(
         update={
@@ -190,6 +196,7 @@ def test_edit_after_approval_is_flagged_as_stale() -> None:
         }
     )
     pack_data = _load_json(EN_PATH)
+    pack_data["linked_graph_hash"] = graph_hash
     temp_pack = LanguagePack.model_validate(pack_data)
     pack_hash = compute_language_pack_hash(temp_pack)
 

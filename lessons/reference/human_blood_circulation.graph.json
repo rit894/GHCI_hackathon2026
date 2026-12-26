@@ -49,7 +49,7 @@
       "confidence": null,
       "needs_attention": false,
       "uncertainty_note": null,
-      "spatial_description": "Upper-right red vessel descending from the lung capillaries into the heart's left side (screen right)."
+      "spatial_description": "Upper-right red vessel descending from the lung capillaries into the heart's anatomical left side (screen right)."
     },
     {
       "id": "heart_left_side",
@@ -65,7 +65,7 @@
       "confidence": null,
       "needs_attention": true,
       "uncertainty_note": "Central heart chambers are drawn without separate text labels in Fig. 5.11; cross-reference Fig. 5.10 for left atrium and left ventricle. Teacher should confirm grouping.",
-      "spatial_description": "On the right half of the central heart in this image, representing the body's anatomical left side."
+      "spatial_description": "Right half of the central heart on screen, representing the body's anatomical left side."
     },
     {
       "id": "aorta",
@@ -97,7 +97,7 @@
       "confidence": null,
       "needs_attention": false,
       "uncertainty_note": null,
-      "spatial_description": "Long red vessel running down the right side of the diagram from the aorta to the body capillaries."
+      "spatial_description": "Long red vessel running down the right side of the diagram toward the bottom capillary loop."
     },
     {
       "id": "body_capillaries",
@@ -129,7 +129,7 @@
       "confidence": null,
       "needs_attention": false,
       "uncertainty_note": null,
-      "spatial_description": "Long blue vessel running up the left side of the diagram from the body capillaries toward the vena cava."
+      "spatial_description": "Long blue vessel running up the left side of the diagram from the bottom capillary loop."
     },
     {
       "id": "vena_cava",
@@ -145,7 +145,7 @@
       "confidence": null,
       "needs_attention": false,
       "uncertainty_note": null,
-      "spatial_description": "Blue curved vessel entering the heart's anatomical right side from the left side of the figure."
+      "spatial_description": "Blue curved vessel on the upper left entering the heart's anatomical right side (screen left)."
     },
     {
       "id": "heart_right_side",
@@ -161,7 +161,7 @@
       "confidence": null,
       "needs_attention": true,
       "uncertainty_note": "Central heart chambers are drawn without separate text labels in Fig. 5.11; cross-reference Fig. 5.10 for right atrium and right ventricle. Teacher should confirm grouping.",
-      "spatial_description": "On the left half of the central heart in this image, representing the body's anatomical right side."
+      "spatial_description": "Left half of the central heart on screen, representing the body's anatomical right side."
     },
     {
       "id": "pulmonary_artery",
@@ -315,6 +315,6 @@
     "reviewer_name": null,
     "reviewed_at": null,
     "notes": "Hand-encoded against NCERT Fig. 5.11 (p. 92, Reprint 2026-2027) with visually verified normalized coordinates, bounding boxes, and screen-vs-anatomical spatial notes. Awaiting teacher sign-off.",
-    "content_hash": "40ece811fb24933e3e987afd00f36fd6fcf2e618449d32231406ac4f19d38225"
+    "content_hash": "d0e2b8167203261ec34947345c02cc624a0df48faff6c1944554e7a2b66ddd15"
   }
 }

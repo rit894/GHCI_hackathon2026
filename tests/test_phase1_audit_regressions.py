@@ -38,14 +38,20 @@ def _load_json(path: Path) -> dict:
 
 
 def _approve_graph(graph: DiagramGraph) -> DiagramGraph:
-    return graph.model_copy(
+    resolved = graph.model_copy(
         update={
-            "structure_review": graph.structure_review.model_copy(
+            "parts": [p.model_copy(update={"needs_attention": False, "uncertainty_note": None}) for p in graph.parts],
+            "links": [l.model_copy(update={"needs_attention": False, "uncertainty_note": None}) for l in graph.links],
+        }
+    )
+    return resolved.model_copy(
+        update={
+            "structure_review": resolved.structure_review.model_copy(
                 update={
                     "status": "approved",
                     "reviewer_name": "Science Teacher",
                     "reviewed_at": "2026-12-26T08:00:00+05:30",
-                    "content_hash": compute_graph_hash(graph),
+                    "content_hash": compute_graph_hash(resolved),
                 }
             )
         }
@@ -169,7 +175,8 @@ def test_audit02_rejects_approved_pack_with_unapproved_or_stale_graph() -> None:
 
     # Approved graph tampered after approval -> STALE_STRUCTURE_APPROVAL + GRAPH_HASH_MISMATCH.
     approved_graph = _approve_graph(draft_graph)
-    assert validate_language_pack(approved_pack, graph=approved_graph).valid is True
+    approved_pack_for_resolved = _approve_pack(_load_json(EN_PATH), approved_graph)
+    assert validate_language_pack(approved_pack_for_resolved, graph=approved_graph).valid is True
 
     tampered_graph = approved_graph.model_copy(
         update={
@@ -179,7 +186,7 @@ def test_audit02_rejects_approved_pack_with_unapproved_or_stale_graph() -> None:
             ]
         }
     )
-    report_tampered = validate_language_pack(approved_pack, graph=tampered_graph)
+    report_tampered = validate_language_pack(approved_pack_for_resolved, graph=tampered_graph)
     assert report_tampered.valid is False
     codes = {i.code for i in report_tampered.issues if i.severity == "error"}
     assert "STALE_STRUCTURE_APPROVAL" in codes
@@ -204,7 +211,7 @@ def test_audit02_rejects_approved_pack_with_unapproved_or_stale_graph() -> None:
     assert any(i.code == "MISSING_LINKED_GRAPH_HASH" and i.severity == "error" for i in report_no_hash.issues)
 
     # Standalone approved pack without graph -> warning.
-    report_standalone = validate_language_pack(approved_pack, graph=None)
+    report_standalone = validate_language_pack(approved_pack_for_resolved, graph=None)
     assert any(i.code == "GRAPH_REQUIRED_FOR_APPROVAL_CHECK" for i in report_standalone.issues)
 
 

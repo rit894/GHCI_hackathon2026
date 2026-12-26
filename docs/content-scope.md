@@ -63,6 +63,8 @@ Primary input diagrams come from **NCERT Class 9–10 English-medium textbooks**
 
 **Directed loop links:** `l1` (`lung_capillaries -> pulmonary_vein`), `l2` (`pulmonary_vein -> heart_left_side`), `l3` (`heart_left_side -> aorta`, `pumps_to`), `l4` (`aorta -> artery_to_body`), `l5` (`artery_to_body -> body_capillaries`), `l6` (`body_capillaries -> vein_from_body`), `l7` (`vein_from_body -> vena_cava`), `l8` (`vena_cava -> heart_right_side`), `l9` (`heart_right_side -> pulmonary_artery`, `pumps_to`), `l10` (`pulmonary_artery -> lung_capillaries`, `returns_to`).
 
+*(Focus Mode P1 note: curved vessels overlap across 13 rectangular bbox pairs — notably `aorta` inside `pulmonary_vein` and `vena_cava` inside `pulmonary_artery`. Render smaller boxes above larger ones and highlight outlines cleanly so overlapping vessels stay distinguishable. Teacher should confirm `heart_left_side` and `heart_right_side` chamber grouping.)*
+
 ### C. Linear Mathematical Graph — Fig. 4.11(c) (`position_time_graph`, `linear_cartesian`)
 
 **Exact visible elements in Fig. 4.11(c): *Making a graph* (NCERT Grade 9 *Exploration*, First Edition April 2026, Ch. 4, p. 58):**
@@ -70,7 +72,7 @@ Primary input diagrams come from **NCERT Class 9–10 English-medium textbooks**
 - **Y-axis (`y_axis`):** `Position (m)` / `நிலை (மீ)`, ticks labelled `0, 20, 40, 60, 80, 100, 120` (`tick_spacing: 20`, grid extends to `140 m`).
 - **Calibration anchors (top-left origin, `346 × 340` px):** X `(0.237, 0.7529) -> 0 s`, `(0.8464, 0.7529) -> 6 s`; Y `(0.237, 0.7529) -> 0 m`, `(0.237, 0.1353) -> 120 m`.
 - **Plotted points:** `p0 (0, 0)` (origin / intercepts), `p1 (1, 20)`, `p2 (2, 40)`, `p3 (3, 60)`, `p4 (4, 80)`, `p5 (5, 100)`, `p6 (6, 120)`.
-- **Segments & relationship:** `s1..s6` (all `increasing`, +20 m per 1 s, constant slope `20 m/s` uniform speed). Teacher must confirm wording and values before approval.
+- **Segments & relationship:** `s1..s6` (all `increasing`, +20 m per 1 s, constant slope `20 m/s` — described in EN/TA drafts as constant positive velocity `20 m/s`; confirm preferred NCERT wording — uniform speed vs. constant positive velocity — with teacher before approval). Teacher must confirm wording and values before approval.
 
 ### D. Human Heart (Supplementary Cross-Reference) — Figure 5.10 (`human_heart`, page 92)
 

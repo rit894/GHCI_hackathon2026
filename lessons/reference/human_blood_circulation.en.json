@@ -2,7 +2,7 @@
   "schema_version": "1.1",
   "diagram_id": "human_blood_circulation",
   "language": "en",
-  "linked_graph_hash": "40ece811fb24933e3e987afd00f36fd6fcf2e618449d32231406ac4f19d38225",
+  "linked_graph_hash": "d0e2b8167203261ec34947345c02cc624a0df48faff6c1944554e7a2b66ddd15",
   "overview": {
     "title": "Human Blood Circulation (Double Circulation)",
     "summary": "This closed loop diagram shows how blood passes through the heart twice in one complete cycle: once carrying oxygen-rich blood to the body organs, and once carrying oxygen-poor blood to the lungs for gas exchange.",
@@ -246,6 +246,6 @@
     "approved_at": null,
     "terminology_reference": null,
     "notes": "Hand-encoded Phase 1 reference draft grounded in NCERT Fig. 5.11 (p. 92, Reprint 2026-2027). NOT teacher-approved.",
-    "content_hash": "30b1f0c131762958e4461a36eb87380ac89a987cab70e710f8fcce952371b1cc"
+    "content_hash": "e6fb4eb46eeaa85bb55935ce887766de3b6d00f7f023970a2364aa4933ba3b17"
   }
 }

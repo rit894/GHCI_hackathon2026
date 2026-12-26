@@ -128,7 +128,7 @@
       "correct_option_id": "b",
       "expected_order": [],
       "feedback_correct": "Correct. At 3 seconds, the plotted point is (3 s, 60 m).",
-      "feedback_wrong": "Not quite. Check the plotted point at 3 seconds (3 s, 60 m) on the Position–Time graph.",
+      "feedback_wrong": "Not quite. Check the plotted point directly above 3 seconds on the X-axis and read its value on the Y-axis.",
       "revisit_link_id": "s3",
       "revisit_part_id": "p3",
       "audio_file": null
@@ -154,7 +154,7 @@
       "correct_option_id": "a",
       "expected_order": [],
       "feedback_correct": "Correct. Because the slope gives a constant positive velocity of 20 m/s, over 2 seconds the position increases from 40 m to 80 m.",
-      "feedback_wrong": "Trace two intervals forward from (2 s, 40 m) through (3 s, 60 m) to (4 s, 80 m).",
+      "feedback_wrong": "Not quite. Start at the plotted point for 2 seconds, trace two 1-second intervals forward along the line, and find the difference between the new position and the starting position.",
       "revisit_link_id": "s4",
       "revisit_part_id": "p4",
       "audio_file": null
@@ -218,6 +218,6 @@
     "approved_at": null,
     "terminology_reference": null,
     "notes": "Hand-encoded Phase 1 reference draft grounded in NCERT Exploration Grade 9 Science Fig. 4.11(c) (p. 58, First Edition April 2026). NOT teacher-approved.",
-    "content_hash": "2520cdeec397872b3d7798522b4d57488fb75aeeecd6d7d74a5f8908c366f175"
+    "content_hash": "3fbb920651f8c7228b09dc55f4fb7f45af26c4b7384bd9558521185822f06fa4"
   }
 }

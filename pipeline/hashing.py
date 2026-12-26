@@ -24,16 +24,24 @@ _JS_MAX_SAFE_INT = (1 << 53) - 1
 
 
 def _canonical_number(value: int | float) -> str:
-    """Serialize finite JSON numbers compatibly with ECMAScript Number.toString()."""
+    """Serialize finite JS-safe JSON numbers compatibly with ECMAScript Number.toString()."""
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, int):
+        if abs(value) > _JS_MAX_SAFE_INT:
+            raise ValueError(
+                f"Integer outside IEEE-754 safe range cannot be canonically hashed: {value!r}"
+            )
         return str(value)
     if not math.isfinite(value):
         raise ValueError(f"Non-finite number cannot be canonically hashed: {value!r}")
     if value == 0.0:
         return "0"
-    if value.is_integer() and abs(value) <= _JS_MAX_SAFE_INT:
+    if abs(value) > _JS_MAX_SAFE_INT:
+        raise ValueError(
+            f"Number outside IEEE-754 safe range cannot be canonically hashed: {value!r}"
+        )
+    if value.is_integer():
         return str(int(value))
     # Python repr() produces shortest round-trip IEEE-754 decimal representation.
     # For normal exponent ranges [1e-6, 1e21), align with JS Number.toString().
@@ -76,10 +84,15 @@ def canonical_json(payload: Any) -> str:
     if isinstance(payload, (list, tuple)):
         return "[" + ",".join(canonical_json(item) for item in payload) + "]"
     if isinstance(payload, dict):
-        items = sorted(
-            ((unicodedata.normalize("NFC", str(k)), v) for k, v in payload.items()),
-            key=lambda kv: kv[0],
-        )
+        normalized_map: dict[str, Any] = {}
+        for raw_k, v in payload.items():
+            norm_k = unicodedata.normalize("NFC", str(raw_k))
+            if norm_k in normalized_map:
+                raise ValueError(
+                    f"Duplicate object key after NFC normalization cannot be canonically hashed: {norm_k!r}"
+                )
+            normalized_map[norm_k] = v
+        items = sorted(normalized_map.items(), key=lambda kv: kv[0])
         return "{" + ",".join(
             f"{json.dumps(k, ensure_ascii=False)}:{canonical_json(v)}" for k, v in items
         ) + "}"
