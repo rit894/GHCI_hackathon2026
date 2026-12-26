@@ -1,8 +1,10 @@
-"""Frozen v1.0 Pydantic schemas for Diagram Walkthrough.
+"""Backwards-compatible v1.0 / v1.1 Pydantic schemas for Diagram Walkthrough.
 
 Separates each lesson into:
-1. DiagramGraph  — language-neutral structure (parts, directed links, coordinates, guided route)
-2. LanguagePack  — one pack per language (labels, text, audio paths, quiz, review status)
+1. DiagramGraph  — language-neutral structure for either:
+                   - content_kind="science_diagram" (parts, directed links, coordinates, guided route)
+                   - content_kind="math_graph"      (math_spec with axes, calibration, points, segments)
+2. LanguagePack  — one pack per language (labels, text, optional spatial description, audio paths, quiz, review status)
 """
 
 from __future__ import annotations
@@ -32,9 +34,57 @@ def _validate_audio_file_path(value: str | None) -> str | None:
     return value
 
 
-SCHEMA_VERSION = "1.0"
+def _validate_image_point_bounds(
+    label: str,
+    x: float | None,
+    y: float | None,
+    mode: CoordinateMode,
+    width: int | None,
+    height: int | None,
+) -> None:
+    if mode == "normalized":
+        for axis, value in (("x", x), ("y", y)):
+            if value is not None and not (0.0 <= value <= 1.0):
+                raise ValueError(f"{label} normalized {axis}={value} must be within [0.0, 1.0].")
+    else:
+        max_x = float(width) if width is not None else None
+        max_y = float(height) if height is not None else None
+        if x is not None and (x < 0 or (max_x is not None and x > max_x)):
+            raise ValueError(f"{label} pixel x={x} is outside image width {width}.")
+        if y is not None and (y < 0 or (max_y is not None and y > max_y)):
+            raise ValueError(f"{label} pixel y={y} is outside image height {height}.")
 
-DiagramType = Literal["chain", "loop", "branching", "structure"]
+
+def _validate_bbox_bounds(
+    label: str,
+    bbox: list[float] | None,
+    mode: CoordinateMode,
+    width: int | None,
+    height: int | None,
+) -> None:
+    if bbox is None:
+        return
+    if mode == "normalized":
+        for val in bbox:
+            if not (0.0 <= val <= 1.0):
+                raise ValueError(f"{label} normalized bbox {bbox} must stay within [0.0, 1.0].")
+    else:
+        x1, y1, x2, y2 = bbox
+        max_x = float(width) if width is not None else None
+        max_y = float(height) if height is not None else None
+        if x1 < 0 or y1 < 0:
+            raise ValueError(f"{label} pixel bbox cannot be negative: {bbox}.")
+        if max_x is not None and x2 > max_x:
+            raise ValueError(f"{label} pixel bbox x2={x2} exceeds image width {width}.")
+        if max_y is not None and y2 > max_y:
+            raise ValueError(f"{label} pixel bbox y2={y2} exceeds image height {height}.")
+
+
+SCHEMA_VERSION = "1.1"
+SUPPORTED_SCHEMA_VERSIONS = ("1.0", "1.1")
+
+ContentKind = Literal["science_diagram", "math_graph"]
+DiagramType = Literal["chain", "loop", "branching", "structure", "linear_cartesian"]
 CoordinateMode = Literal["normalized", "pixel"]
 RelationType = Literal[
     "triggers",
@@ -59,6 +109,12 @@ DraftSource = Literal[
     "gemini_en_to_ta_translation",
 ]
 
+GraphMathType = Literal["linear_cartesian"]
+AxisDirection = Literal["left_to_right", "right_to_left", "bottom_to_top", "top_to_bottom"]
+ScaleType = Literal["linear"]
+SegmentTrend = Literal["increasing", "decreasing", "constant"]
+MATH_AXIS_IDS = frozenset({"x_axis", "y_axis"})
+
 
 class SourceInfo(BaseModel):
     """Textbook source record. Keep unconfirmed fields clearly marked."""
@@ -72,7 +128,7 @@ class SourceInfo(BaseModel):
 
 
 class ImageMetadata(BaseModel):
-    """Source diagram image dimensions and coordinate system."""
+    """Source diagram image dimensions and top-left origin coordinate system."""
 
     filename: str = Field(..., min_length=1)
     width: int | None = Field(default=None, gt=0)
@@ -94,6 +150,10 @@ class DiagramPart(BaseModel):
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     needs_attention: bool = False
     uncertainty_note: str | None = None
+    spatial_description: str | None = Field(
+        default=None,
+        description="Optional human-verified diagram-relative spatial note (not scientific relationship).",
+    )
 
     @model_validator(mode="after")
     def validate_bbox_shape(self) -> DiagramPart:
@@ -130,6 +190,254 @@ class DiagramLink(BaseModel):
     uncertainty_note: str | None = None
 
 
+class AxisSpec(BaseModel):
+    """Definition of one linear Cartesian axis."""
+
+    label_key: str = Field(..., min_length=1, max_length=64)
+    min: float
+    max: float
+    unit: str | None = None
+    direction: AxisDirection
+    origin_visible: bool = True
+    tick_values: list[float] = Field(..., min_length=2)
+    scale_type: ScaleType = "linear"
+    tick_spacing: float | None = Field(default=None, gt=0)
+    uncertainty_note: str | None = None
+
+    @model_validator(mode="after")
+    def validate_axis_values(self) -> AxisSpec:
+        if not math.isfinite(self.min) or not math.isfinite(self.max):
+            raise ValueError(f"Axis '{self.label_key}' min/max must be finite numbers.")
+        if self.max <= self.min:
+            raise ValueError(
+                f"Axis '{self.label_key}' max ({self.max}) must be greater than min ({self.min})."
+            )
+        if self.tick_spacing is not None and not math.isfinite(self.tick_spacing):
+            raise ValueError(f"Axis '{self.label_key}' tick_spacing must be finite.")
+        if any(not math.isfinite(v) for v in self.tick_values):
+            raise ValueError(f"Axis '{self.label_key}' tick_values must all be finite numbers.")
+        if len(set(self.tick_values)) != len(self.tick_values):
+            raise ValueError(f"Axis '{self.label_key}' tick_values must not contain duplicates.")
+        if any(b <= a for a, b in zip(self.tick_values, self.tick_values[1:])):
+            raise ValueError(
+                f"Axis '{self.label_key}' tick_values must be strictly increasing (got {self.tick_values})."
+            )
+        for v in self.tick_values:
+            if v < self.min or v > self.max:
+                raise ValueError(
+                    f"Axis '{self.label_key}' tick value {v} is outside [{self.min}, {self.max}]."
+                )
+        return self
+
+
+class MathAxes(BaseModel):
+    """X and Y axis specifications for a 2D linear Cartesian graph."""
+
+    x: AxisSpec
+    y: AxisSpec
+
+    @model_validator(mode="after")
+    def check_axis_directions(self) -> MathAxes:
+        if self.x.direction not in ("left_to_right", "right_to_left"):
+            raise ValueError(
+                f"X axis direction must be 'left_to_right' or 'right_to_left' (got '{self.x.direction}')."
+            )
+        if self.y.direction not in ("bottom_to_top", "top_to_bottom"):
+            raise ValueError(
+                f"Y axis direction must be 'bottom_to_top' or 'top_to_bottom' (got '{self.y.direction}')."
+            )
+        return self
+
+
+class CalibrationAnchor(BaseModel):
+    """One verified anchor mapping image coordinates to a numerical axis value."""
+
+    image_x: float
+    image_y: float
+    math_value: float
+
+    @model_validator(mode="after")
+    def check_finite_anchor(self) -> CalibrationAnchor:
+        if not (
+            math.isfinite(self.image_x)
+            and math.isfinite(self.image_y)
+            and math.isfinite(self.math_value)
+        ):
+            raise ValueError("CalibrationAnchor coordinates and math_value must be finite numbers.")
+        return self
+
+
+class AxisCalibration(BaseModel):
+    """Two-anchor linear calibration for one axis. tolerance is in math axis units."""
+
+    anchor_1: CalibrationAnchor
+    anchor_2: CalibrationAnchor
+    tolerance: float = Field(..., ge=0.0)
+
+    @model_validator(mode="after")
+    def check_distinct_math_values(self) -> AxisCalibration:
+        if not math.isfinite(self.tolerance):
+            raise ValueError("AxisCalibration tolerance must be finite.")
+        if self.anchor_1.math_value == self.anchor_2.math_value:
+            raise ValueError("Calibration anchors must have distinct math_value entries.")
+        return self
+
+
+class MathCalibration(BaseModel):
+    """Linear calibration records for both X and Y axes."""
+
+    x: AxisCalibration
+    y: AxisCalibration
+
+
+class MathPoint(BaseModel):
+    """One plotted point keeping image coordinates strictly separate from math coordinates."""
+
+    id: str = Field(..., min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")
+    image_x: float | None = Field(default=None, description="Optional image X coordinate (top-left origin).")
+    image_y: float | None = Field(default=None, description="Optional image Y coordinate (top-left origin).")
+    bbox: list[float] | None = Field(
+        default=None,
+        description="Optional [x1, y1, x2, y2] highlight box around the plotted point.",
+    )
+    math_x: float = Field(..., description="Verified mathematical X value (negative values allowed).")
+    math_y: float = Field(..., description="Verified mathematical Y value (negative values allowed).")
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    needs_attention: bool = False
+    uncertainty_note: str | None = None
+
+    @model_validator(mode="after")
+    def validate_point_coords(self) -> MathPoint:
+        if not (math.isfinite(self.math_x) and math.isfinite(self.math_y)):
+            raise ValueError(
+                f"MathPoint '{self.id}' math_x/math_y must be finite (got {self.math_x}, {self.math_y})."
+            )
+        if (self.image_x is None) != (self.image_y is None):
+            raise ValueError(
+                f"MathPoint '{self.id}' must provide both image_x and image_y together, or leave both null."
+            )
+        if self.image_x is not None and not (math.isfinite(self.image_x) and math.isfinite(self.image_y)):  # type: ignore[arg-type]
+            raise ValueError(
+                f"MathPoint '{self.id}' image coordinates must be finite (got {self.image_x}, {self.image_y})."
+            )
+        if self.bbox is not None:
+            if len(self.bbox) != 4:
+                raise ValueError(f"MathPoint '{self.id}' bbox must have 4 numbers [x1, y1, x2, y2].")
+            if not all(math.isfinite(v) for v in self.bbox):
+                raise ValueError(f"MathPoint '{self.id}' bbox values must be finite (got {self.bbox}).")
+            x1, y1, x2, y2 = self.bbox
+            if x2 <= x1 or y2 <= y1:
+                raise ValueError(
+                    f"MathPoint '{self.id}' bbox must satisfy x1 < x2 and y1 < y2 (got {self.bbox})."
+                )
+        return self
+
+
+class MathSegment(BaseModel):
+    """One line segment joining two verified plotted points."""
+
+    id: str = Field(..., min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")
+    from_point_id: str = Field(..., min_length=1)
+    to_point_id: str = Field(..., min_length=1)
+    trend: SegmentTrend
+    intercept_note: str | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    needs_attention: bool = False
+    uncertainty_note: str | None = None
+
+
+class VariableRelationship(BaseModel):
+    """Structured key describing how Y relates to X (teacher review required)."""
+
+    description_key: str = Field(..., min_length=1, max_length=120)
+    needs_human_review: bool = True
+
+
+class MathSpec(BaseModel):
+    """Structured representation for a calibrated linear Cartesian mathematical graph."""
+
+    graph_type: GraphMathType = "linear_cartesian"
+    graph_title: str = Field(..., min_length=1)
+    axes: MathAxes
+    calibration: MathCalibration
+    points: list[MathPoint] = Field(..., min_length=1)
+    segments: list[MathSegment] = Field(default_factory=list)
+    variable_relationship: VariableRelationship
+
+    @model_validator(mode="after")
+    def validate_math_spec_integrity(self) -> MathSpec:
+        # 1. Calibration distance and direction consistency (top-left image origin)
+        x_a1, x_a2 = self.calibration.x.anchor_1, self.calibration.x.anchor_2
+        x_img_delta = x_a2.image_x - x_a1.image_x
+        x_val_delta = x_a2.math_value - x_a1.math_value
+        if x_img_delta == 0.0:
+            raise ValueError("X-axis calibration anchors must have non-zero image_x separation.")
+        if self.axes.x.direction == "left_to_right" and (x_img_delta * x_val_delta) <= 0:
+            raise ValueError(
+                "X-axis calibration contradicts 'left_to_right' direction (larger math_value needs larger image_x)."
+            )
+        if self.axes.x.direction == "right_to_left" and (x_img_delta * x_val_delta) >= 0:
+            raise ValueError(
+                "X-axis calibration contradicts 'right_to_left' direction."
+            )
+
+        y_a1, y_a2 = self.calibration.y.anchor_1, self.calibration.y.anchor_2
+        y_img_delta = y_a2.image_y - y_a1.image_y
+        y_val_delta = y_a2.math_value - y_a1.math_value
+        if y_img_delta == 0.0:
+            raise ValueError("Y-axis calibration anchors must have non-zero image_y separation.")
+        # Top-left origin: +image_y goes downward, so bottom_to_top means larger math_value has smaller image_y.
+        if self.axes.y.direction == "bottom_to_top" and (y_img_delta * y_val_delta) >= 0:
+            raise ValueError(
+                "Y-axis calibration contradicts 'bottom_to_top' direction (larger math_value needs smaller image_y)."
+            )
+        if self.axes.y.direction == "top_to_bottom" and (y_img_delta * y_val_delta) <= 0:
+            raise ValueError(
+                "Y-axis calibration contradicts 'top_to_bottom' direction."
+            )
+
+        # 2. Unique point IDs, unique (math_x, math_y), and range checks
+        point_ids: set[str] = set()
+        seen_coords: set[tuple[float, float]] = set()
+        for pt in self.points:
+            if pt.id in point_ids:
+                raise ValueError(f"Duplicate math point ID '{pt.id}'.")
+            point_ids.add(pt.id)
+            if not (self.axes.x.min <= pt.math_x <= self.axes.x.max):
+                raise ValueError(
+                    f"MathPoint '{pt.id}' math_x={pt.math_x} is outside X axis range "
+                    f"[{self.axes.x.min}, {self.axes.x.max}]."
+                )
+            if not (self.axes.y.min <= pt.math_y <= self.axes.y.max):
+                raise ValueError(
+                    f"MathPoint '{pt.id}' math_y={pt.math_y} is outside Y axis range "
+                    f"[{self.axes.y.min}, {self.axes.y.max}]."
+                )
+            coord_key = (0.0 if pt.math_x == 0.0 else pt.math_x, 0.0 if pt.math_y == 0.0 else pt.math_y)
+            if coord_key in seen_coords:
+                raise ValueError(
+                    f"Duplicate mathematical point coordinates ({pt.math_x}, {pt.math_y}) at '{pt.id}'."
+                )
+            seen_coords.add(coord_key)
+
+        # 3. Unique segment IDs and valid point references
+        seg_ids: set[str] = set()
+        for seg in self.segments:
+            if seg.id in seg_ids:
+                raise ValueError(f"Duplicate math segment ID '{seg.id}'.")
+            seg_ids.add(seg.id)
+            if seg.from_point_id not in point_ids:
+                raise ValueError(
+                    f"MathSegment '{seg.id}' references unknown from_point_id '{seg.from_point_id}'."
+                )
+            if seg.to_point_id not in point_ids:
+                raise ValueError(
+                    f"MathSegment '{seg.id}' references unknown to_point_id '{seg.to_point_id}'."
+                )
+
+        return self
+
+
 class GuidedRoute(BaseModel):
     """Recommended step-by-step path for a first-time learner."""
 
@@ -139,7 +447,7 @@ class GuidedRoute(BaseModel):
 
 
 class StructureReview(BaseModel):
-    """Human teacher approval record for the diagram structure."""
+    """Human teacher approval record for the diagram structure or math calibration."""
 
     status: StructureReviewStatus = "draft"
     reviewer_name: str | None = None
@@ -160,21 +468,28 @@ class StructureReview(BaseModel):
 
 
 class DiagramGraph(BaseModel):
-    """Language-independent knowledge graph for one science diagram."""
+    """Language-independent knowledge representation for a science diagram or math graph."""
 
     schema_version: str = SCHEMA_VERSION
+    content_kind: ContentKind = "science_diagram"
     diagram_id: str = Field(..., min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")
     diagram_type: DiagramType
     source: SourceInfo = Field(default_factory=SourceInfo)
     image: ImageMetadata
-    parts: list[DiagramPart] = Field(..., min_length=1)
+    parts: list[DiagramPart] = Field(default_factory=list)
     links: list[DiagramLink] = Field(default_factory=list)
+    math_spec: MathSpec | None = None
     guided_route: GuidedRoute = Field(default_factory=GuidedRoute)
     structure_review: StructureReview = Field(default_factory=StructureReview)
 
     @model_validator(mode="after")
     def validate_graph_integrity(self) -> DiagramGraph:
-        # 1. Image dimensions check for pixel mode (AUDIT-01)
+        if self.schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+            raise ValueError(
+                f"Unsupported schema_version '{self.schema_version}'. Expected one of {SUPPORTED_SCHEMA_VERSIONS}."
+            )
+
+        # Image dimensions check for pixel mode (AUDIT-01)
         if self.image.coordinate_mode == "pixel" and (
             self.image.width is None or self.image.height is None
         ):
@@ -182,15 +497,39 @@ class DiagramGraph(BaseModel):
                 "Pixel coordinate_mode requires both positive image.width and image.height."
             )
 
-        # 2. Duplicate part IDs & coordinates
+        if self.content_kind == "math_graph":
+            return self._validate_math_graph()
+        return self._validate_science_diagram()
+
+    def _validate_science_diagram(self) -> DiagramGraph:
+        if self.math_spec is not None:
+            raise ValueError("science_diagram must not define math_spec.")
+        if self.diagram_type == "linear_cartesian":
+            raise ValueError("diagram_type 'linear_cartesian' requires content_kind='math_graph'.")
+        if not self.parts:
+            raise ValueError("science_diagram must contain at least one part.")
+
         part_ids: set[str] = set()
         for part in self.parts:
             if part.id in part_ids:
                 raise ValueError(f"Duplicate part ID '{part.id}'.")
             part_ids.add(part.id)
-            self._validate_part_coordinates(part)
+            _validate_image_point_bounds(
+                f"Part '{part.id}'",
+                part.x,
+                part.y,
+                self.image.coordinate_mode,
+                self.image.width,
+                self.image.height,
+            )
+            _validate_bbox_bounds(
+                f"Part '{part.id}'",
+                part.bbox,
+                self.image.coordinate_mode,
+                self.image.width,
+                self.image.height,
+            )
 
-        # 3. Duplicate link IDs and unknown part references
         link_map: dict[str, DiagramLink] = {}
         for link in self.links:
             if link.id in link_map:
@@ -205,7 +544,7 @@ class DiagramGraph(BaseModel):
                 )
             link_map[link.id] = link
 
-        # 4. Guided route references, required links, uniqueness, and continuity (AUDIT-01)
+        # Guided route references, required links, uniqueness, and continuity (AUDIT-01)
         route_parts = self.guided_route.part_ids
         route_links = self.guided_route.link_ids
         for pid in route_parts:
@@ -232,9 +571,7 @@ class DiagramGraph(BaseModel):
                         f"Single-part cyclic guided_route link '{link.id}' must loop on '{route_parts[0]}'."
                     )
             elif route_links:
-                raise ValueError(
-                    "Single-part non-cyclic guided_route cannot include link_ids."
-                )
+                raise ValueError("Single-part non-cyclic guided_route cannot include link_ids.")
         else:
             if len(route_parts) != len(set(route_parts)):
                 raise ValueError(
@@ -255,46 +592,76 @@ class DiagramGraph(BaseModel):
                         f"guided_route link '{lid}' connects '{link.from_part_id}' -> "
                         f"'{link.to_part_id}', expected '{src}' -> '{dst}'."
                     )
-
         return self
 
-    def _validate_part_coordinates(self, part: DiagramPart) -> None:
+    def _validate_math_graph(self) -> DiagramGraph:
+        if self.math_spec is None:
+            raise ValueError("content_kind='math_graph' requires math_spec.")
+        if self.parts or self.links:
+            raise ValueError("content_kind='math_graph' must store structure in math_spec (leave parts/links empty).")
+
         mode = self.image.coordinate_mode
-        if mode == "normalized":
-            for axis, value in (("x", part.x), ("y", part.y)):
-                if value is not None and not (0.0 <= value <= 1.0):
-                    raise ValueError(
-                        f"Part '{part.id}' normalized {axis}={value} must be within [0.0, 1.0]."
-                    )
-            if part.bbox is not None:
-                for val in part.bbox:
-                    if not (0.0 <= val <= 1.0):
-                        raise ValueError(
-                            f"Part '{part.id}' normalized bbox {part.bbox} must stay within [0.0, 1.0]."
-                        )
-        else:
-            max_x = float(self.image.width) if self.image.width is not None else None
-            max_y = float(self.image.height) if self.image.height is not None else None
-            if part.x is not None and (part.x < 0 or (max_x is not None and part.x > max_x)):
-                raise ValueError(
-                    f"Part '{part.id}' pixel x={part.x} is outside image width {self.image.width}."
+        w, h = self.image.width, self.image.height
+        for axis_name in ("x", "y"):
+            cal = getattr(self.math_spec.calibration, axis_name)
+            for anc_name in ("anchor_1", "anchor_2"):
+                anc = getattr(cal, anc_name)
+                _validate_image_point_bounds(
+                    f"Calibration {axis_name}.{anc_name}",
+                    anc.image_x,
+                    anc.image_y,
+                    mode,
+                    w,
+                    h,
                 )
-            if part.y is not None and (part.y < 0 or (max_y is not None and part.y > max_y)):
+
+        point_ids: set[str] = set()
+        for pt in self.math_spec.points:
+            point_ids.add(pt.id)
+            _validate_image_point_bounds(f"MathPoint '{pt.id}'", pt.image_x, pt.image_y, mode, w, h)
+            _validate_bbox_bounds(f"MathPoint '{pt.id}'", pt.bbox, mode, w, h)
+
+        seg_map = {s.id: s for s in self.math_spec.segments}
+        valid_route_items = point_ids | MATH_AXIS_IDS
+        route_items = self.guided_route.part_ids
+        route_segs = self.guided_route.link_ids
+
+        if len(route_items) != len(set(route_items)):
+            raise ValueError("math_graph guided_route part_ids must not contain duplicates.")
+        if len(route_segs) != len(set(route_segs)):
+            raise ValueError("math_graph guided_route link_ids must not contain duplicates.")
+        for item in route_items:
+            if item not in valid_route_items:
                 raise ValueError(
-                    f"Part '{part.id}' pixel y={part.y} is outside image height {self.image.height}."
+                    f"math_graph guided_route references unknown item '{item}' (expected point ID, 'x_axis', or 'y_axis')."
                 )
-            if part.bbox is not None:
-                x1, y1, x2, y2 = part.bbox
-                if x1 < 0 or y1 < 0:
-                    raise ValueError(f"Part '{part.id}' pixel bbox cannot be negative: {part.bbox}.")
-                if max_x is not None and x2 > max_x:
+        for sid in route_segs:
+            if sid not in seg_map:
+                raise ValueError(f"math_graph guided_route references unknown segment ID '{sid}'.")
+
+        if not route_items:
+            if route_segs:
+                raise ValueError("guided_route cannot specify link_ids when part_ids is empty.")
+            if self.guided_route.is_cycle:
+                raise ValueError("guided_route cannot set is_cycle=True when part_ids is empty.")
+        elif route_segs:
+            point_only = [item for item in route_items if item in point_ids]
+            expected_segs = len(point_only) if self.guided_route.is_cycle else len(point_only) - 1
+            if len(point_only) < 2 or len(route_segs) != expected_segs:
+                raise ValueError(
+                    f"math_graph guided_route has {len(route_segs)} segment link_ids, "
+                    f"expected {max(0, expected_segs)} for {len(point_only)} routed point(s)."
+                )
+            for idx, sid in enumerate(route_segs):
+                seg = seg_map[sid]
+                src = point_only[idx]
+                dst = point_only[(idx + 1) % len(point_only)]
+                if seg.from_point_id != src or seg.to_point_id != dst:
                     raise ValueError(
-                        f"Part '{part.id}' pixel bbox x2={x2} exceeds image width {self.image.width}."
+                        f"math_graph guided_route segment '{sid}' connects '{seg.from_point_id}' -> "
+                        f"'{seg.to_point_id}', expected '{src}' -> '{dst}'."
                     )
-                if max_y is not None and y2 > max_y:
-                    raise ValueError(
-                        f"Part '{part.id}' pixel bbox y2={y2} exceeds image height {self.image.height}."
-                    )
+        return self
 
 
 class OverviewText(BaseModel):
@@ -312,12 +679,16 @@ class OverviewText(BaseModel):
 
 
 class LocalizedPart(BaseModel):
-    """Text and audio reference for one diagram part in a single language."""
+    """Text and audio reference for one diagram part, axis, or plotted point in one language."""
 
     label: str = Field(..., min_length=1)
     english_term: str = Field(..., min_length=1)
     explanation: str = Field(..., min_length=1)
     audio_file: str | None = None
+    spatial_description: str | None = Field(
+        default=None,
+        description="Optional human-verified on-demand spatial description for 'Where am I?'.",
+    )
 
     @field_validator("audio_file")
     @classmethod
@@ -326,7 +697,7 @@ class LocalizedPart(BaseModel):
 
 
 class LocalizedLink(BaseModel):
-    """Text and audio reference for one directed link in a single language."""
+    """Text and audio reference for one directed link or math segment in one language."""
 
     label: str = Field(..., min_length=1)
     explanation: str = Field(..., min_length=1)
@@ -462,6 +833,10 @@ class LanguagePack(BaseModel):
 
     @model_validator(mode="after")
     def check_duplicate_quiz_ids(self) -> LanguagePack:
+        if self.schema_version not in SUPPORTED_SCHEMA_VERSIONS:
+            raise ValueError(
+                f"Unsupported schema_version '{self.schema_version}'. Expected one of {SUPPORTED_SCHEMA_VERSIONS}."
+            )
         seen: set[str] = set()
         for item in self.quiz:
             if item.id in seen:

@@ -1,82 +1,61 @@
-# Lesson JSON Format Notes (Frozen v1.0)
+# Lesson JSON Format Notes (Backwards-Compatible v1.0 / v1.1)
 
-This note explains the JSON files produced in Phases 1–3 so the student app (Phases 4–6) can read them safely offline.
+This note explains the JSON files produced in Phases 1–3 so the student app (Phases 4–6) can load **both science diagrams and linear mathematical graphs** safely offline.
 
 ## 1. Two-File Design (Language-Independent Graph + Language Packs)
 
-Every diagram uses **one language-neutral graph file** plus **one language pack per language**:
+Every module uses **one language-neutral graph file** plus **one language pack per language**:
 
 ```text
-<diagram_id>.graph.json   # Structure only: parts, directed links, coordinates, guided route
-<diagram_id>.en.json      # English text, scientific terms, audio paths, quiz, review status
+<diagram_id>.graph.json   # Structure only: science parts/links OR math_spec axes/calibration/points/segments
+<diagram_id>.en.json      # English text, scientific/math terms, audio paths, quiz, review status
 <diagram_id>.ta.json      # Tamil text, English term bridge, audio paths, quiz, review status
 ```
 
-To add another Indian language later (for example `hi`, `te`, `kn`, `ml`), add `<diagram_id>.<code>.json` without changing the graph file.
+To add another Indian language later (`hi`, `te`, `kn`, `ml`), add `<diagram_id>.<code>.json` without changing the graph file.
 
-## 2. Language-Neutral Graph (`*.graph.json`)
+## 2. Backwards Compatibility (`v1.0` & `v1.1`)
 
-- **`schema_version`**: `"1.0"`
-- **`diagram_id`**: lowercase ID with letters, numbers, and underscores (e.g. `reflex_arc`)
-- **`diagram_type`**: `"chain"` (sequential), `"loop"` (circular / double loop), `"branching"`, or `"structure"`
-- **`source`**: NCERT textbook title, edition, chapter, figure number, page number (`null` / `PENDING CONFIRMATION` until confirmed), and attribution
-- **`image`**: `filename`, `width`, `height`, and `coordinate_mode` (`"normalized"` for `0..1` values or `"pixel"` for pixel positions)
-- **`parts`**: list of components:
-  - `id`: unique part ID (referenced by links, guided route, and language packs)
-  - `x`, `y`: optional/expected centre coordinates matching `coordinate_mode`
-  - `bbox`: **optional** `[x1, y1, x2, y2]` (`null` when unavailable) — used for visual highlighting & spatial mapping, **never required** for navigation or component-selection vibration
-  - `role`: short role label (`input`, `sensor`, `pathway`, `processor`, `output`, `chamber`, `vessel`, `organ`, etc.)
-  - `confidence`: optional `0.0–1.0` extraction certainty score
-  - `needs_attention`: `true` if AI flagged the label/location as unclear
-  - `uncertainty_note`: optional reason for teacher inspection
-- **`links`**: list of directed arrows:
-  - `id`: unique link ID
-  - `from_part_id`, `to_part_id`: must match existing `parts[].id`
-  - `relation_type`: e.g. `triggers`, `sends_signal_to`, `activates`, `flows_to`, `pumps_to`, `transforms_into`, `contains`, `connects_to`, `returns_to`
-  - `sequence_hint`: integer order hint
-  - `confidence`, `needs_attention`, `uncertainty_note`: teacher-review flags
-- **`guided_route`**:
-  - `part_ids`: ordered list of `part_id`s for a first-time learner
-  - `link_ids`: ordered list of `link_id`s connecting each step (empty only for single-part diagrams)
-  - `is_cycle`: `true` when the guided path loops back to its starting part (app should announce cycle completion)
-- **`structure_review`**:
-  - `status`: `"draft"` | `"needs_review"` | `"approved"`
-  - `reviewer_name`, `reviewed_at`: `null` until a human teacher approves
-  - `content_hash`: SHA-256 hash of the canonical structure (parts, links, guided route, image metadata). If the structure changes later, the hash no longer matches and approval is treated as invalid.
+- Top-level **`content_kind`**: `"science_diagram"` *(default)* or `"math_graph"`.
+- Existing `v1.0` science files (such as `reflex_arc.graph.json`) omit `content_kind`, `math_spec`, and `spatial_description` and remain **100% valid with unchanged SHA-256 hashes**.
+- New `v1.1` files (`human_blood_circulation.graph.json` and future `math_graph` files) explicitly include `schema_version: "1.1"`, `content_kind`, and `spatial_description` (optional) or `math_spec` (required for `math_graph`).
 
-## 3. Language Pack (`*.<lang>.json`)
+## 3. Science Diagram (`content_kind: "science_diagram"`)
 
-- **`diagram_id`**, **`language`** (e.g. `"en"`, `"ta"`), **`schema_version`**
-- **`linked_graph_hash`**: exact `structure_review.content_hash` from the graph this pack was written against
-- **`overview`**: `title`, `summary`, `part_count_text`, `audio_file` (relative path or `null`)
-- **`parts`**: object keyed by `part_id`:
-  - `label`: short name in the pack language
-  - `english_term`: English scientific exam term (used by the **English term** button in Tamil mode)
-  - `explanation`: concise, spoken-friendly explanation
-  - `audio_file`: relative path (e.g. `audio/ta/part_receptor.mp3`) or `null` if not yet recorded
-- **`links`**: object keyed by `link_id`:
-  - `label`: short active directional phrase
-  - `explanation`: one clear sentence describing the connection
-  - `audio_file`: relative path or `null`
-- **`quiz`**: list of questions supporting all 4 types:
-  - `direct` — single direct connection question
-  - `two_step` — follows two consecutive links
-  - `reverse` — asks what leads into a given part
-  - `ordering` — asks the learner to put `expected_order` part IDs in sequence
-  - Each item includes `prompt`, `options` (for MCQ types) or `expected_order` (for `ordering`), `correct_option_id`, `feedback_correct`, `feedback_wrong`, `revisit_link_id`, `revisit_part_id`, and `audio_file`.
-- **`provenance`**: records how the pack was drafted (`manual`, `gemini_en_draft`, `gemini_en_to_ta_translation`), optional `model_name`, `created_at`, and `source_language`.
-- **`review`**:
-  - `status`: `"draft"` | `"in_review"` | `"approved"`
-  - `is_dev_draft_only`: **`true` unless `status === "approved"`**
-  - `approved_by`, `approved_at`, `terminology_reference`, `notes`
-  - `content_hash`: SHA-256 hash of `overview`, `parts`, `links`, `quiz`, and `linked_graph_hash` — **any later edit cancels approval until re-approved**
+- **`diagram_type`**: `"chain"`, `"loop"`, `"branching"`, or `"structure"`
+- **`image`**: `filename`, `width`, `height`, `coordinate_mode` (`"normalized"` in `[0.0, 1.0]` with top-left origin `(0, 0)`, `+x` right, `+y` down — or `"pixel"`)
+- **`parts`**: `id`, paired finite `x`/`y`, optional `bbox` (`null` when unavailable — never required for navigation or vibration), `role`, review flags, and optional P1 **`spatial_description`** (human-verified, diagram-relative text; never confuses screen left/right with anatomical left/right).
+- **`links`**: `id`, `from_part_id`, `to_part_id`, `relation_type`, `sequence_hint`, review flags. Duplicate semantic `(from, to, relation_type)` links are rejected; parallel links and self-loops are warned (`AUDIT-04`).
+- **`guided_route`**: unique `part_ids`, continuous `link_ids`, `is_cycle: true` when looping back to start.
 
-## 4. Safety Rules for the Student App (Phases 4–6)
+## 4. Linear Mathematical Graph (`content_kind: "math_graph"`)
 
-1. **Student mode MUST only load packs where:**
-   - `review.status === "approved"`
-   - `review.is_dev_draft_only === false`
-   - `linked_graph_hash` matches the graph's `structure_review.content_hash`
-   - `structure_review.status === "approved"`
-2. **Audio playback compatibility (P1):** Recorded clips referenced by `audio_file` are plain audio files played via `HTMLMediaElement` so `playbackRate` (`0.75x`, `1.0x`, `1.25x`, `1.5x`) works offline without changing TalkBack's speech rate.
-3. **Optional coordinates:** Visual highlighting uses `x`, `y`, and optional `bbox` when present. All semantic buttons, audio, quizzes, and optional component-selection vibration must work even when `bbox` is `null`.
+- Leaves `parts: []` and `links: []`; stores structure in **`math_spec`**:
+  - **`graph_type`**: `"linear_cartesian"`
+  - **`graph_title`**: title string
+  - **`axes`**: `x` and `y` (`label_key`, `min`, `max`, `unit`, `direction`, `origin_visible`, strictly increasing `tick_values`, `scale_type: "linear"`, optional `tick_spacing`, optional `uncertainty_note`)
+  - **`calibration`**: two anchors per axis mapping `(image_x, image_y)` ↔ `math_value` with non-zero separation, direction consistency (remember top-left origin means larger `y` math value has **smaller** `image_y` for `bottom_to_top`), and `tolerance` in math axis units
+  - **`points`**: unique IDs, **strictly separated** image coordinates (`image_x`, `image_y`, optional `bbox`) and mathematical coordinates (`math_x`, `math_y`, negative values and decimals supported), plus review flags. Duplicate `(math_x, math_y)` rejected.
+  - **`segments`**: unique IDs, `from_point_id`, `to_point_id`, `trend` (`"increasing" | "decreasing" | "constant"` checked against slope!), optional `intercept_note`, review flags.
+  - **`variable_relationship`**: `description_key` + `needs_human_review` (default `true`).
+- **`guided_route`**: ordered unique point IDs and/or `"x_axis"` / `"y_axis"`, plus continuous segment `link_ids` when routing along segments.
+- **Resizing never changes `math_x` / `math_y` values** — overlays scale only from `image_x`/`image_y`/`bbox` using actual rendered image dimensions and offsets.
+
+## 5. Language Pack (`*.<lang>.json`)
+
+- For `science_diagram`: `parts` keys match `graph.parts[].id`; `links` keys match `graph.links[].id`.
+- For `math_graph`: `parts` keys match `math_spec.points[].id` **plus** `"x_axis"` and `"y_axis"`; `links` keys match `math_spec.segments[].id`.
+- Each part entry holds `label`, `english_term` (for the English-term button in Tamil mode), `explanation`, safe relative `audio_file` (`AUDIT-05`), and optional P1 `spatial_description`.
+- **`quiz`**: supports `direct`, `two_step`, `reverse`, and `ordering`, with strict unused-field rules (`AUDIT-05`) and mandatory `revisit_link_id` or `revisit_part_id`.
+- **`review`**: `status` (`"draft" | "in_review" | "approved"`), `is_dev_draft_only` (`true` unless approved), `approved_by`, `approved_at`, `terminology_reference`, `content_hash`.
+
+## 6. Cross-Language Safety Rules (Phases 4–6)
+
+1. Use **`shared/canonicalHash.ts`** (matches `pipeline/hashing.py` identically — NFC Unicode, recursive sorted keys, JS-safe finite numbers, `AUDIT-03`).
+2. **Student mode MUST ONLY load packs where:**
+   - `review.status === "approved"` AND `review.is_dev_draft_only === false`
+   - `review.content_hash` matches recomputed language-pack hash
+   - `structure_review.status === "approved"` AND `structure_review.content_hash` matches recomputed graph hash
+   - `linked_graph_hash` matches `structure_review.content_hash` (`AUDIT-02`)
+3. **Focus Mode (P1):** Render smaller nested bounding boxes above larger ones (e.g., `relay_neuron` inside `spinal_cord`). Keep axis labels/numbers readable on math graphs.
+4. **Audio playback (P1):** `audio_file` paths are safe relative POSIX paths played via `HTMLMediaElement` (`playbackRate`: `0.75x`, `1.0x`, `1.25x`, `1.5x`) without altering TalkBack speech rate.

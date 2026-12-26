@@ -4,8 +4,9 @@ Matches ``shared/canonicalHash.ts`` (UTF-8, NFC Unicode normalization, recursive
 sorted object keys, no extraneous whitespace, ECMAScript-compatible numbers with
 integer-valued floats normalized and NaN/Infinity rejected).
 
-Any edit to diagram structure or language-pack lesson content changes the hash,
-so stale teacher/reviewer approvals are detected and cancelled automatically.
+Any edit to diagram structure, math calibration/values, or language-pack lesson
+content changes the hash, so stale teacher/reviewer approvals are detected and
+cancelled automatically.
 """
 
 from __future__ import annotations
@@ -91,12 +92,34 @@ def canonical_sha256(payload: Any) -> str:
 
 
 def compute_graph_hash(graph: DiagramGraph) -> str:
-    """Hash everything in the language-neutral graph except structure_review."""
+    """Hash everything in the language-neutral graph except structure_review.
+
+    Preserves exact v1.0 hashes for legacy science_diagram JSON files that omit
+    v1.1 optional fields (content_kind, math_spec, spatial_description).
+    """
     payload = graph.model_dump(mode="json", exclude={"structure_review"})
+    if (
+        graph.schema_version == "1.0"
+        and graph.content_kind == "science_diagram"
+        and graph.math_spec is None
+    ):
+        payload.pop("content_kind", None)
+        payload.pop("math_spec", None)
+        for part in payload.get("parts", []):
+            if part.get("spatial_description") is None:
+                part.pop("spatial_description", None)
     return canonical_sha256(payload)
 
 
 def compute_language_pack_hash(pack: LanguagePack) -> str:
-    """Hash all student-facing language pack fields except review and provenance."""
+    """Hash all student-facing language pack fields except review and provenance.
+
+    Preserves exact v1.0 hashes for legacy language packs that omit v1.1 optional
+    spatial_description fields.
+    """
     payload = pack.model_dump(mode="json", exclude={"review", "provenance"})
+    if pack.schema_version == "1.0":
+        for part in payload.get("parts", {}).values():
+            if part.get("spatial_description") is None:
+                part.pop("spatial_description", None)
     return canonical_sha256(payload)

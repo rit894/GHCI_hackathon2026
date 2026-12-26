@@ -1,8 +1,8 @@
-"""Automatic checks for DiagramGraph and LanguagePack JSON files.
+"""Automatic checks for DiagramGraph (science_diagram & math_graph) and LanguagePack JSON files.
 
-Structural checks catch missing fields, broken/duplicate links, bad coordinates,
-isolated parts, unclear arrows, and stale approvals — NOT scientific accuracy.
-Teacher review remains mandatory.
+Structural and mathematical checks catch missing fields, broken/duplicate links,
+bad coordinates, tick/calibration/trend mismatches, isolated parts, unclear arrows,
+and stale approvals — NOT scientific or pedagogical judgment. Teacher review remains mandatory.
 """
 
 from __future__ import annotations
@@ -15,7 +15,13 @@ from typing import Any
 from pydantic import ValidationError
 
 from .hashing import compute_graph_hash, compute_language_pack_hash
-from .schemas import DiagramGraph, LanguagePack, ValidationIssue, ValidationReport
+from .schemas import (
+    MATH_AXIS_IDS,
+    DiagramGraph,
+    LanguagePack,
+    ValidationIssue,
+    ValidationReport,
+)
 
 
 LOW_CONFIDENCE_THRESHOLD = 0.80
@@ -53,8 +59,267 @@ def _detect_cycle(part_ids: set[str], adjacency: dict[str, list[str]]) -> bool:
     return any(state[pid] == 0 and dfs(pid) for pid in part_ids)
 
 
+def _linear_calibrate(
+    img_pos: float,
+    a1_img: float,
+    a1_val: float,
+    a2_img: float,
+    a2_val: float,
+) -> float:
+    return a1_val + ((img_pos - a1_img) / (a2_img - a1_img)) * (a2_val - a1_val)
+
+
+def _validate_structure_approval(graph: DiagramGraph, issues: list[ValidationIssue]) -> None:
+    current_hash = compute_graph_hash(graph)
+    if graph.structure_review.status == "approved" and graph.structure_review.content_hash != current_hash:
+        issues.append(
+            ValidationIssue(
+                severity="error",
+                code="STALE_STRUCTURE_APPROVAL",
+                message="Graph was modified after teacher approval. Re-approval is required.",
+            )
+        )
+    elif graph.structure_review.status != "approved":
+        issues.append(
+            ValidationIssue(
+                severity="info",
+                code="STRUCTURE_NOT_APPROVED",
+                message=f"Graph structure status is '{graph.structure_review.status}' (teacher approval pending).",
+            )
+        )
+
+
+def _validate_math_graph(graph: DiagramGraph) -> ValidationReport:
+    """Run mathematical consistency checks on a content_kind='math_graph' DiagramGraph."""
+    issues: list[ValidationIssue] = []
+    spec = graph.math_spec
+    assert spec is not None
+
+    # 1. Tick spacing & uncertainty checks on both axes
+    for axis_name in ("x", "y"):
+        axis = getattr(spec.axes, axis_name)
+        if axis.tick_spacing is not None:
+            tol = 1e-6 * max(1.0, axis.tick_spacing)
+            for a, b in zip(axis.tick_values, axis.tick_values[1:]):
+                gap = b - a
+                if abs(gap - axis.tick_spacing) > tol:
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            code="TICK_SPACING_MISMATCH",
+                            target_id=f"{axis_name}_axis",
+                            message=(
+                                f"{axis_name.upper()} axis tick gap ({a} -> {b} = {gap}) does not match "
+                                f"tick_spacing={axis.tick_spacing}."
+                            ),
+                        )
+                    )
+        if axis.uncertainty_note:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="UNCERTAIN_AXIS_SCALE",
+                    target_id=f"{axis_name}_axis",
+                    message=axis.uncertainty_note,
+                )
+            )
+
+    # 2. Point calibration, image coordinates, optional bbox, and review flags
+    cal_x = spec.calibration.x
+    cal_y = spec.calibration.y
+    point_map = {pt.id: pt for pt in spec.points}
+    adjacency: dict[str, list[str]] = {pt.id: [] for pt in spec.points}
+
+    for pt in spec.points:
+        if pt.image_x is None or pt.image_y is None:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="MISSING_POINT_IMAGE_COORDS",
+                    target_id=pt.id,
+                    message=f"Point '{pt.id}' is missing image_x/image_y (visual overlay unavailable).",
+                )
+            )
+        else:
+            est_x = _linear_calibrate(
+                pt.image_x,
+                cal_x.anchor_1.image_x,
+                cal_x.anchor_1.math_value,
+                cal_x.anchor_2.image_x,
+                cal_x.anchor_2.math_value,
+            )
+            est_y = _linear_calibrate(
+                pt.image_y,
+                cal_y.anchor_1.image_y,
+                cal_y.anchor_1.math_value,
+                cal_y.anchor_2.image_y,
+                cal_y.anchor_2.math_value,
+            )
+            if abs(est_x - pt.math_x) > cal_x.tolerance:
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        code="CALIBRATION_POINT_MISMATCH",
+                        target_id=pt.id,
+                        message=(
+                            f"Point '{pt.id}' math_x={pt.math_x} differs from calibrated x={est_x:.4f} "
+                            f"beyond tolerance={cal_x.tolerance}."
+                        ),
+                    )
+                )
+            if abs(est_y - pt.math_y) > cal_y.tolerance:
+                issues.append(
+                    ValidationIssue(
+                        severity="error",
+                        code="CALIBRATION_POINT_MISMATCH",
+                        target_id=pt.id,
+                        message=(
+                            f"Point '{pt.id}' math_y={pt.math_y} differs from calibrated y={est_y:.4f} "
+                            f"beyond tolerance={cal_y.tolerance}."
+                        ),
+                    )
+                )
+        if pt.bbox is None:
+            issues.append(
+                ValidationIssue(
+                    severity="info",
+                    code="OPTIONAL_BBOX_MISSING",
+                    target_id=pt.id,
+                    message=(
+                        f"Point '{pt.id}' has no optional bbox. "
+                        "Table, audio navigation, and optional vibration still work."
+                    ),
+                )
+            )
+        if pt.needs_attention:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="POINT_NEEDS_ATTENTION",
+                    target_id=pt.id,
+                    message=pt.uncertainty_note or f"Point '{pt.id}' flagged for teacher review.",
+                )
+            )
+        if pt.confidence is not None and pt.confidence < LOW_CONFIDENCE_THRESHOLD:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="LOW_CONFIDENCE_POINT",
+                    target_id=pt.id,
+                    message=f"Point '{pt.id}' has low confidence ({pt.confidence:.2f}).",
+                )
+            )
+
+    # 3. Segment duplicate, self-loop, and trend-vs-points checks
+    seen_pairs: dict[tuple[str, str], str] = {}
+    for seg in spec.segments:
+        adjacency[seg.from_point_id].append(seg.to_point_id)
+        pair_key = (seg.from_point_id, seg.to_point_id)
+        if pair_key in seen_pairs:
+            issues.append(
+                ValidationIssue(
+                    severity="error",
+                    code="DUPLICATE_SEGMENT",
+                    target_id=seg.id,
+                    message=(
+                        f"Segment '{seg.id}' duplicates '{seen_pairs[pair_key]}' "
+                        f"({seg.from_point_id} -> {seg.to_point_id})."
+                    ),
+                )
+            )
+        else:
+            seen_pairs[pair_key] = seg.id
+
+        if seg.from_point_id == seg.to_point_id:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="SELF_LOOP_SEGMENT",
+                    target_id=seg.id,
+                    message=f"Segment '{seg.id}' is a self-loop on '{seg.from_point_id}'.",
+                )
+            )
+        else:
+            p1 = point_map[seg.from_point_id]
+            p2 = point_map[seg.to_point_id]
+            dx = p2.math_x - p1.math_x
+            dy = p2.math_y - p1.math_y
+            eps = 1e-9
+            if abs(dx) <= eps:
+                issues.append(
+                    ValidationIssue(
+                        severity="warning",
+                        code="VERTICAL_SEGMENT",
+                        target_id=seg.id,
+                        message=f"Segment '{seg.id}' is vertical (dx=0); confirm linear function expectation.",
+                    )
+                )
+            else:
+                slope = dy / dx
+                actual_trend = (
+                    "increasing" if slope > eps else ("decreasing" if slope < -eps else "constant")
+                )
+                if actual_trend != seg.trend:
+                    issues.append(
+                        ValidationIssue(
+                            severity="error",
+                            code="TREND_MISMATCH",
+                            target_id=seg.id,
+                            message=(
+                                f"Segment '{seg.id}' claims trend='{seg.trend}', "
+                                f"but points ({p1.math_x}, {p1.math_y}) -> ({p2.math_x}, {p2.math_y}) "
+                                f"give '{actual_trend}'."
+                            ),
+                        )
+                    )
+
+        if seg.needs_attention:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="SEGMENT_NEEDS_ATTENTION",
+                    target_id=seg.id,
+                    message=seg.uncertainty_note or f"Segment '{seg.id}' flagged for teacher review.",
+                )
+            )
+        if seg.confidence is not None and seg.confidence < LOW_CONFIDENCE_THRESHOLD:
+            issues.append(
+                ValidationIssue(
+                    severity="warning",
+                    code="LOW_CONFIDENCE_SEGMENT",
+                    target_id=seg.id,
+                    message=f"Segment '{seg.id}' has low confidence ({seg.confidence:.2f}).",
+                )
+            )
+
+    if not graph.guided_route.part_ids:
+        issues.append(
+            ValidationIssue(
+                severity="warning",
+                code="EMPTY_GUIDED_ROUTE",
+                message="guided_route has no points/axes yet; set it before handing over to the student app.",
+            )
+        )
+
+    if spec.variable_relationship.needs_human_review:
+        issues.append(
+            ValidationIssue(
+                severity="info",
+                code="VARIABLE_RELATIONSHIP_REVIEW_PENDING",
+                message="variable_relationship is flagged for human mathematical review.",
+            )
+        )
+
+    _validate_structure_approval(graph, issues)
+    has_cycle = _detect_cycle(set(point_map.keys()), adjacency)
+    return _build_report(issues, has_cycle=has_cycle)
+
+
 def validate_graph(graph: DiagramGraph) -> ValidationReport:
-    """Run non-blocking warnings/info checks on an already Pydantic-valid DiagramGraph."""
+    """Run structural or mathematical checks on an already Pydantic-valid DiagramGraph."""
+    if graph.content_kind == "math_graph":
+        return _validate_math_graph(graph)
+
     issues: list[ValidationIssue] = []
     part_ids = {p.id for p in graph.parts}
     adjacency: dict[str, list[str]] = {pid: [] for pid in part_ids}
@@ -229,24 +494,7 @@ def validate_graph(graph: DiagramGraph) -> ValidationReport:
             )
         )
 
-    current_hash = compute_graph_hash(graph)
-    if graph.structure_review.status == "approved" and graph.structure_review.content_hash != current_hash:
-        issues.append(
-            ValidationIssue(
-                severity="error",
-                code="STALE_STRUCTURE_APPROVAL",
-                message="Graph was modified after teacher approval. Re-approval is required.",
-            )
-        )
-    elif graph.structure_review.status != "approved":
-        issues.append(
-            ValidationIssue(
-                severity="info",
-                code="STRUCTURE_NOT_APPROVED",
-                message=f"Graph structure status is '{graph.structure_review.status}' (teacher approval pending).",
-            )
-        )
-
+    _validate_structure_approval(graph, issues)
     return _build_report(issues, has_cycle=has_cycle)
 
 
@@ -285,10 +533,18 @@ def validate_language_pack(pack: LanguagePack, graph: DiagramGraph | None = None
                 )
             )
 
-        graph_part_ids = {p.id for p in graph.parts}
-        graph_link_ids = {l.id for l in graph.links}
+        if graph.content_kind == "math_graph" and graph.math_spec is not None:
+            graph_part_ids = {p.id for p in graph.math_spec.points} | set(MATH_AXIS_IDS)
+            required_part_ids = {p.id for p in graph.math_spec.points} | set(MATH_AXIS_IDS)
+            graph_link_ids = {s.id for s in graph.math_spec.segments}
+            directed_pairs = {(s.from_point_id, s.to_point_id) for s in graph.math_spec.segments}
+        else:
+            graph_part_ids = {p.id for p in graph.parts}
+            required_part_ids = graph_part_ids
+            graph_link_ids = {l.id for l in graph.links}
+            directed_pairs = {(l.from_part_id, l.to_part_id) for l in graph.links}
 
-        missing_parts = sorted(graph_part_ids - set(pack.parts.keys()))
+        missing_parts = sorted(required_part_ids - set(pack.parts.keys()))
         extra_parts = sorted(set(pack.parts.keys()) - graph_part_ids)
         missing_links = sorted(graph_link_ids - set(pack.links.keys()))
         extra_links = sorted(set(pack.links.keys()) - graph_link_ids)
@@ -360,7 +616,6 @@ def validate_language_pack(pack: LanguagePack, graph: DiagramGraph | None = None
                         )
                     )
             if item.question_type == "ordering" and len(item.expected_order) >= 2:
-                directed_pairs = {(l.from_part_id, l.to_part_id) for l in graph.links}
                 for src, dst in zip(item.expected_order, item.expected_order[1:]):
                     if src in graph_part_ids and dst in graph_part_ids and (src, dst) not in directed_pairs:
                         issues.append(

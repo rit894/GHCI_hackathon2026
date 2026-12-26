@@ -72,6 +72,49 @@
       },
       "expected_canonical_json": "{\"diagram_id\":\"reflex_arc\",\"links\":[{\"from_part_id\":\"stimulus\",\"id\":\"l1\",\"relation_type\":\"triggers\",\"to_part_id\":\"receptor\"}],\"parts\":[{\"bbox\":[0.125,0.785,0.315,0.935],\"id\":\"stimulus\",\"x\":0.19,\"y\":0.86}]}",
       "expected_sha256": "63b2b86c0d8b92d871e29452436069a700629512ae00de7f29e25d92b04d9068"
+    },
+    {
+      "name": "math_graph_negative_decimal_tamil",
+      "payload": {
+        "content_kind": "math_graph",
+        "title_ta": "நேரியல் வரைபடம் (X, Y அச்சுகள்)",
+        "axes": {
+          "x": {
+            "min": -4.0,
+            "max": 4,
+            "tick_values": [
+              -4,
+              -2,
+              -0.0,
+              2.0,
+              4
+            ]
+          },
+          "y": {
+            "min": -2.5,
+            "max": 3.75,
+            "unit": "மீ"
+          }
+        },
+        "points": [
+          {
+            "id": "p1",
+            "image_x": 0.25,
+            "image_y": 0.75,
+            "math_x": -2.5,
+            "math_y": -1.25
+          },
+          {
+            "id": "p2",
+            "image_x": 0.75,
+            "image_y": 0.25,
+            "math_x": 1.75,
+            "math_y": 3.0
+          }
+        ]
+      },
+      "expected_canonical_json": "{\"axes\":{\"x\":{\"max\":4,\"min\":-4,\"tick_values\":[-4,-2,0,2,4]},\"y\":{\"max\":3.75,\"min\":-2.5,\"unit\":\"மீ\"}},\"content_kind\":\"math_graph\",\"points\":[{\"id\":\"p1\",\"image_x\":0.25,\"image_y\":0.75,\"math_x\":-2.5,\"math_y\":-1.25},{\"id\":\"p2\",\"image_x\":0.75,\"image_y\":0.25,\"math_x\":1.75,\"math_y\":3}],\"title_ta\":\"நேரியல் வரைபடம் (X, Y அச்சுகள்)\"}",
+      "expected_sha256": "b94db704c17ff6361a9caafbd2fb95c939792d4cd420d71ffe785e02499baf1a"
     }
   ]
 }

@@ -1,0 +1,251 @@
+{
+  "schema_version": "1.1",
+  "diagram_id": "human_blood_circulation",
+  "language": "en",
+  "linked_graph_hash": "9d477a820728a4f0ccd0ceb3cfed55a102efe5c9b2bd66971973279efc1f8eb4",
+  "overview": {
+    "title": "Human Blood Circulation (Double Circulation)",
+    "summary": "This closed loop diagram shows how blood passes through the heart twice in one complete cycle: once carrying oxygen-rich blood to the body organs, and once carrying oxygen-poor blood to the lungs for gas exchange.",
+    "part_count_text": "There are 10 parts connected in a single continuous figure-eight loop that returns to the lung capillaries.",
+    "audio_file": null
+  },
+  "parts": {
+    "lung_capillaries": {
+      "label": "Lung capillaries",
+      "english_term": "Lung capillaries",
+      "explanation": "Tiny blood vessels in the lungs where blood picks up oxygen and releases carbon dioxide.",
+      "audio_file": null,
+      "spatial_description": "At the top centre of the diagram, forming the upper loop above the heart."
+    },
+    "pulmonary_vein": {
+      "label": "Pulmonary vein from lungs",
+      "english_term": "Pulmonary vein",
+      "explanation": "The vessel carrying oxygen-rich blood from the lung capillaries down to the left side of the heart.",
+      "audio_file": null,
+      "spatial_description": "Upper-right red vessel descending from the lung capillaries into the heart's anatomical left side (screen right)."
+    },
+    "heart_left_side": {
+      "label": "Left side of heart",
+      "english_term": "Left atrium and left ventricle",
+      "explanation": "Receives oxygen-rich blood from the pulmonary vein and pumps it strongly out into the aorta toward the body.",
+      "audio_file": null,
+      "spatial_description": "Right half of the central heart on screen, representing the body's anatomical left side."
+    },
+    "aorta": {
+      "label": "Aorta",
+      "english_term": "Aorta",
+      "explanation": "The main large artery leaving the left side of the heart to carry oxygen-rich blood to the body.",
+      "audio_file": null,
+      "spatial_description": "Red curved arch exiting upward from the heart's anatomical left side toward the right side of the figure."
+    },
+    "artery_to_body": {
+      "label": "Artery (To body)",
+      "english_term": "Artery",
+      "explanation": "Carries oxygen-rich blood away from the aorta downward to capillaries in body organs.",
+      "audio_file": null,
+      "spatial_description": "Long red vessel running down the right side of the diagram toward the bottom capillary loop."
+    },
+    "body_capillaries": {
+      "label": "Capillaries in body organs apart from the lungs",
+      "english_term": "Body capillaries",
+      "explanation": "Tiny vessels in body tissues where oxygen is delivered to cells and carbon dioxide is collected.",
+      "audio_file": null,
+      "spatial_description": "At the bottom centre of the diagram, forming the lower loop below the heart."
+    },
+    "vein_from_body": {
+      "label": "Vein (From body)",
+      "english_term": "Vein",
+      "explanation": "Collects oxygen-poor blood from body organ capillaries and carries it upward back toward the vena cava.",
+      "audio_file": null,
+      "spatial_description": "Long blue vessel running up the left side of the diagram from the bottom capillary loop."
+    },
+    "vena_cava": {
+      "label": "Vena cava",
+      "english_term": "Vena cava",
+      "explanation": "The large vein bringing oxygen-poor blood from the body back into the right side of the heart.",
+      "audio_file": null,
+      "spatial_description": "Blue curved vessel on the upper left entering the heart's anatomical right side (screen left)."
+    },
+    "heart_right_side": {
+      "label": "Right side of heart",
+      "english_term": "Right atrium and right ventricle",
+      "explanation": "Receives oxygen-poor blood from the vena cava and pumps it up into the pulmonary artery toward the lungs.",
+      "audio_file": null,
+      "spatial_description": "Left half of the central heart on screen, representing the body's anatomical right side."
+    },
+    "pulmonary_artery": {
+      "label": "Pulmonary artery to lungs",
+      "english_term": "Pulmonary artery",
+      "explanation": "The vessel carrying oxygen-poor blood upward from the right side of the heart back to the lung capillaries.",
+      "audio_file": null,
+      "spatial_description": "Upper-left blue vessel rising from the heart's anatomical right side up to the lung capillaries."
+    }
+  },
+  "links": {
+    "l1": {
+      "label": "flows into",
+      "explanation": "Oxygen-rich blood leaves the lung capillaries and flows into the pulmonary vein.",
+      "audio_file": null
+    },
+    "l2": {
+      "label": "flows into",
+      "explanation": "The pulmonary vein carries oxygen-rich blood into the left side of the heart.",
+      "audio_file": null
+    },
+    "l3": {
+      "label": "pumps into",
+      "explanation": "The left side of the heart pumps oxygen-rich blood into the aorta.",
+      "audio_file": null
+    },
+    "l4": {
+      "label": "flows into",
+      "explanation": "Blood flows from the aorta down into the artery leading to the body organs.",
+      "audio_file": null
+    },
+    "l5": {
+      "label": "flows into",
+      "explanation": "The artery carries oxygen-rich blood into the capillaries in body organs.",
+      "audio_file": null
+    },
+    "l6": {
+      "label": "flows into",
+      "explanation": "After gas exchange in the body organs, oxygen-poor blood enters the vein.",
+      "audio_file": null
+    },
+    "l7": {
+      "label": "flows into",
+      "explanation": "The vein carries oxygen-poor blood upward into the vena cava.",
+      "audio_file": null
+    },
+    "l8": {
+      "label": "flows into",
+      "explanation": "The vena cava brings oxygen-poor blood back into the right side of the heart.",
+      "audio_file": null
+    },
+    "l9": {
+      "label": "pumps into",
+      "explanation": "The right side of the heart pumps oxygen-poor blood into the pulmonary artery.",
+      "audio_file": null
+    },
+    "l10": {
+      "label": "returns to",
+      "explanation": "The pulmonary artery returns oxygen-poor blood to the lung capillaries, completing the cycle.",
+      "audio_file": null
+    }
+  },
+  "quiz": [
+    {
+      "id": "q1_direct",
+      "question_type": "direct",
+      "prompt": "Which vessel carries oxygen-rich blood directly from the lung capillaries into the left side of the heart?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Pulmonary vein"
+        },
+        {
+          "id": "b",
+          "text": "Pulmonary artery"
+        },
+        {
+          "id": "c",
+          "text": "Vena cava"
+        }
+      ],
+      "correct_option_id": "a",
+      "expected_order": [],
+      "feedback_correct": "Correct. The pulmonary vein carries oxygen-rich blood from the lungs to the heart's left side.",
+      "feedback_wrong": "Not quite. Check which vessel exits the lung capillaries toward the left side of the heart.",
+      "revisit_link_id": "l2",
+      "revisit_part_id": "pulmonary_vein",
+      "audio_file": null
+    },
+    {
+      "id": "q2_two_step",
+      "question_type": "two_step",
+      "prompt": "After blood enters the vena cava and passes into the next part of the heart, which vessel receives it next?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Aorta"
+        },
+        {
+          "id": "b",
+          "text": "Pulmonary artery"
+        },
+        {
+          "id": "c",
+          "text": "Pulmonary vein"
+        }
+      ],
+      "correct_option_id": "b",
+      "expected_order": [],
+      "feedback_correct": "Correct. The vena cava enters the right side of the heart, which pumps blood into the pulmonary artery.",
+      "feedback_wrong": "Trace two steps forward from the vena cava through the heart's right side.",
+      "revisit_link_id": "l9",
+      "revisit_part_id": "heart_right_side",
+      "audio_file": null
+    },
+    {
+      "id": "q3_reverse",
+      "question_type": "reverse",
+      "prompt": "Which side of the heart pumps blood directly into the aorta?",
+      "options": [
+        {
+          "id": "a",
+          "text": "Right side of heart"
+        },
+        {
+          "id": "b",
+          "text": "Lung capillaries"
+        },
+        {
+          "id": "c",
+          "text": "Left side of heart"
+        }
+      ],
+      "correct_option_id": "c",
+      "expected_order": [],
+      "feedback_correct": "Correct. The anatomical left side of the heart pumps oxygen-rich blood into the aorta.",
+      "feedback_wrong": "Trace one step backward from the aorta into the heart.",
+      "revisit_link_id": "l3",
+      "revisit_part_id": "aorta",
+      "audio_file": null
+    },
+    {
+      "id": "q4_ordering",
+      "question_type": "ordering",
+      "prompt": "Arrange the systemic path from the left side of the heart to the body capillaries and back to the vena cava.",
+      "options": [],
+      "correct_option_id": null,
+      "expected_order": [
+        "heart_left_side",
+        "aorta",
+        "artery_to_body",
+        "body_capillaries",
+        "vein_from_body",
+        "vena_cava"
+      ],
+      "feedback_correct": "Correct. Blood moves from the left side of the heart through the aorta, artery, body capillaries, vein, and vena cava.",
+      "feedback_wrong": "Revisit the guided loop starting at the left side of the heart toward the body organs.",
+      "revisit_link_id": "l5",
+      "revisit_part_id": "body_capillaries",
+      "audio_file": null
+    }
+  ],
+  "provenance": {
+    "drafted_by": "manual",
+    "model_name": null,
+    "source_language": null,
+    "created_at": null
+  },
+  "review": {
+    "status": "draft",
+    "is_dev_draft_only": true,
+    "approved_by": null,
+    "approved_at": null,
+    "terminology_reference": null,
+    "notes": "Hand-encoded Phase 1 reference draft grounded in NCERT Fig. 5.11 (p. 92, Reprint 2026-2027). NOT teacher-approved.",
+    "content_hash": "c94b4cd8e6ab6b446bb457c0339ee3d360645030f87f8c182775afd939b9873a"
+  }
+}
