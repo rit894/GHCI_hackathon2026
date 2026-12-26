@@ -1,0 +1,320 @@
+{
+  "schema_version": "1.1",
+  "content_kind": "science_diagram",
+  "diagram_id": "human_blood_circulation",
+  "diagram_type": "loop",
+  "source": {
+    "textbook": "NCERT Class 10 Science (English medium)",
+    "edition": "Reprint 2026-2027 edition",
+    "chapter": "Chapter 5: Life Processes",
+    "figure_number": "Figure 5.11",
+    "page_number": "92",
+    "attribution": "NCERT Class 10 Science (English medium), Reprint 2026-2027, Ch. 5, Fig. 5.11, p. 92. Raw scan kept local and gitignored."
+  },
+  "image": {
+    "filename": "human_blood_circulation_fig_5_11.jpg",
+    "width": 906,
+    "height": 820,
+    "coordinate_mode": "normalized",
+    "sha256": "3d2676731dcf63a84efbec3226a2c6c8603b4a818ab0024c3770c7c14118c659"
+  },
+  "parts": [
+    {
+      "id": "lung_capillaries",
+      "x": 0.555,
+      "y": 0.105,
+      "bbox": [
+        0.44,
+        0.02,
+        0.675,
+        0.165
+      ],
+      "role": "capillary_bed",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "At the top centre of the diagram, forming the upper loop above the heart."
+    },
+    {
+      "id": "pulmonary_vein",
+      "x": 0.692,
+      "y": 0.18,
+      "bbox": [
+        0.625,
+        0.11,
+        0.71,
+        0.34
+      ],
+      "role": "vessel",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Upper-right red vessel descending from the lung capillaries into the heart's anatomical left side (screen right)."
+    },
+    {
+      "id": "heart_left_side",
+      "x": 0.615,
+      "y": 0.41,
+      "bbox": [
+        0.568,
+        0.285,
+        0.698,
+        0.535
+      ],
+      "role": "chamber_group",
+      "confidence": null,
+      "needs_attention": true,
+      "uncertainty_note": "Central heart chambers are drawn without separate text labels in Fig. 5.11; cross-reference Fig. 5.10 for left atrium and left ventricle. Teacher should confirm grouping.",
+      "spatial_description": "Right half of the central heart on screen, representing the body's anatomical left side."
+    },
+    {
+      "id": "aorta",
+      "x": 0.68,
+      "y": 0.27,
+      "bbox": [
+        0.62,
+        0.245,
+        0.735,
+        0.32
+      ],
+      "role": "vessel",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Red curved arch exiting upward from the heart's anatomical left side toward the right side of the figure."
+    },
+    {
+      "id": "artery_to_body",
+      "x": 0.752,
+      "y": 0.49,
+      "bbox": [
+        0.68,
+        0.32,
+        0.768,
+        0.755
+      ],
+      "role": "vessel",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Long red vessel running down the right side of the diagram toward the bottom capillary loop."
+    },
+    {
+      "id": "body_capillaries",
+      "x": 0.555,
+      "y": 0.77,
+      "bbox": [
+        0.445,
+        0.7,
+        0.675,
+        0.845
+      ],
+      "role": "capillary_bed",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "At the bottom centre of the diagram, forming the lower loop below the heart."
+    },
+    {
+      "id": "vein_from_body",
+      "x": 0.41,
+      "y": 0.53,
+      "bbox": [
+        0.39,
+        0.32,
+        0.45,
+        0.755
+      ],
+      "role": "vessel",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Long blue vessel running up the left side of the diagram from the bottom capillary loop."
+    },
+    {
+      "id": "vena_cava",
+      "x": 0.45,
+      "y": 0.268,
+      "bbox": [
+        0.41,
+        0.24,
+        0.525,
+        0.325
+      ],
+      "role": "vessel",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Blue curved vessel on the upper left entering the heart's anatomical right side (screen left)."
+    },
+    {
+      "id": "heart_right_side",
+      "x": 0.52,
+      "y": 0.41,
+      "bbox": [
+        0.47,
+        0.29,
+        0.565,
+        0.525
+      ],
+      "role": "chamber_group",
+      "confidence": null,
+      "needs_attention": true,
+      "uncertainty_note": "Central heart chambers are drawn without separate text labels in Fig. 5.11; cross-reference Fig. 5.10 for right atrium and right ventricle. Teacher should confirm grouping.",
+      "spatial_description": "Left half of the central heart on screen, representing the body's anatomical right side."
+    },
+    {
+      "id": "pulmonary_artery",
+      "x": 0.45,
+      "y": 0.155,
+      "bbox": [
+        0.43,
+        0.105,
+        0.58,
+        0.295
+      ],
+      "role": "vessel",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Upper-left blue vessel rising from the heart's anatomical right side up to the lung capillaries."
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "from_part_id": "lung_capillaries",
+      "to_part_id": "pulmonary_vein",
+      "relation_type": "flows_to",
+      "sequence_hint": 1,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l2",
+      "from_part_id": "pulmonary_vein",
+      "to_part_id": "heart_left_side",
+      "relation_type": "flows_to",
+      "sequence_hint": 2,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l3",
+      "from_part_id": "heart_left_side",
+      "to_part_id": "aorta",
+      "relation_type": "pumps_to",
+      "sequence_hint": 3,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l4",
+      "from_part_id": "aorta",
+      "to_part_id": "artery_to_body",
+      "relation_type": "flows_to",
+      "sequence_hint": 4,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l5",
+      "from_part_id": "artery_to_body",
+      "to_part_id": "body_capillaries",
+      "relation_type": "flows_to",
+      "sequence_hint": 5,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l6",
+      "from_part_id": "body_capillaries",
+      "to_part_id": "vein_from_body",
+      "relation_type": "flows_to",
+      "sequence_hint": 6,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l7",
+      "from_part_id": "vein_from_body",
+      "to_part_id": "vena_cava",
+      "relation_type": "flows_to",
+      "sequence_hint": 7,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l8",
+      "from_part_id": "vena_cava",
+      "to_part_id": "heart_right_side",
+      "relation_type": "flows_to",
+      "sequence_hint": 8,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l9",
+      "from_part_id": "heart_right_side",
+      "to_part_id": "pulmonary_artery",
+      "relation_type": "pumps_to",
+      "sequence_hint": 9,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l10",
+      "from_part_id": "pulmonary_artery",
+      "to_part_id": "lung_capillaries",
+      "relation_type": "returns_to",
+      "sequence_hint": 10,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    }
+  ],
+  "math_spec": null,
+  "guided_route": {
+    "part_ids": [
+      "lung_capillaries",
+      "pulmonary_vein",
+      "heart_left_side",
+      "aorta",
+      "artery_to_body",
+      "body_capillaries",
+      "vein_from_body",
+      "vena_cava",
+      "heart_right_side",
+      "pulmonary_artery"
+    ],
+    "link_ids": [
+      "l1",
+      "l2",
+      "l3",
+      "l4",
+      "l5",
+      "l6",
+      "l7",
+      "l8",
+      "l9",
+      "l10"
+    ],
+    "is_cycle": true
+  },
+  "structure_review": {
+    "status": "draft",
+    "reviewer_name": null,
+    "reviewed_at": null,
+    "notes": "Hand-encoded against NCERT Fig. 5.11 (p. 92, Reprint 2026-2027) with visually verified normalized coordinates, bounding boxes, and screen-vs-anatomical spatial notes. Awaiting teacher sign-off.",
+    "content_hash": "d0e2b8167203261ec34947345c02cc624a0df48faff6c1944554e7a2b66ddd15"
+  }
+}
