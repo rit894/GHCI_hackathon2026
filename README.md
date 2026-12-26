@@ -1,98 +1,76 @@
 # Diagram Walkthrough
 
-Explore the relationships in a science textbook diagram independently—**offline**, built on a **language-independent knowledge graph** with **Tamil as the primary demonstration language**, **English scientific terminology support**, future extensibility to other Indian languages, and **Android TalkBack-first** design.
+Explore the relationships in **science diagrams and a linear mathematical graph** independently—**offline**, built on a shared **structured JSON knowledge representation** with **Tamil as the primary demonstration language**, **English scientific/mathematical terminology support**, future extensibility to other Indian languages, and **Android TalkBack-first** design.
 
-> Built for the **GHCI 27 Hackathon**. See the full design and sequential 9-phase build plan in [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md).
+> Built for **GHCI 2026 (GHCI 27 Hackathon)** · Internal freeze target: **1 January 2027** *(proposed)* · Official submission deadline: **3 January 2027** *(exact time per official rules)*. See the full technical plan in [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md) and the consolidated Word document in [`docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`](docs/GHCI_Diagram_Walkthrough_Master_Plan.docx).
 >
-> **Status:** Documentation and planning only — **no pipeline or student-app source code is implemented yet**. All product features listed below are **planned**. `README.md` and `docs/design-and-build-plan.md` are the primary documentation files (no separate master DOCX or individual phase documents are maintained at present).
+> **Status (26 December 2026):** On **`main`**, this repository contains documentation and GitHub workflow only. **Phase 1 science-diagram foundation** (hardened schemas, validator, cross-language hashing in `shared/canonicalHash.ts`, Tamil glossary, `reflex_arc` draft JSONs, and `32/32` tests + `7/7` TS interop groups) sits in **open [PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3)** on `yashika/phases-1-3` (`032b9126`, not yet merged). **`human_blood_circulation` JSON, mathematical graph extension, and Phases 2–9 are not started.**
 
-## Problem
+## Three Required Hackathon Modules
 
-Textbook diagrams in science carry meaning through **arrows, direction, sequences, and loops**—not just part names. Standard alt-text and captions often list individual components while leaving their connections inaccessible, forcing blind and low-vision learners to rely on teachers, parents, or sighted classmates.
+| # | Module | Relationship Focus | Source | Current State |
+| --- | --- | --- | --- | --- |
+| 1 | **Reflex arc** (`reflex_arc`) | Sequential biological chain (+ branch to brain) | NCERT Class 10 Science (Reprint 2026–2027), Ch. 6, Fig. 6.2, p. 103 | Draft JSON & tests in open PR #3 |
+| 2 | **Human blood circulation** (`human_blood_circulation`) | Cyclic / interconnected biological loop | NCERT Class 10 Science (Reprint 2026–2027), Ch. 5, Fig. 5.11, p. 92 | Metadata drafted; JSON pending |
+| 3 | **Linear mathematical graph** (`linear_cartesian`) | Numerical & spatial relationships (axes, scale, points, segments, trends, intercepts) | One clearly labelled Class 9–10 NCERT linear graph · *Exact source, edition, figure & page: **PENDING CONFIRMATION*** | Newly added to required scope |
 
-- **Learner group:** Blind and low-vision Tamil-speaking students (ages 14–16, Classes 9–10) using Android TalkBack.
-- **Core barrier:** Individual parts may be named, while spatial relationships, directional flow, and causal dependencies remain hard to navigate independently—compounded by limited Tamil accessible resources and unreliable connectivity.
+*Tamil-medium science/math textbooks serve as optional terminology references to verify AI-drafted Tamil terms. Raw textbook scans stay local and gitignored.*
 
-## Design Principles
+## Problem & Target Audience
 
-- Teach relationships and sequence, not just part names.
-- Nothing reaches a student without human approval.
-- The student can always find out where they are.
-- TalkBack users come first; visuals support low-vision users.
+Textbooks convey core ideas through **arrows, cycles, plotted points, axes, and trends**—not isolated names. Standard alt-text and captions often miss connections and numerical relationships, forcing blind and low-vision learners to rely on sighted help.
 
-## How It Works
+- **Target audience:** Blind and low-vision Tamil-speaking students (ages 14–16, Classes 9–10) using Android TalkBack, extensible to other Indian languages.
+- **Core barrier:** Inaccessible directional, cyclic, and numerical relationships—compounded by scarce Tamil accessible resources and intermittent connectivity.
 
-### 1. Lesson Creation & Teacher Verification
+## Dual-Track Architecture
 
-1. Upload a cropped textbook diagram.
-2. A vision-language model proposes parts, directed links, and spatial metadata (component ID, X/Y coordinates, original image dimensions or normalised coordinates, and bounding boxes where available) for responsive spatial mapping, interactive regions, and visual highlighting. Coordinates are **not** mandatory for triggering component-selection vibration.
-3. Automatic checks (`Pydantic`) flag missing fields, broken or duplicate links, and isolated parts (loops are allowed).
-4. A science teacher corrects and approves **every part and link** before explanations are drafted.
-5. AI drafts English explanations and questions from the approved links only, and uses AI-powered English-to-Tamil translation to draft the Tamil version.
-6. Qualified reviewers check Tamil and English terms against the textbooks and approve the wording; any later edit cancels approval until re-approved.
-7. Fluent speakers record short audio clips for each language, and the lesson is exported as one offline package.
+- **Biological science diagrams:** Upload → preprocess → Gemini VLM extracts parts/links/regions → `Pydantic`/hash checks → **mandatory human scientific verification** → EN & AI-translated TA content *(optional P2 DBpedia terminology cross-check)* → language check & audio → approved offline package.
+- **Linear Cartesian mathematical graphs:** Upload → preprocess → identify axes, ticks, origin, units, labels → VLM + **lightweight OCR/CV/deterministic numerical calibration** → plotted points, segments, trends, intercepts → JSON separating **image coordinates** vs. **mathematical coordinates** → automated numerical & structural validation → **mandatory human mathematical verification** → EN/TA explanations, accessible data table, quiz & audio → approved offline package.
+- **Unified student app:** React, TypeScript, and Vite installable offline PWA delivering TalkBack-first semantic navigation, spoken coordinates, accessible data tables, quizzes, and revision with **zero live AI on the student’s phone**.
 
-> Automatic checks catch structural errors, not scientific ones—teacher verification is compulsory.
+> **Key rule:** Image coordinates (normalised `[0, 1]`, top-left origin) drive rendering and Focus Mode; **mathematical coordinates** store real numerical values (including negatives). Resizing an image **never** changes mathematical values.
 
-### 2. Student Experience *(Planned Features)*
+## Student Experience *(Planned Features)*
 
-| Feature | Behaviour |
-| --- | --- |
-| Overview | Explains what the diagram shows and how many parts it has |
-| Guided route | Steps along one approved path through the diagram (announcing when a cycle finishes) |
-| Free exploration | Follows any incoming or outgoing link with clearly named buttons |
-| Where am I? | Announces the current part, how you arrived, and its connections |
-| Back & Overview | Return to the previous part or back to the start |
-| Audio | On-demand only (play, pause, replay)—one clip at a time, no autoplay |
-| Audio playback speed (P1, planned) | Adjustable recorded-audio speed (`0.75x`, `1.0x` default, `1.25x`, `1.5x`) via `HTMLMediaElement.playbackRate`; persists across clips, works offline, announces changes accessibly, and never alters TalkBack's speech rate |
-| Language & English term | Choose approved Tamil or English before a lesson (no live AI translation); in Tamil, a button reads the scientific term in English |
-| Haptic feedback (P2, experimental, planned) | Optional and off by default; short double-pulse on explicit diagram component activation only, with Preview vibration and device fallback (never required) |
-| Quiz & Revision | Direct, two-step, reverse, and ordering questions; wrong answers link straight to the missed connection |
+| Feature | Priority | Modules | Behaviour |
+| --- | --- | --- | --- |
+| Overview, Back & Overview | P0 | All 3 | Introduces diagram/graph structure and supports safe return |
+| Guided & free exploration | P0 | All 3 | Approved route (cycle completion for blood circulation; point order for math) + semantic buttons |
+| Axes, coordinates & trends | P0 | Math | Explore X/Y axes, units, plotted points, verified `(X, Y)` coordinates, trends & intercepts |
+| Numerical data table | P0 | Math | Screen-reader-compatible HTML data table matching verified plotted values |
+| Where am I? | P0 / P1 | All 3 | Current item, previous item, connections/axis context + (P1) on-demand verified spatial description |
+| Tamil / English & English term | P0 | All 3 | Choose approved TA or EN pack before a lesson; English term button in Tamil mode |
+| Audio & playback speed | P0 / P1 | All 3 | On-demand play/pause/replay (no autoplay, 1 clip); P1 speed `0.75x`, `1.0x`, `1.25x`, `1.5x` via `HTMLMediaElement.playbackRate` (TalkBack rate independent) |
+| Focus Mode & optional zoom | P1 / P2 | All 3 | Highlight selected part/point/segment, non-colour outline, dimming **Off / Low / Medium / High** keeping axis labels/numbers readable; P2 region zoom |
+| Haptic feedback | P2 (exp.) | All 3 | Off by default, opt-in + **Preview vibration**, explicit activation only, cooldown, fallback, release-gated |
+| Quiz & Revision | P0 | All 3 | Relationship (science) & axis/point/trend/variable (math) questions; wrong answers revisit missed link/point |
 
-Built with semantic HTML buttons, logical focus order, Tamil/English language tags, large touch targets, high contrast, and resizable text. Audio and semantic navigation remain the primary interaction methods; all educational content works without vibration.
+## Key Enhancements & Constraints
 
-### TalkBack-Aware Haptic Feedback (P2 — Experimental & Optional)
+- **Responsive coordinate scaling (P0 for spatial):** Shared top-left `(0, 0)` normalised coordinates mapped from actual rendered image dimensions/offsets; never blocks non-visual navigation or haptics.
+- **DBpedia multilingual enrichment (P2 — optional, Owner: Yashika):** Authoring-time terminology lookup (Wikidata alternative), cross-checked against Tamil-medium textbooks and teacher-approved before caching in language packs. Never inserts external relationships into textbook graphs; pipeline continues if unavailable; **zero runtime calls, no graph DB, no mandatory SPARQL server**.
+- **TalkBack-aware haptic feedback (P2 — experimental):** Disabled by default; never triggers on focus/swipe/scroll/passive exploration; never alters TalkBack settings; excluded if testing shows confusion, discomfort, or insufficient benefit.
 
-Android TalkBack already uses vibration patterns for navigation and interaction events, so extra app vibrations can cause confusion or sensory overload.
-
-- **Off by default, explicit opt-in:** Users can enable/disable haptics manually and test a **"Preview vibration"** option before enabling. Never override TalkBack's native vibration settings or rely on automatic TalkBack detection.
-- **Strict trigger scope & cooldown:** Experiment with a short double-pulse pattern (not assumed universally distinguishable from TalkBack) only on explicit diagram component activation—never on focus changes, swipe navigation, scrolling, or passive touch exploration—with a cooldown for rapid interactions.
-- **Browser-only fallback:** Uses the existing browser Vibration API where supported, with graceful fallback on unsupported devices, no native dependencies, and no change to the PWA architecture.
-- **Release gate:** Stays experimental until Phase 7–8 usability testing confirms benefit and distinguishability from TalkBack feedback; if testing shows confusion or insufficient benefit, exclude it from the student-facing release without affecting remaining functionality.
-
-See [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md) for the full accessibility requirements, Phase 6–8 test matrix, known limitations, and risk mitigation table.
-
-## Planned Stack
+## Planned Tech Stack
 
 | Layer | Choice |
 | --- | --- |
-| Lesson pipeline | Python, a vision-language model API, Pydantic validation |
-| Lesson data | JSON: language-neutral parts (component ID, X/Y coordinates, original image dimensions or normalised coordinates, optional bounding boxes), directed links, and guided route, plus one language pack per language (labels, text, audio, quiz, review status) |
-| Student app | React, TypeScript, and Vite (installable web app) |
-| Audio playback speed (P1, planned) | `HTMLMediaElement.playbackRate` (`0.75x`, `1.0x`, `1.25x`, `1.5x`) for recorded audio clips only |
-| Offline | Service worker caching app shell, lesson data, and audio |
-| Haptics (P2, experimental, planned) | Browser Vibration API where supported (no native dependencies; PWA architecture unchanged) |
-| Teacher review | Simple local page to inspect, edit, and approve extracted links |
-| Explicitly out of scope | Accounts, database, runtime server, model fine-tuning, chatbot |
+| Pipeline & math calibration | Python 3.11+, Gemini VLM API, lightweight OCR/CV + deterministic linear calibration, `Pillow`, `Pydantic >=2.10`, SHA-256 (`shared/canonicalHash.ts`), `pytest` |
+| Multilingual enrichment (P2, opt.) | DBpedia (or Wikidata) at authoring time only — cached into language packs; no graph DB, no mandatory SPARQL server |
+| Data format | Two-file JSON (`*.graph.json` with backwards-compatible `content_kind: "science_diagram" | "math_graph"` + `*.<lang>.json` packs) |
+| Student app & offline | React, TypeScript, Vite (HTTPS PWA) + Service Worker caching all 3 lessons, tables, spatial text & audio |
+| Out of scope | Accounts, database, graph DB, runtime server, fine-tuning, live chatbot, live AI translation, AI segmentation model |
 
-## Content & Evaluation Plan
+## Team Ownership & Proposed Schedule
 
-- **Initial diagrams (NCERT Class 10 English-medium Science textbook; confirm figures, edition, and page numbers before extraction):**
-  1. **Reflex arc** (sequential connections / chain structure)
-  2. **Human blood circulation** (circular connections / loop structure)
-- **Terminology reference & language approach:** Use Tamil-medium science textbooks as optional terminology references to verify AI-generated Tamil translations, rather than as primary diagram inputs. Keep the knowledge graph language-independent, with Tamil as the primary demonstration language, English scientific terminology support, and future extensibility to other Indian languages.
-- **Planned evaluation:** Compare the walkthrough against a good accessible text description with blind and low-vision Tamil-speaking students (with school or guardian permission), swapping diagrams and order between students. Track correct answers, requests for sighted help, completion, time, and confidence.
-- **Reporting rule:** Only collected results will be reported; any sighted-only testing will be clearly labelled preliminary.
+Work runs sequentially across 9 phases (**proposed internal milestones** between 26 Dec 2026 and **1 Jan 2027 internal freeze**; **official submission deadline: 3 January 2027** — exact time per official rules).
 
-## Build Plan & Team Ownership
-
-Work proceeds **sequentially across nine phases**—each phase begins after the previous one finishes. Full task checklists and completion criteria live in [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md).
-
-| Phases | Owner | Focus |
-| --- | --- | --- |
-| Phases 1–3 | Yashika (`@Yashika016`) | Scope, language-neutral JSON format (incl. spatial coordinates) & language packs, VLM extraction & checks, verification, Tamil & English content |
-| Phases 4–6 | Divendraa (`@divyendrhaa`) | React/TS/Vite student app, learning & quiz features, audio & playback speed (P1), TalkBack, optional haptics (P2) & offline PWA |
-| Phases 7–9 | Vishanth (`@vishanth14`) | QA, offline/TalkBack/speed/haptics checks, learner testing, final release & submission |
+| Phases | Owner | Responsibilities | Current State |
+| --- | --- | --- | --- |
+| Phases 1–3 | Yashika (`@Yashika016`) | Select linear math graph; extend JSON/math validation & OCR/CV calibration; `reflex_arc` + `human_blood_circulation` + math graph; optional P2 DBpedia; teacher review & TA/EN packs | Phase 1 science base hardened in PR #3 (`032b9126`); math & Phases 2–3 pending |
+| Phases 4–6 | Divendraa (`@divyendrhaa`) | React/TS/Vite HTTPS PWA for all 3 modules; responsive scaling; axes/points/tables/quiz/revision; P1 speeds; Focus Mode; offline SW; P2 haptics | Not started (`divendraa/phases-4-6` behind `main`) |
+| Phases 7–9 | Vishanth (`@vishanth14`) | QA across all 3 modules (math accuracy, TalkBack, airplane mode, resize); counterbalanced learner evaluation vs. fair text/table baseline; demo, slides & submission | Not started (`vishanth/phases-7-9` behind `main`) |
 
 ## How We Collaborate (Branches & PRs)
 
@@ -107,13 +85,15 @@ Work proceeds **sequentially across nine phases**—each phase begins after the 
 4. Open a **Pull Request** into `main` when a change or phase is ready (if editing on GitHub's web UI, choose *"Create a new branch for this commit and start a pull request"*).
 5. Get **1 review approval**, merge into `main`, and let the next teammate pull `main` before starting.
 
-## Current Status
+## Known Limitations & Future Scope
 
-**Implemented:** Documentation and GitHub workflow only. **Planned (not yet implemented):** Lesson pipeline, teacher review page, student web app, audio playback speed control (P1), TalkBack-aware haptic feedback (P2, experimental), QA, and learner testing.
+**Current limitations:** Only `reflex_arc` draft exists in PR #3; `human_blood_circulation`, math graph source/schema/validator, VLM/OCR runner, student PWA, audio, teacher approvals, and evaluation data are not built yet. VLMs alone cannot guarantee exact numerical measurements (requires OCR/CV + deterministic calibration + human review). DBpedia coverage/licenses vary. Vibration API varies by device; `HTMLMediaElement.playbackRate` does not affect TalkBack speech rate; raw NCERT scans remain gitignored locally.
 
-- [x] Project concept, 9-phase design/build plan, P1 audio playback speed spec, coordinate extraction clarification, and P2 TalkBack-aware haptic feedback amendment documented (`docs/design-and-build-plan.md`, `README.md`)
-- [ ] Phase 1: Download NCERT Class 10 English-medium Science textbook and record diagram edition/page numbers, request teacher/testers, freeze language-neutral JSON format & language-pack schema, hand-encode reflex arc reference
-- [ ] Phases 2–9: Not started
+**Future scope (outside current hackathon):**
+- Complex polynomial curves, logarithmic graphs, exponential graphs, and 3D mathematical graphs.
+- Advanced pitch-based sonification and automatic function reconstruction.
+- Additional graph and chart types (bar, pie, histogram, scatter with trendlines).
+- Additional Indian languages (Hindi, Telugu, Kannada, Malayalam; 3-letter ISO-639-2 codes where needed), advanced AI segmentation masks, and additional subjects/diagrams.
 
 ## Repository Structure
 
@@ -121,7 +101,8 @@ Work proceeds **sequentially across nine phases**—each phase begins after the 
 .
 ├── README.md
 └── docs/
-    └── design-and-build-plan.md
+    ├── design-and-build-plan.md
+    └── GHCI_Diagram_Walkthrough_Master_Plan.docx
 ```
 
-*`README.md` and `docs/design-and-build-plan.md` are maintained as the primary documentation files (no separate master DOCX or individual phase documents are required at present). Setup and usage instructions will be added as the lesson pipeline (Phase 2) and student app (Phase 4) are implemented.*
+*Phase 1 code and `reflex_arc` drafts (`pipeline/`, `shared/`, `lessons/`, `tests/`, `docs/content-scope.md`, `docs/format-notes.md`) currently sit in open [PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3) on `yashika/phases-1-3`.*
