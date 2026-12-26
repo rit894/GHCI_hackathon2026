@@ -8,8 +8,11 @@ Diagram Walkthrough enables blind and low-vision Tamil-speaking Class 9–10 stu
 
 > **Repository implementation status (audited 26 December 2026):**
 > - **`main` (`6ba503c1` → updated by this commit):** Documentation and GitHub workflow only (`README.md`, `docs/design-and-build-plan.md`, `docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`).
-> - **Open PR #3 (`yashika/phases-1-3`, `032b9126` — not yet merged):** Phase 1 artifacts for biological science diagrams with `AUDIT-01`–`05` hardening applied (`32/32` pytest + `7/7` Node TypeScript hash interop groups passed): `pipeline/{__init__,hashing,schemas,validator}.py`, `shared/canonicalHash.ts`, `lessons/glossary/ta_terms.json`, `lessons/reference/reflex_arc.{graph,en,ta}.json`, `docs/{content-scope,format-notes}.md`, `tests/{test_phase1_schema.py,test_phase1_audit_regressions.py,verify_hash_interop.ts,fixtures/hash_interop_fixtures.json}`. Raw NCERT scans remain local and gitignored.
-> - **Not yet implemented:** `human_blood_circulation` JSON/packs, mathematical graph schema/reference/validator extension, VLM/OCR/CV extraction runner, DBpedia lookup script, teacher review UI, React/TypeScript/Vite student app, recorded audio, teacher sign-off, and learner test results.
+> - **Branch `yashika/phases-1-3` (open PR #3 — not yet merged):**
+>   - **Phase 1 complete in draft form** (`AUDIT-01`–`12`, `NEW-01`–`10`): `pipeline/{__init__,hashing,schemas,validator}.py` (`v1.0`/`v1.1` `content_kind`, `MathSpec`, `image.sha256`), `shared/canonicalHash.ts`, `lessons/glossary/ta_terms.json`, unapproved draft reference packs for all 3 modules (`reflex_arc`, `human_blood_circulation`, `position_time_graph`), `docs/{content-scope,format-notes}.md`.
+>   - **Phase 2 implemented & live-evaluated** (`AUDIT-13`–`20`, `83/83` pytest, `82 passed, 1 deselected` clean-clone, `10/10` Node TS hash interop groups): `pipeline/{image_prep,prompts,extractor,math_extractor,evaluator,review_app,run_phase2_eval}.py`, `pytest.ini`, `tests/test_phase2_pipeline.py`, live Gemini `initial_ai_raw` reports in `data/sample_eval/` (5 original reports + separate raw-vs-snapped metrics report), raw AI draft graphs in `lessons/drafts/`, and live browser review testing (`AUDIT-16`). Schemas (`pipeline/schemas.py`), validators (`pipeline/validator.py`), and `shared/canonicalHash.ts` are **unchanged** in Phase 2.
+>   - **Key Phase 2 honest disclosures:** `human_blood_circulation` AI draft has an **empty `guided_route` requiring human correction**; structural validation success (`valid=True`) does **not** guarantee scientific accuracy; Gemini self-reported confidence scores cannot replace human verification; **all extracted drafts and reference JSONs remain unapproved (`status: "draft"`)**; teacher approval of the reference graphs remains a mandatory **Phase 3 prerequisite**.
+>   - **Not yet implemented:** Optional P2 DBpedia lookup script, Phase 3 teacher-verified EN/TA generation & handover, React/TypeScript/Vite student app (Phases 4–6), QA/learner tests (Phases 7–9), recorded audio, Divendraa schema freeze, and human approvals. Raw NCERT scans remain local and gitignored.
 
 ## Design principles
 
@@ -24,8 +27,8 @@ Diagram Walkthrough enables blind and low-vision Tamil-speaking Class 9–10 stu
 | Module | Type | Source & Status | Focus |
 | --- | --- | --- | --- |
 | **1. Reflex arc** (`reflex_arc`) | Science diagram (`chain`) | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 6, Fig. 6.2, p. 103 · *Draft JSON in open PR #3* | Sequential biological relationships (+ branch arrow to brain) |
-| **2. Human blood circulation** (`human_blood_circulation`) | Science diagram (`loop`) | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 5, Fig. 5.11, p. 92 · *Metadata drafted; JSON pending* | Cyclic and interconnected double-circulation biological relationships |
-| **3. Linear mathematical graph** (`math_graph` — exact ID TBD) | Mathematical graph (`linear_cartesian`) | One clearly labelled Class 9–10 linear Cartesian NCERT graph with readable axes, units, tick marks, and plotted values · *Exact title, edition, figure no., and page no.: **PENDING CONFIRMATION*** | Numerical and spatial relationships (axes, scale, plotted points, segments, trends, intercepts) |
+| **2. Human blood circulation** (`human_blood_circulation`) | Science diagram (`loop`) | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 5, Fig. 5.11, p. 92 · *Draft JSON in PR #3* | Cyclic and interconnected double-circulation biological relationships |
+| **3. Position–Time graph** (`position_time_graph`) | Mathematical graph (`linear_cartesian`) | NCERT – *Exploration: Textbook of Science for Grade 9* (English medium, First Edition, April 2026), Ch. 4, Fig. 4.11(c), p. 58 · *Draft JSON in PR #3* | Numerical & spatial relationships (constant positive velocity `20 m/s`, axes, scale, coordinates, slope, origin) |
 
 *Supplementary optional reference noted in PR #3:* **Human heart** (Ch. 5, Fig. 5.10, p. 92, `structure`) — cross-reference only, outside the three required modules.
 
@@ -96,7 +99,7 @@ No graph database is introduced; the JSON-based design remains the primary inter
 
 ## Mathematical graph validation & extraction evaluation (Yashika)
 
-### Required validation checks (planned code extension — not yet implemented)
+### Required validation checks (implemented in `pipeline/schemas.py` & `pipeline/validator.py`, `AUDIT-06`–`10`)
 
 - Valid axis ranges (`min < max`, finite numbers) and consistent axis directions.
 - Readable, verified scale information and positive calibration distances (reject zero/negative span).
@@ -286,21 +289,21 @@ Yashika completes Phases 1–3, then Divendraa completes Phases 4–6, then Vish
 4. Prepare slides covering barrier, solution, demo, collected results only, limitations, and future scope.
 5. Verify official GHCI 2026 rules, test every link, keep backup copy, and submit before **3 January 2027** *(exact time per official rules)*.
 
-## Required future source-code changes *(not yet authorised / not modified in this task)*
+## Phase 1 & Phase 2 implemented vs. remaining Phase 3–6 source-code changes
 
-1. `pipeline/schemas.py`: Add `content_kind: Literal["science_diagram", "math_graph"] = "science_diagram"` and optional `MathSpec` (`axes`, `calibration`, `points`, `segments`, `variable_relationship`, `graph_title`) preserving full backwards compatibility with `reflex_arc.graph.json`.
-2. `pipeline/validator.py`: Add mathematical validators (axis ranges/directions, calibration distances, tick consistency, point/segment refs, trend-vs-point checks, negative coordinates, uncertainty flags, stale math approval hash invalidation).
-3. `pipeline/math_extractor.py` *(new)*: VLM + lightweight OCR/CV + deterministic linear calibration pipeline & accuracy evaluator.
-4. `lessons/reference/`: Add `human_blood_circulation.{graph,en,ta}.json` and `<math_graph_id>.{graph,en,ta}.json`.
-5. `shared/canonicalHash.ts`: Extend/verify fixture test cases covering `math_graph` payloads (negative numbers, decimals, Tamil text) using the existing canonical JSON rules.
-6. Frontend app (`src/`, Phase 4–6): React/TS/Vite HTTPS PWA supporting both `science_diagram` and `math_graph` (axis/point/segment buttons, accessible `<table>`, Focus Mode, P1 speeds, Service Worker, optional P2 haptics).
+1. **`pipeline/schemas.py` *(Phase 1 — unchanged in Phase 2)*:** Backwards-compatible `v1.0`/`v1.1` `content_kind`, `MathSpec`, `image.sha256`, optional `spatial_description`, `AUDIT-06`/`08`/`09` guards.
+2. **`pipeline/validator.py` *(Phase 1 — unchanged in Phase 2)*:** Tick-spacing, calibration, slope consistency (`AUDIT-07`), trend-vs-point, unresolved-review approval blocking (`AUDIT-10`, `NEW-03`), and local `image.sha256` verification.
+3. **`lessons/reference/` *(drafts done in Phase 1)*:** `reflex_arc`, `human_blood_circulation`, and `position_time_graph` `{graph,en,ta}.json` (all unapproved `status: "draft"`; teacher approval required before Phase 3 final lesson generation).
+4. **`tests/verify_hash_interop.ts` & `hash_interop_fixtures.json` *(Phase 1 + `AUDIT-17`)*:** Verified all 3 modules + `math_graph_negative_decimal_tamil` + `"needs_review"` invalidation (**10/10** TS interop groups).
+5. **Phase 2 pipeline (`pipeline/{image_prep,prompts,extractor,math_extractor,evaluator,review_app,run_phase2_eval}.py` — *implemented on `yashika/phases-1-3`*):** Image preprocessing/SHA-256, neutral prompt templates (`PROMPT_VERSION = "2.3"`), live Gemini VLM caller with retry & structured error classification, pure-Pillow CV + deterministic calibration with tolerance-gated dynamic tick snapping, separate raw-unsnapped vs. snapped MAE reporting, localhost teacher review web UI (tested live in browser), and 5 preserved `initial_ai_raw` live evaluation reports plus supplemental raw-vs-snapped metrics (`data/sample_eval/`). Note: `human_blood_circulation` AI draft has an empty `guided_route` requiring human correction; `valid=True` does not guarantee scientific accuracy; AI confidence scores cannot replace human verification.
+6. **Frontend app (`src/`, Phases 4–6 — *not started*):** React/TS/Vite HTTPS PWA supporting both `science_diagram` and `math_graph` (axis/point/segment buttons, accessible `<table>`, Focus Mode, P1 speeds, Service Worker, optional P2 haptics).
 
 ## Known limitations & risk mitigation
 
-- **Current repo gaps:** Only `reflex_arc` science draft exists in PR #3 (`032b9126`); `human_blood_circulation`, mathematical graph source/schema/validator, VLM/OCR runner, frontend PWA, audio clips, teacher approvals, and learner evaluations are not yet built.
+- **Current repo gaps:** Phase 1 draft JSONs for all 3 modules sit in open PR #3 (`yashika/phases-1-3`); VLM/OCR runner, frontend PWA, audio clips, teacher approvals, Divendraa schema freeze, and learner evaluations are not yet built.
 - **Mathematical extraction precision:** VLMs alone cannot guarantee exact numerical values; OCR/CV + deterministic calibration + human verification are mandatory, and unreadable scales must be flagged uncertain (never fabricated).
 - **Platform & accessibility limits:** Browser Vibration API varies across devices; automatic TalkBack detection is unreliable; double-pulse haptic distinguishability is unproven; `HTMLMediaElement.playbackRate` does not adjust TalkBack’s speech rate; bounding boxes may be absent or nested/overlapping (`reflex_arc`); DBpedia lacks guaranteed Tamil labels and carries dataset-specific licenses.
-- **Hash portability:** Use `shared/canonicalHash.ts` (matching `pipeline/hashing.py` in PR #3 at `032b9126`) so Python and TypeScript compute identical SHA-256 digests without naive `JSON.stringify` mismatches.
+- **Hash portability:** Use `shared/canonicalHash.ts` (matching `pipeline/hashing.py` in PR #3) so Python and TypeScript compute identical SHA-256 digests without naive `JSON.stringify` mismatches.
 
 | Risk | Mitigation |
 | --- | --- |

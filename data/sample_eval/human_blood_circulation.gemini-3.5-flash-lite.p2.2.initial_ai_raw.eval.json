@@ -1,0 +1,123 @@
+{
+  "diagram_id": "human_blood_circulation",
+  "stage": "initial_ai_raw",
+  "model_name": "gemini-3.5-flash-lite",
+  "prompt_version": "2.2",
+  "reference_graph_hash": "d0e2b8167203261ec34947345c02cc624a0df48faff6c1944554e7a2b66ddd15",
+  "extracted_graph_hash": "a3602ee2adc34d8de96b060413a075bd2617c096b34507e2d4a0094ab7410145",
+  "source_image_sha256": "3d2676731dcf63a84efbec3226a2c6c8603b4a818ab0024c3770c7c14118c659",
+  "matched_parts": [
+    "aorta",
+    "body_capillaries",
+    "lung_capillaries",
+    "pulmonary_artery",
+    "pulmonary_vein",
+    "vena_cava"
+  ],
+  "missed_parts": [
+    "artery_to_body",
+    "heart_left_side",
+    "heart_right_side",
+    "vein_from_body"
+  ],
+  "invented_parts": [
+    "heart"
+  ],
+  "node_precision": 0.8571,
+  "node_recall": 0.6,
+  "node_f1": 0.7059,
+  "matched_links": [
+    [
+      "lung_capillaries",
+      "pulmonary_vein"
+    ],
+    [
+      "pulmonary_artery",
+      "lung_capillaries"
+    ]
+  ],
+  "missed_links": [
+    [
+      "aorta",
+      "artery_to_body"
+    ],
+    [
+      "artery_to_body",
+      "body_capillaries"
+    ],
+    [
+      "body_capillaries",
+      "vein_from_body"
+    ],
+    [
+      "heart_left_side",
+      "aorta"
+    ],
+    [
+      "heart_right_side",
+      "pulmonary_artery"
+    ],
+    [
+      "pulmonary_vein",
+      "heart_left_side"
+    ],
+    [
+      "vein_from_body",
+      "vena_cava"
+    ],
+    [
+      "vena_cava",
+      "heart_right_side"
+    ]
+  ],
+  "invented_links": [
+    [
+      "aorta",
+      "body_capillaries"
+    ],
+    [
+      "body_capillaries",
+      "vena_cava"
+    ],
+    [
+      "heart",
+      "aorta"
+    ],
+    [
+      "heart",
+      "pulmonary_artery"
+    ],
+    [
+      "pulmonary_vein",
+      "heart"
+    ],
+    [
+      "vena_cava",
+      "heart"
+    ]
+  ],
+  "reversed_links": [],
+  "link_precision": 0.25,
+  "link_recall": 0.2,
+  "link_f1": 0.2222,
+  "human_correction_count": 22,
+  "mean_center_distance_error": 0.0858,
+  "max_center_distance_error": 0.1453,
+  "per_part_center_error": {
+    "aorta": 0.08,
+    "body_capillaries": 0.0559,
+    "lung_capillaries": 0.0552,
+    "pulmonary_artery": 0.1365,
+    "pulmonary_vein": 0.0418,
+    "vena_cava": 0.1453
+  },
+  "mean_iou": 0.2487,
+  "per_part_iou": {
+    "aorta": 0.2148,
+    "body_capillaries": 0.4533,
+    "lung_capillaries": 0.4202,
+    "pulmonary_artery": 0.0,
+    "pulmonary_vein": 0.4038,
+    "vena_cava": 0.0
+  }
+}

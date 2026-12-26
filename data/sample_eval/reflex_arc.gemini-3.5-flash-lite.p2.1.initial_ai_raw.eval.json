@@ -1,0 +1,82 @@
+{
+  "diagram_id": "reflex_arc",
+  "stage": "initial_ai_raw",
+  "model_name": "gemini-3.5-flash-lite",
+  "prompt_version": "2.1",
+  "reference_graph_hash": "1bdbdedb1c1ddd75452012cca1d48c92a33e08b48c615bc7df7dbe416c1b4dbb",
+  "extracted_graph_hash": "90c75647c30dac7b2a057c8ac942fc8cae7d5b1e3a2ca1626b9292fefbe1c6a7",
+  "source_image_sha256": "92f4535326c740b80eda9fd748f34c4ad29956133870555a00999aef9c5f3925",
+  "matched_parts": [
+    "effector",
+    "motor_neuron",
+    "receptor",
+    "relay_neuron",
+    "sensory_neuron",
+    "spinal_cord"
+  ],
+  "missed_parts": [
+    "message_to_brain",
+    "stimulus"
+  ],
+  "invented_parts": [],
+  "node_precision": 1.0,
+  "node_recall": 0.75,
+  "node_f1": 0.8571,
+  "matched_links": [
+    [
+      "motor_neuron",
+      "effector"
+    ],
+    [
+      "receptor",
+      "sensory_neuron"
+    ],
+    [
+      "relay_neuron",
+      "motor_neuron"
+    ],
+    [
+      "sensory_neuron",
+      "spinal_cord"
+    ],
+    [
+      "spinal_cord",
+      "relay_neuron"
+    ]
+  ],
+  "missed_links": [
+    [
+      "spinal_cord",
+      "message_to_brain"
+    ],
+    [
+      "stimulus",
+      "receptor"
+    ]
+  ],
+  "invented_links": [],
+  "reversed_links": [],
+  "link_precision": 1.0,
+  "link_recall": 0.7143,
+  "link_f1": 0.8333,
+  "human_correction_count": 16,
+  "mean_center_distance_error": 0.0346,
+  "max_center_distance_error": 0.0707,
+  "per_part_center_error": {
+    "effector": 0.0255,
+    "motor_neuron": 0.0224,
+    "receptor": 0.0112,
+    "relay_neuron": 0.06,
+    "sensory_neuron": 0.018,
+    "spinal_cord": 0.0707
+  },
+  "mean_iou": 0.3053,
+  "per_part_iou": {
+    "effector": 0.418,
+    "motor_neuron": 0.1788,
+    "receptor": 0.3306,
+    "relay_neuron": 0.0,
+    "sensory_neuron": 0.3009,
+    "spinal_cord": 0.6033
+  }
+}

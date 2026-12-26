@@ -4,15 +4,15 @@ Explore the relationships in **science diagrams and a linear mathematical graph*
 
 > Built for **GHCI 2026 (GHCI 27 Hackathon)** · Internal freeze target: **1 January 2027** *(proposed)* · Official submission deadline: **3 January 2027** *(exact time per official rules)*. See the full technical plan in [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md) and the consolidated Word document in [`docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`](docs/GHCI_Diagram_Walkthrough_Master_Plan.docx).
 >
-> **Status (26 December 2026):** On **`main`**, this repository contains documentation and GitHub workflow only. **Phase 1 science-diagram foundation** (hardened schemas, validator, cross-language hashing in `shared/canonicalHash.ts`, Tamil glossary, `reflex_arc` draft JSONs, and `32/32` tests + `7/7` TS interop groups) sits in **open [PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3)** on `yashika/phases-1-3` (`032b9126`, not yet merged). **`human_blood_circulation` JSON, mathematical graph extension, and Phases 2–9 are not started.**
+> **Status (26 December 2026):** On **`main`**, this repository contains documentation and GitHub workflow only. On **`yashika/phases-1-3` (open [PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3), not yet merged)**, **Phase 1 and Phase 2 are implemented and tested (unapproved drafts)**: backwards-compatible `v1.0`/`v1.1` schemas (`content_kind`, `MathSpec`, optional `spatial_description`, `image.sha256`), structural & mathematical validation (`AUDIT-01`–`AUDIT-12`, `NEW-01`–`NEW-10`), cross-language hashing (`shared/canonicalHash.ts`, **10/10** TS interop groups), Phase 2 extraction/calibration/evaluation/review pipeline (`image_prep.py`, `prompts.py` v2.3, `extractor.py`, `math_extractor.py`, `evaluator.py`, `review_app.py`, `run_phase2_eval.py`), **live Gemini evaluation reports for all 3 required modules** (`data/sample_eval/`), live browser review testing (`AUDIT-16`), and **`83/83` Python tests** (`82 passed, 1 deselected` clean-clone). **Optional P2 DBpedia enrichment, teacher/reviewer sign-off, tester outreach, audio recording, Divendraa schema freeze, and Phases 3–9 are not started yet.**
 
 ## Three Required Hackathon Modules
 
-| # | Module | Relationship Focus | Source | Current State |
+| # | Module | Relationship Focus | Source | Current State (PR #3) |
 | --- | --- | --- | --- | --- |
-| 1 | **Reflex arc** (`reflex_arc`) | Sequential biological chain (+ branch to brain) | NCERT Class 10 Science (Reprint 2026–2027), Ch. 6, Fig. 6.2, p. 103 | Draft JSON & tests in open PR #3 |
-| 2 | **Human blood circulation** (`human_blood_circulation`) | Cyclic / interconnected biological loop | NCERT Class 10 Science (Reprint 2026–2027), Ch. 5, Fig. 5.11, p. 92 | Metadata drafted; JSON pending |
-| 3 | **Linear mathematical graph** (`linear_cartesian`) | Numerical & spatial relationships (axes, scale, points, segments, trends, intercepts) | One clearly labelled Class 9–10 NCERT linear graph · *Exact source, edition, figure & page: **PENDING CONFIRMATION*** | Newly added to required scope |
+| 1 | **Reflex arc** (`reflex_arc`) | Sequential biological chain (+ branch to brain) | NCERT Class 10 Science (Reprint 2026–2027), Ch. 6, Fig. 6.2, p. 103 | Draft JSON (`v1.0`), `image.sha256`, tests passing *(awaiting human review)* |
+| 2 | **Human blood circulation** (`human_blood_circulation`) | Cyclic / interconnected biological loop | NCERT Class 10 Science (Reprint 2026–2027), Ch. 5, Fig. 5.11, p. 92 | Draft JSON (`v1.1`), `image.sha256`, tests passing *(awaiting human review)* |
+| 3 | **Position–Time graph** (`position_time_graph`) | Constant positive velocity (`20 m/s`), linear axes, ticks, coordinates & slope | NCERT – *Exploration: Textbook of Science for Grade 9* (English medium, First Edition, April 2026), Ch. 4, Fig. 4.11(c), p. 58 | Draft JSON (`v1.1` `linear_cartesian`), `image.sha256`, tests passing *(awaiting human review)* |
 
 *Tamil-medium science/math textbooks serve as optional terminology references to verify AI-drafted Tamil terms. Raw textbook scans stay local and gitignored.*
 
@@ -68,7 +68,7 @@ Work runs sequentially across 9 phases (**proposed internal milestones** between
 
 | Phases | Owner | Responsibilities | Current State |
 | --- | --- | --- | --- |
-| Phases 1–3 | Yashika (`@Yashika016`) | Select linear math graph; extend JSON/math validation & OCR/CV calibration; `reflex_arc` + `human_blood_circulation` + math graph; optional P2 DBpedia; teacher review & TA/EN packs | Phase 1 science base hardened in PR #3 (`032b9126`); math & Phases 2–3 pending |
+| Phases 1–3 | Yashika (`@Yashika016`) | Select linear math graph; extend JSON/math validation & OCR/CV calibration; `reflex_arc` + `human_blood_circulation` + `position_time_graph`; optional P2 DBpedia; teacher review & TA/EN packs | Phases 1–2 implemented & live-evaluated (`83/83` pytest, `82` clean-clone, `10/10` TS interop) on `yashika/phases-1-3`; approvals, optional DBpedia & Phase 3 pending |
 | Phases 4–6 | Divendraa (`@divyendrhaa`) | React/TS/Vite HTTPS PWA for all 3 modules; responsive scaling; axes/points/tables/quiz/revision; P1 speeds; Focus Mode; offline SW; P2 haptics | Not started (`divendraa/phases-4-6` behind `main`) |
 | Phases 7–9 | Vishanth (`@vishanth14`) | QA across all 3 modules (math accuracy, TalkBack, airplane mode, resize); counterbalanced learner evaluation vs. fair text/table baseline; demo, slides & submission | Not started (`vishanth/phases-7-9` behind `main`) |
 
@@ -87,7 +87,14 @@ Work runs sequentially across 9 phases (**proposed internal milestones** between
 
 ## Known Limitations & Future Scope
 
-**Current limitations:** Only `reflex_arc` draft exists in PR #3; `human_blood_circulation`, math graph source/schema/validator, VLM/OCR runner, student PWA, audio, teacher approvals, and evaluation data are not built yet. VLMs alone cannot guarantee exact numerical measurements (requires OCR/CV + deterministic calibration + human review). DBpedia coverage/licenses vary. Vibration API varies by device; `HTMLMediaElement.playbackRate` does not affect TalkBack speech rate; raw NCERT scans remain gitignored locally.
+**Current limitations & Phase 2 evaluation disclosures:**
+- Phase 1 reference JSONs and Phase 2 pipeline/live evaluations sit on `yashika/phases-1-3` (open PR #3), awaiting review, Divendraa's `v1.1` schema confirmation, and human sign-off. Student PWA (Phases 4–6), QA/learner evaluation (Phases 7–9), recorded audio clips, and optional P2 DBpedia lookup are not built yet.
+- **Human blood circulation AI draft** (`human_blood_circulation.gemini-3.5-flash-lite.p2.2.raw_ai.graph.json`) has an **empty `guided_route` requiring human correction** (Gemini returned 8 links for 7 parts; the pipeline refused to save a broken route and approval stays blocked until a valid route is set).
+- **Structural validation success (`valid=True`) does not guarantee scientific accuracy** — e.g., `reflex_arc` (`gemini-3.8-flash`) passed with 0 errors but skipped `spinal_cord` links (`ISOLATED_PART` warning), and `human_blood_circulation` (`gemini-3.5-flash-lite`) collapsed heart halves into one node and omitted two outer vessels.
+- **Self-reported Gemini confidence scores cannot replace human verification** — e.g., `gemini-3.5-flash-lite` reported `confidence: 0.99` on blood-circulation parts whose bounding boxes had `IoU = 0.0`.
+- **All extracted drafts and reference JSONs remain strictly unapproved (`status: "draft"`)**. Teacher/human approval of the reference graphs remains a mandatory **Phase 3 prerequisite**.
+- **Math graph CV error reporting:** For `position_time_graph` (`gemini-3.5-flash-lite`, p2.2), **raw unsnapped CV error** is `mean=1.2937 m`, `max=1.7028 m` (within `tolerance=2.0 m`), distinct from **snapped error** `mean=0.0 m`, `max=0.0 m` (saved separately in `data/sample_eval/position_time_graph.gemini-3.5-flash-lite.p2.2.raw_vs_snapped_metrics.json`). Snapping is derived dynamically from uniform `y_tick_spacing` and tolerance-gated so valid intermediate points between ticks are never blindly distorted.
+- VLMs alone cannot guarantee exact numerical measurements (requires CV + deterministic calibration + human review). DBpedia coverage/licenses vary. Vibration API varies by device; `HTMLMediaElement.playbackRate` does not affect TalkBack speech rate; raw NCERT scans remain gitignored locally (integrity checked via `image.sha256` when present locally).
 
 **Future scope (outside current hackathon):**
 - Complex polynomial curves, logarithmic graphs, exponential graphs, and 3D mathematical graphs.
