@@ -1,0 +1,5600 @@
+From ba8ff1c6ca1ab40dfefcf24b573cfe95184f487e Mon Sep 17 00:00:00 2001
+From: Antigravity <noreply@github.com>
+Date: Sat, 26 Dec 2026 18:47:55 +0000
+Subject: [PATCH] phase 4: student app foundation (React+TS+Vite) with verified
+ lesson loading, accessible navigation, science diagrams and math graphs
+
+- Lesson loader: structural validation, schema version, diagram id match, safe audio paths,
+  localized key coverage, SHA-256 integrity via shared/canonicalHash.ts, strict approval gate
+  (drafts allowed only in dev builds)
+- Built-in catalog: Reflex Arc, Human Blood Circulation, Position-Time Graph (Tamil + English)
+- Screens: lesson list (with tamper tester), overview, part/axis/point screens, incoming/outgoing
+  link buttons, guided route, Where am I, Back/Overview, aria-live announcements, focus management
+- Responsive coordinate scaling (object-fit contain), Focus Mode dimming, math data table
+- Accessibility toolbar: language, day/night AAA contrast, font scale, focus dim
+- tests/verify_phase4_loader.ts
+---
+ .gitignore                              |   6 +
+ index.html                              |  25 +
+ package-lock.json                       | 989 ++++++++++++++++++++++++
+ package.json                            |  26 +
+ public/icon.svg                         |   7 +
+ public/manifest.webmanifest             |  18 +
+ src/App.tsx                             | 112 +++
+ src/components/AccessibilityToolbar.tsx | 129 ++++
+ src/components/DiagramCanvas.tsx        | 836 ++++++++++++++++++++
+ src/components/LessonListScreen.tsx     | 267 +++++++
+ src/components/LessonWorkspace.tsx      | 772 ++++++++++++++++++
+ src/components/MathDataTable.tsx        |  84 ++
+ src/i18n/uiStrings.ts                   | 309 ++++++++
+ src/index.css                           | 652 ++++++++++++++++
+ src/lib/coordinateScaling.ts            | 149 ++++
+ src/lib/lessonCatalog.ts                | 127 +++
+ src/lib/lessonLoader.ts                 | 399 ++++++++++
+ src/main.tsx                            |  10 +
+ src/types/lesson.ts                     | 282 +++++++
+ tests/verify_phase4_loader.ts           | 119 +++
+ tsconfig.app.json                       |  26 +
+ tsconfig.json                           |   7 +
+ tsconfig.node.json                      |  20 +
+ vite.config.ts                          |  15 +
+ 24 files changed, 5386 insertions(+)
+ create mode 100644 index.html
+ create mode 100644 package-lock.json
+ create mode 100644 package.json
+ create mode 100644 public/icon.svg
+ create mode 100644 public/manifest.webmanifest
+ create mode 100644 src/App.tsx
+ create mode 100644 src/components/AccessibilityToolbar.tsx
+ create mode 100644 src/components/DiagramCanvas.tsx
+ create mode 100644 src/components/LessonListScreen.tsx
+ create mode 100644 src/components/LessonWorkspace.tsx
+ create mode 100644 src/components/MathDataTable.tsx
+ create mode 100644 src/i18n/uiStrings.ts
+ create mode 100644 src/index.css
+ create mode 100644 src/lib/coordinateScaling.ts
+ create mode 100644 src/lib/lessonCatalog.ts
+ create mode 100644 src/lib/lessonLoader.ts
+ create mode 100644 src/main.tsx
+ create mode 100644 src/types/lesson.ts
+ create mode 100644 tests/verify_phase4_loader.ts
+ create mode 100644 tsconfig.app.json
+ create mode 100644 tsconfig.json
+ create mode 100644 tsconfig.node.json
+ create mode 100644 vite.config.ts
+
+diff --git a/.gitignore b/.gitignore
+index 1628d8a..b5259ab 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -20,3 +20,9 @@ data/private/
+ .DS_Store
+ Thumbs.db
+ *.log
++
++# Frontend (Node / Vite / PWA build outputs)
++node_modules/
++dist/
++.vite/
++*.tsbuildinfo
+diff --git a/index.html b/index.html
+new file mode 100644
+index 0000000..a25a890
+--- /dev/null
++++ b/index.html
+@@ -0,0 +1,25 @@
++<!doctype html>
++<html lang="ta">
++  <head>
++    <meta charset="UTF-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
++    <meta
++      name="description"
++      content="Diagram Walkthrough — TalkBack-first offline accessible learning app for NCERT science diagrams and linear mathematical graphs in Tamil and English."
++    />
++    <meta name="theme-color" content="#132033" />
++    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
++    <link rel="manifest" href="/manifest.webmanifest" />
++    <link rel="preconnect" href="https://fonts.googleapis.com" />
++    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
++    <link
++      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Tamil:wght@400;600;700&display=swap"
++      rel="stylesheet"
++    />
++    <title>Diagram Walkthrough · வரைபட வழிகாட்டி</title>
++  </head>
++  <body>
++    <div id="root"></div>
++    <script type="module" src="/src/main.tsx"></script>
++  </body>
++</html>
+diff --git a/package-lock.json b/package-lock.json
+new file mode 100644
+index 0000000..37faae3
+--- /dev/null
++++ b/package-lock.json
+@@ -0,0 +1,989 @@
++{
++  "name": "diagram-walkthrough",
++  "version": "0.4.0",
++  "lockfileVersion": 3,
++  "requires": true,
++  "packages": {
++    "": {
++      "name": "diagram-walkthrough",
++      "version": "0.4.0",
++      "dependencies": {
++        "react": "^19.3.1",
++        "react-dom": "^19.3.1"
++      },
++      "devDependencies": {
++        "@types/node": "^26.6.12",
++        "@types/react": "^19.3.4",
++        "@types/react-dom": "^19.3.0",
++        "@vitejs/plugin-react": "^6.3.1",
++        "typescript": "^5.8.3",
++        "vite": "^8.4.5"
++      }
++    },
++    "node_modules/@oxc-project/types": {
++      "version": "0.164.0",
++      "resolved": "https://registry.npmjs.org/@oxc-project/types/-/types-0.164.0.tgz",
++      "integrity": "sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==",
++      "dev": true,
++      "license": "MIT",
++      "funding": {
++        "url": "https://github.com/sponsors/oxc-project"
++      }
++    },
++    "node_modules/@rolldown/binding-android-arm-eabi": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-android-arm-eabi/-/binding-android-arm-eabi-1.6.0.tgz",
++      "integrity": "sha512-YMjMgmqf/nk+tzo2uKPmggduG4Ep9PU55Q9neFpo1b22ptLEl0+Ojww4pPh9uFaI7En7ylfX/RUh9WU6RBGq6w==",
++      "cpu": [
++        "arm"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-android-arm64": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-android-arm64/-/binding-android-arm64-1.6.0.tgz",
++      "integrity": "sha512-Arp/Q73KCgnKzor/mYxJe7+Ev3d6aO+hdkK18DdILNRANJ+13MuE5GW6b1msPa56Glselr+WIIMIgvWswbGuMg==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-darwin-arm64": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-darwin-arm64/-/binding-darwin-arm64-1.6.0.tgz",
++      "integrity": "sha512-kUcrlr6013TFzjkM4tcZfPFRERTn2RsGgrOjdxCCPrp1Qnx1DXN3fwAQDAtfO7i2KzpzcnVc90YSeI3/8KHGhQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-darwin-x64": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-darwin-x64/-/binding-darwin-x64-1.6.0.tgz",
++      "integrity": "sha512-3yNPT2FTwiEBdkevHdXKtP8a0Q6voIUrSQFPEoljKSPJYEUZybGKkWM1sOxbkpC7MxGKEfx7QjIZN0Fjd1KQWA==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-freebsd-x64": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-freebsd-x64/-/binding-freebsd-x64-1.6.0.tgz",
++      "integrity": "sha512-76kz89+iJAc5BsCB9/l1+uD0/OcTAEs2sfYD5chqZzYI8Ndpt8omRYrh5PkXfx7ZGtdLj/0QAPOSvMEKiTnVYA==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-linux-arm-gnueabihf": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-linux-arm-gnueabihf/-/binding-linux-arm-gnueabihf-1.6.0.tgz",
++      "integrity": "sha512-8cKhSRoBx+lZlsSC2wLmxFYRZTdhFL9i2nbmX7X87yV3q0684LJuV/BGLXfegeLq5UDY4I4aaEiMkx3hRaZhlw==",
++      "cpu": [
++        "arm"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-linux-arm64-gnu": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-linux-arm64-gnu/-/binding-linux-arm64-gnu-1.6.0.tgz",
++      "integrity": "sha512-UqQU5+Sb1Pz69Owl0aOWPFy0d1n3HAKM5aVATw2nH3IpoZkfMi96p5vJRtjJxEPfPRaA3v5Kdku1ExbeM7lG0A==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "libc": [
++        "glibc"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-linux-arm64-musl": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-linux-arm64-musl/-/binding-linux-arm64-musl-1.6.0.tgz",
++      "integrity": "sha512-i1FzHA/zY03Ri01exOVOjfDEGn2agbJFWcVjUdr13dGHfoLk6L4O/sN/3eyBBhtFJkPamKYols5Z2fIFk7GonA==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "libc": [
++        "musl"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-linux-ppc64-gnu": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-linux-ppc64-gnu/-/binding-linux-ppc64-gnu-1.6.0.tgz",
++      "integrity": "sha512-2Yj9aJhXZUXjg832eLgdqx1MFqsLWLC0285bJOPDk8xywNaDMqUo+hDhglwDA0/sj25U0RzB7wGZBxbHGWKxug==",
++      "cpu": [
++        "ppc64"
++      ],
++      "dev": true,
++      "libc": [
++        "glibc"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-linux-s390x-gnu": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-linux-s390x-gnu/-/binding-linux-s390x-gnu-1.6.0.tgz",
++      "integrity": "sha512-t3ULUwmiMOnCY/g7FlqGJMbjiNZ0L0JcwD9LKQfo+UOVgC2EYStbptS7E0CkyquNAv1RuVISfLgjkLyNo9KIlw==",
++      "cpu": [
++        "s390x"
++      ],
++      "dev": true,
++      "libc": [
++        "glibc"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-linux-x64-gnu": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-linux-x64-gnu/-/binding-linux-x64-gnu-1.6.0.tgz",
++      "integrity": "sha512-Y9Re7e4aVfA/lfgVMbbMb9+D2d4kZzqnIz1EpfM38anIuz2fE1TkJt+143oXY7qvOk+lyVBxljBXWaWRdUZlCg==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "libc": [
++        "glibc"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-linux-x64-musl": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-linux-x64-musl/-/binding-linux-x64-musl-1.6.0.tgz",
++      "integrity": "sha512-OxehJv+vK1JmD950aDJ60SdunzRWgXs3CEu0L7TSObEN9KLfK6ivszN2t7U+Yyd5oFK7ltkkfd3IAdio5triJw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "libc": [
++        "musl"
++      ],
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-openharmony-arm64": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-openharmony-arm64/-/binding-openharmony-arm64-1.6.0.tgz",
++      "integrity": "sha512-RaxEZO6i52uiwpySyPtHtt+5piyxCGuK+3wKiR79rYpEa8S0/4ckQ4589m8yhRZuRWuZo8JsmfhT/LDF8GbLCA==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "openharmony"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-wasm32-wasi": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-wasm32-wasi/-/binding-wasm32-wasi-1.6.0.tgz",
++      "integrity": "sha512-YNbCfRtylAMEQkflmrQoUXmkmJ1lURu/Fm7SWHw3Pb3ZRhnFiOc4Ma+57/qHGF2tiQfOW/3J7gUk6xHpzw1Maw==",
++      "cpu": [
++        "wasm32"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "@oxc-project/types": "0.164.0"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.13.0 || >=23.5.0"
++      }
++    },
++    "node_modules/@rolldown/binding-win32-arm64-msvc": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-win32-arm64-msvc/-/binding-win32-arm64-msvc-1.6.0.tgz",
++      "integrity": "sha512-8sFFBSzh/1HOH31mK2lvjVKsWB/nWS8SpxV/WmaJEsvhr2xQ4umPknatY2vDVPlq/L8om65dGZyRDlnz5gwD1Q==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/binding-win32-x64-msvc": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/@rolldown/binding-win32-x64-msvc/-/binding-win32-x64-msvc-1.6.0.tgz",
++      "integrity": "sha512-LQWydeQypYkdXkFeOVqhzvqajAsiVGaUdwOSa4lojwYv17SNCpelIPhLeTiZt3suqe8SEk1toilbAw77g3pRAw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      }
++    },
++    "node_modules/@rolldown/pluginutils": {
++      "version": "1.1.2",
++      "resolved": "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.1.2.tgz",
++      "integrity": "sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==",
++      "dev": true,
++      "license": "MIT"
++    },
++    "node_modules/@types/node": {
++      "version": "26.6.12",
++      "resolved": "https://registry.npmjs.org/@types/node/-/node-26.6.12.tgz",
++      "integrity": "sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "undici-types": "~8.9.0"
++      }
++    },
++    "node_modules/@types/react": {
++      "version": "19.3.4",
++      "resolved": "https://registry.npmjs.org/@types/react/-/react-19.3.4.tgz",
++      "integrity": "sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "csstype": "^3.2.2"
++      }
++    },
++    "node_modules/@types/react-dom": {
++      "version": "19.3.0",
++      "resolved": "https://registry.npmjs.org/@types/react-dom/-/react-dom-19.3.0.tgz",
++      "integrity": "sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==",
++      "dev": true,
++      "license": "MIT",
++      "peerDependencies": {
++        "@types/react": "^19.3.0"
++      }
++    },
++    "node_modules/@vitejs/plugin-react": {
++      "version": "6.4.0",
++      "resolved": "https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-6.4.0.tgz",
++      "integrity": "sha512-U2On1kEbvl6L9okr8m5FMTwYmw/FWRStnoiDDJ0LrQFX7MlwliwaauD8xlBwCRGc+GcqqNdymcKd0fdDpAnbfw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@rolldown/pluginutils": "^1.1.2"
++      },
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      },
++      "peerDependencies": {
++        "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0",
++        "babel-plugin-react-compiler": "^1.0.0",
++        "oxc-transform-react": ">=0.152.0 <0.165.0",
++        "vite": "^8.0.0"
++      },
++      "peerDependenciesMeta": {
++        "@rolldown/plugin-babel": {
++          "optional": true
++        },
++        "babel-plugin-react-compiler": {
++          "optional": true
++        },
++        "oxc-transform-react": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/csstype": {
++      "version": "3.2.4",
++      "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz",
++      "integrity": "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==",
++      "dev": true,
++      "license": "MIT"
++    },
++    "node_modules/detect-libc": {
++      "version": "2.1.2",
++      "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
++      "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/fdir": {
++      "version": "6.5.0",
++      "resolved": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz",
++      "integrity": "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12.0.0"
++      },
++      "peerDependencies": {
++        "picomatch": "^3 || ^4"
++      },
++      "peerDependenciesMeta": {
++        "picomatch": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/fsevents": {
++      "version": "2.3.3",
++      "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
++      "integrity": "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==",
++      "dev": true,
++      "hasInstallScript": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": "^8.16.0 || ^10.6.0 || >=11.0.0"
++      }
++    },
++    "node_modules/lightningcss": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss/-/lightningcss-1.33.0.tgz",
++      "integrity": "sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==",
++      "dev": true,
++      "license": "MPL-2.0",
++      "dependencies": {
++        "detect-libc": "^2.0.3"
++      },
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      },
++      "optionalDependencies": {
++        "lightningcss-android-arm64": "1.33.0",
++        "lightningcss-darwin-arm64": "1.33.0",
++        "lightningcss-darwin-x64": "1.33.0",
++        "lightningcss-freebsd-x64": "1.33.0",
++        "lightningcss-linux-arm-gnueabihf": "1.33.0",
++        "lightningcss-linux-arm64-gnu": "1.33.0",
++        "lightningcss-linux-arm64-musl": "1.33.0",
++        "lightningcss-linux-x64-gnu": "1.33.0",
++        "lightningcss-linux-x64-musl": "1.33.0",
++        "lightningcss-win32-arm64-msvc": "1.33.0",
++        "lightningcss-win32-x64-msvc": "1.33.0"
++      }
++    },
++    "node_modules/lightningcss-android-arm64": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-android-arm64/-/lightningcss-android-arm64-1.33.0.tgz",
++      "integrity": "sha512-gEpRTalKdosp4Bb8qWtc2iOgE5SeIHlpS1up9bFq2wAyYhl1UdTObYiHe98zEM9SQvSoqQZ1IQD0JNpg3Ml5pg==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-darwin-arm64": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-darwin-arm64/-/lightningcss-darwin-arm64-1.33.0.tgz",
++      "integrity": "sha512-Sciaz8eenNTKn9b3t7+xr0ipTp9YxKQY4npwQ3mrRuL0BAVHBLyZxofhaKBAVtzmtRZ/zTyo0/to4B1uWG/Djg==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-darwin-x64": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-darwin-x64/-/lightningcss-darwin-x64-1.33.0.tgz",
++      "integrity": "sha512-Z5UPAxzrjlWNNyGy6i65cJzzvgJ5D3T6wMvs+gWpY9d7qRhANrxqAp6LhxIgZhWEw18RfJTGcRxjuLIBr+m8XQ==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-freebsd-x64": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-freebsd-x64/-/lightningcss-freebsd-x64-1.33.0.tgz",
++      "integrity": "sha512-QQM/Ti/hQajJwCY+RiWuCZ9sdtI/XQk7nDK5vC8kkdwixezOlDgvDx7+RT+QjK6FcFT4MpsuoBnHIo/O3StRRg==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-arm-gnueabihf": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-arm-gnueabihf/-/lightningcss-linux-arm-gnueabihf-1.33.0.tgz",
++      "integrity": "sha512-N7FVBe6iS24MlM6R/4RBTxGhQheZGs7tiQ9U32UtF75NzP5Q7xWPRqLBCKxlRQRk3rY1jCIPLzx7WzOhuUIRLQ==",
++      "cpu": [
++        "arm"
++      ],
++      "dev": true,
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-arm64-gnu": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-arm64-gnu/-/lightningcss-linux-arm64-gnu-1.33.0.tgz",
++      "integrity": "sha512-j2v/itmy4HlNxlc6voKXYgBqNi0Ng2LShg4z7GufpEgs05P+2suBVyi9I6YHq5uoVFx9ETin3eCEhLVyXGQnKg==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "libc": [
++        "glibc"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-arm64-musl": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-arm64-musl/-/lightningcss-linux-arm64-musl-1.33.0.tgz",
++      "integrity": "sha512-yiO5ROMuYQgXbC60yjZU5CYSFZGKXL0HFATXt9mHJn1+zW55oCtMI9NfcVhYLMFDL7gV7oBPon/EmMMGg2OvtQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "libc": [
++        "musl"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-x64-gnu": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-x64-gnu/-/lightningcss-linux-x64-gnu-1.33.0.tgz",
++      "integrity": "sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "libc": [
++        "glibc"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-linux-x64-musl": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-linux-x64-musl/-/lightningcss-linux-x64-musl-1.33.0.tgz",
++      "integrity": "sha512-RYiYbkokw0trfKqqzfF55lginwEPrD3OJDfTuJzFs1MK6iFnDenaz1fqLLtX4ITG3OktJQXOeTaw1awrBAlZPw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "libc": [
++        "musl"
++      ],
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-win32-arm64-msvc": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-win32-arm64-msvc/-/lightningcss-win32-arm64-msvc-1.33.0.tgz",
++      "integrity": "sha512-1K+MPfLSFVpphzpdbfkhlWk6wBrTObBzS2T6db10PNOZgR9GoVsAWzwNyuhUYYbTp23j+4RrncfujZ4uAzXvwA==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/lightningcss-win32-x64-msvc": {
++      "version": "1.33.0",
++      "resolved": "https://registry.npmjs.org/lightningcss-win32-x64-msvc/-/lightningcss-win32-x64-msvc-1.33.0.tgz",
++      "integrity": "sha512-OlEICDx/Xl0FqSp4bry8zFnCvGpig3Gl4gCquvYwHuqJKEC1+n9NgDniFvqHGmMv1ZkqDJrDqKKSykTDX+ehuA==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MPL-2.0",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">= 12.0.0"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/parcel"
++      }
++    },
++    "node_modules/nanoid": {
++      "version": "3.3.20",
++      "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
++      "integrity": "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/ai"
++        }
++      ],
++      "license": "MIT",
++      "bin": {
++        "nanoid": "bin/nanoid.cjs"
++      },
++      "engines": {
++        "node": "^10 || ^12 || ^13.7 || ^14 || >=15.0.1"
++      }
++    },
++    "node_modules/napi-windows-process-start-time": {
++      "version": "0.1.0",
++      "resolved": "https://registry.npmjs.org/napi-windows-process-start-time/-/napi-windows-process-start-time-0.1.0.tgz",
++      "integrity": "sha512-zHxhzKsIFu3elch3eFw69WEUGc79DFhbc3nD/WEOzWL/pFFLZRW13EHnuO0c+0YjncE5uCaS9ICHxOBXkb6vPw==",
++      "cpu": [
++        "x64",
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=20"
++      }
++    },
++    "node_modules/picocolors": {
++      "version": "1.1.1",
++      "resolved": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
++      "integrity": "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==",
++      "dev": true,
++      "license": "ISC"
++    },
++    "node_modules/picomatch": {
++      "version": "4.0.7",
++      "resolved": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz",
++      "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/jonschlinkert"
++      }
++    },
++    "node_modules/postcss": {
++      "version": "8.5.35",
++      "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.35.tgz",
++      "integrity": "sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/postcss/"
++        },
++        {
++          "type": "tidelift",
++          "url": "https://tidelift.com/funding/github/npm/postcss"
++        },
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/ai"
++        }
++      ],
++      "license": "MIT",
++      "dependencies": {
++        "nanoid": "^3.3.20",
++        "picocolors": "^1.1.1",
++        "source-map-js": "^1.3.0"
++      },
++      "engines": {
++        "node": "^10 || ^12 || >=14"
++      }
++    },
++    "node_modules/react": {
++      "version": "19.3.1",
++      "resolved": "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
++      "integrity": "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=0.10.0"
++      }
++    },
++    "node_modules/react-dom": {
++      "version": "19.3.1",
++      "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz",
++      "integrity": "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==",
++      "license": "MIT",
++      "dependencies": {
++        "scheduler": "^0.28.0"
++      },
++      "peerDependencies": {
++        "react": "^19.3.1"
++      }
++    },
++    "node_modules/rolldown": {
++      "version": "1.6.0",
++      "resolved": "https://registry.npmjs.org/rolldown/-/rolldown-1.6.0.tgz",
++      "integrity": "sha512-H0C5vEUKNnSf+RE2ZAx4VHMOX8taWVXwTaQTXVvluKxJyew/IBeyK+WzAIobk4CkV7RGkxb43SVnggpsk4O3MQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@oxc-project/types": "=0.164.0",
++        "@rolldown/pluginutils": "^1.0.0"
++      },
++      "bin": {
++        "rolldown": "bin/cli.mjs"
++      },
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      },
++      "optionalDependencies": {
++        "@rolldown/binding-android-arm-eabi": "1.6.0",
++        "@rolldown/binding-android-arm64": "1.6.0",
++        "@rolldown/binding-darwin-arm64": "1.6.0",
++        "@rolldown/binding-darwin-x64": "1.6.0",
++        "@rolldown/binding-freebsd-x64": "1.6.0",
++        "@rolldown/binding-linux-arm-gnueabihf": "1.6.0",
++        "@rolldown/binding-linux-arm64-gnu": "1.6.0",
++        "@rolldown/binding-linux-arm64-musl": "1.6.0",
++        "@rolldown/binding-linux-ppc64-gnu": "1.6.0",
++        "@rolldown/binding-linux-s390x-gnu": "1.6.0",
++        "@rolldown/binding-linux-x64-gnu": "1.6.0",
++        "@rolldown/binding-linux-x64-musl": "1.6.0",
++        "@rolldown/binding-openharmony-arm64": "1.6.0",
++        "@rolldown/binding-wasm32-wasi": "1.6.0",
++        "@rolldown/binding-win32-arm64-msvc": "1.6.0",
++        "@rolldown/binding-win32-x64-msvc": "1.6.0"
++      }
++    },
++    "node_modules/scheduler": {
++      "version": "0.28.0",
++      "resolved": "https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz",
++      "integrity": "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==",
++      "license": "MIT"
++    },
++    "node_modules/source-map-js": {
++      "version": "1.3.0",
++      "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.3.0.tgz",
++      "integrity": "sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==",
++      "dev": true,
++      "license": "BSD-3-Clause",
++      "engines": {
++        "node": ">=6.0.0"
++      }
++    },
++    "node_modules/tinyglobby": {
++      "version": "0.2.17",
++      "resolved": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz",
++      "integrity": "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "fdir": "^6.5.0",
++        "picomatch": "^4.0.4"
++      },
++      "engines": {
++        "node": ">=12.0.0"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/SuperchupuDev"
++      }
++    },
++    "node_modules/typescript": {
++      "version": "5.9.3",
++      "resolved": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz",
++      "integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "bin": {
++        "tsc": "bin/tsc",
++        "tsserver": "bin/tsserver"
++      },
++      "engines": {
++        "node": ">=14.17"
++      }
++    },
++    "node_modules/undici-types": {
++      "version": "8.9.0",
++      "resolved": "https://registry.npmjs.org/undici-types/-/undici-types-8.9.0.tgz",
++      "integrity": "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==",
++      "dev": true,
++      "license": "MIT"
++    },
++    "node_modules/vite": {
++      "version": "8.4.6",
++      "resolved": "https://registry.npmjs.org/vite/-/vite-8.4.6.tgz",
++      "integrity": "sha512-b1z0zEJbkB03Zew5iB1JBhEDjfukt/W8pSMyfe+nkXt6H5Etws8QMNrupnu2+sbvy8zwHmW7He47DrYXSgpdAw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "lightningcss": "^1.33.0",
++        "picomatch": "^4.0.7",
++        "postcss": "^8.5.35",
++        "rolldown": "~1.6.0",
++        "tinyglobby": "^0.2.17"
++      },
++      "bin": {
++        "vite": "bin/vite.js"
++      },
++      "engines": {
++        "node": "^20.19.0 || >=22.12.0"
++      },
++      "funding": {
++        "url": "https://github.com/vitejs/vite?sponsor=1"
++      },
++      "optionalDependencies": {
++        "fsevents": "~2.3.3",
++        "napi-windows-process-start-time": "^0.1.0"
++      },
++      "peerDependencies": {
++        "@types/node": "^20.19.0 || >=22.12.0",
++        "@vitejs/devtools": "^0.7.1 || ^0.8.0 || ^0.9.0",
++        "esbuild": "^0.27.0 || ^0.28.0",
++        "jiti": ">=1.21.0",
++        "less": "^4.0.0",
++        "sass": "^1.70.0",
++        "sass-embedded": "^1.70.0",
++        "stylus": ">=0.54.8",
++        "sugarss": "^5.0.0",
++        "terser": "^5.16.0",
++        "tsx": "^4.8.1",
++        "yaml": "^2.4.2"
++      },
++      "peerDependenciesMeta": {
++        "@types/node": {
++          "optional": true
++        },
++        "@vitejs/devtools": {
++          "optional": true
++        },
++        "esbuild": {
++          "optional": true
++        },
++        "jiti": {
++          "optional": true
++        },
++        "less": {
++          "optional": true
++        },
++        "sass": {
++          "optional": true
++        },
++        "sass-embedded": {
++          "optional": true
++        },
++        "stylus": {
++          "optional": true
++        },
++        "sugarss": {
++          "optional": true
++        },
++        "terser": {
++          "optional": true
++        },
++        "tsx": {
++          "optional": true
++        },
++        "yaml": {
++          "optional": true
++        }
++      }
++    }
++  }
++}
+diff --git a/package.json b/package.json
+new file mode 100644
+index 0000000..be2bb27
+--- /dev/null
++++ b/package.json
+@@ -0,0 +1,26 @@
++{
++  "name": "diagram-walkthrough",
++  "private": true,
++  "version": "0.4.0",
++  "description": "TalkBack-first offline educational walkthrough for science diagrams and linear mathematical graphs (GHCI 27 Hackathon)",
++  "type": "module",
++  "scripts": {
++    "dev": "vite",
++    "build": "tsc -b && vite build",
++    "preview": "vite preview",
++    "test:hash": "node tests/verify_hash_interop.ts",
++    "test:phase4": "node tests/verify_phase4_loader.ts"
++  },
++  "dependencies": {
++    "react": "^19.3.1",
++    "react-dom": "^19.3.1"
++  },
++  "devDependencies": {
++    "@types/node": "^26.6.12",
++    "@types/react": "^19.3.4",
++    "@types/react-dom": "^19.3.0",
++    "@vitejs/plugin-react": "^6.3.1",
++    "typescript": "^5.8.3",
++    "vite": "^8.4.5"
++  }
++}
+diff --git a/public/icon.svg b/public/icon.svg
+new file mode 100644
+index 0000000..83d8428
+--- /dev/null
++++ b/public/icon.svg
+@@ -0,0 +1,7 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Diagram Walkthrough">
++  <rect width="128" height="128" rx="24" fill="#132033" />
++  <circle cx="34" cy="64" r="14" fill="#FAF7F0" />
++  <circle cx="94" cy="36" r="14" fill="#F4A324" />
++  <circle cx="94" cy="92" r="14" fill="#2A9D8F" />
++  <path d="M47 58 L80 42 M47 70 L80 86" stroke="#FAF7F0" stroke-width="7" stroke-linecap="round" />
++</svg>
+diff --git a/public/manifest.webmanifest b/public/manifest.webmanifest
+new file mode 100644
+index 0000000..4febf73
+--- /dev/null
++++ b/public/manifest.webmanifest
+@@ -0,0 +1,18 @@
++{
++  "name": "Diagram Walkthrough — வரைபட வழிகாட்டி",
++  "short_name": "DiagramWalk",
++  "description": "TalkBack-first offline walkthrough for NCERT science diagrams and linear mathematical graphs in Tamil and English.",
++  "start_url": "/",
++  "display": "standalone",
++  "background_color": "#FAF7F0",
++  "theme_color": "#132033",
++  "lang": "ta",
++  "icons": [
++    {
++      "src": "/icon.svg",
++      "sizes": "any",
++      "type": "image/svg+xml",
++      "purpose": "any"
++    }
++  ]
++}
+diff --git a/src/App.tsx b/src/App.tsx
+new file mode 100644
+index 0000000..1aea11f
+--- /dev/null
++++ b/src/App.tsx
+@@ -0,0 +1,112 @@
++import { useEffect, useState } from 'react';
++import {
++  AccessibilityToolbar,
++  type ContrastTheme,
++  type FontScale,
++} from './components/AccessibilityToolbar.tsx';
++import { LessonListScreen } from './components/LessonListScreen.tsx';
++import { LessonWorkspace } from './components/LessonWorkspace.tsx';
++import { UI_STRINGS } from './i18n/uiStrings.ts';
++import { type BuiltInModuleId, loadBuiltInCatalog } from './lib/lessonCatalog.ts';
++import type { FocusDimLevel, LanguageCode, LessonLoadResult } from './types/lesson.ts';
++
++interface CatalogEntry {
++  id: BuiltInModuleId;
++  result: LessonLoadResult;
++}
++
++export function App() {
++  // Tamil ('ta') is the primary demonstration language per project spec
++  const [language, setLanguage] = useState<LanguageCode>('ta');
++  const [contrast, setContrast] = useState<ContrastTheme>('day');
++  const [fontScale, setFontScale] = useState<FontScale>('100');
++  const [focusDim, setFocusDim] = useState<FocusDimLevel>('off');
++
++  // Allow development drafts only in dev preview by default; can toggle Strict Student Gate anytime
++  const [allowDevDrafts, setAllowDevDrafts] = useState<boolean>(() =>
++    Boolean(import.meta.env.DEV)
++  );
++
++  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
++  const [selectedModuleId, setSelectedModuleId] = useState<BuiltInModuleId | null>(
++    null
++  );
++
++  useEffect(() => {
++    document.documentElement.lang = language;
++  }, [language]);
++
++  useEffect(() => {
++    document.documentElement.setAttribute('data-contrast', contrast);
++  }, [contrast]);
++
++  useEffect(() => {
++    document.documentElement.setAttribute('data-font-scale', fontScale);
++  }, [fontScale]);
++
++  useEffect(() => {
++    let cancelled = false;
++    loadBuiltInCatalog(language, { allowDevDrafts }).then((entries) => {
++      if (!cancelled) {
++        setCatalog(entries);
++      }
++    });
++    return () => {
++      cancelled = true;
++    };
++  }, [language, allowDevDrafts]);
++
++  const ui = UI_STRINGS[language];
++  const activeEntry = selectedModuleId
++    ? catalog.find((c) => c.id === selectedModuleId)
++    : null;
++
++  // If user switches to Strict Student Gate while inside an unapproved draft, safely return to module list
++  useEffect(() => {
++    if (selectedModuleId && activeEntry && !activeEntry.result.ok) {
++      setSelectedModuleId(null);
++    }
++  }, [activeEntry, selectedModuleId]);
++
++  return (
++    <div className="app-shell">
++      <a href="#main-app-content" className="skip-link">
++        {ui.skipToMain}
++      </a>
++
++      <AccessibilityToolbar
++        language={language}
++        onLanguageChange={setLanguage}
++        contrast={contrast}
++        onContrastChange={setContrast}
++        fontScale={fontScale}
++        onFontScaleChange={setFontScale}
++        allowDevDrafts={allowDevDrafts}
++        onAllowDevDraftsChange={setAllowDevDrafts}
++        ui={ui}
++      />
++
++      <main id="main-app-content" className="main-content">
++        {activeEntry && activeEntry.result.ok ? (
++          <LessonWorkspace
++            lesson={activeEntry.result.lesson}
++            onExitToLessonList={() => setSelectedModuleId(null)}
++            focusDim={focusDim}
++            onFocusDimChange={setFocusDim}
++            ui={ui}
++          />
++        ) : (
++          <LessonListScreen
++            language={language}
++            allowDevDrafts={allowDevDrafts}
++            catalog={catalog}
++            onOpenLesson={(id) => setSelectedModuleId(id)}
++            ui={ui}
++          />
++        )}
++      </main>
++    </div>
++  );
++}
++
++export default App;
+diff --git a/src/components/AccessibilityToolbar.tsx b/src/components/AccessibilityToolbar.tsx
+new file mode 100644
+index 0000000..117bef8
+--- /dev/null
++++ b/src/components/AccessibilityToolbar.tsx
+@@ -0,0 +1,129 @@
++import type { UiStrings } from '../i18n/uiStrings.ts';
++import type { LanguageCode } from '../types/lesson.ts';
++
++export type ContrastTheme = 'day' | 'night';
++export type FontScale = '100' | '115' | '130';
++
++interface AccessibilityToolbarProps {
++  language: LanguageCode;
++  onLanguageChange: (lang: LanguageCode) => void;
++  contrast: ContrastTheme;
++  onContrastChange: (theme: ContrastTheme) => void;
++  fontScale: FontScale;
++  onFontScaleChange: (scale: FontScale) => void;
++  allowDevDrafts: boolean;
++  onAllowDevDraftsChange: (allow: boolean) => void;
++  ui: UiStrings;
++}
++
++export function AccessibilityToolbar({
++  language,
++  onLanguageChange,
++  contrast,
++  onContrastChange,
++  fontScale,
++  onFontScaleChange,
++  allowDevDrafts,
++  onAllowDevDraftsChange,
++  ui,
++}: AccessibilityToolbarProps) {
++  return (
++    <header className="top-header">
++      <div className="top-header-inner">
++        <div className="brand-block">
++          <p className="brand-title">{ui.appName}</p>
++          <p className="brand-subtitle">{ui.appSubtitle}</p>
++        </div>
++
++        <nav
++          className="toolbar-controls"
++          aria-label={language === 'ta' ? 'அணுகல்தன்மை கட்டுப்பாடுகள்' : 'Accessibility controls'}
++        >
++          <div className="control-group" role="group" aria-label={ui.languageLabel}>
++            <span className="control-group-label">{ui.languageLabel}</span>
++            <button
++              id="btn-lang-ta"
++              type="button"
++              className="btn-chip"
++              lang="ta"
++              aria-pressed={language === 'ta'}
++              onClick={() => onLanguageChange('ta')}
++            >
++              தமிழ்
++            </button>
++            <button
++              id="btn-lang-en"
++              type="button"
++              className="btn-chip"
++              lang="en"
++              aria-pressed={language === 'en'}
++              onClick={() => onLanguageChange('en')}
++            >
++              English
++            </button>
++          </div>
++
++          <div className="control-group" role="group" aria-label={ui.contrastLabel}>
++            <span className="control-group-label">{ui.contrastLabel}</span>
++            <button
++              id="btn-contrast-day"
++              type="button"
++              className="btn-chip"
++              aria-pressed={contrast === 'day'}
++              onClick={() => onContrastChange('day')}
++            >
++              {ui.contrastDay}
++            </button>
++            <button
++              id="btn-contrast-night"
++              type="button"
++              className="btn-chip"
++              aria-pressed={contrast === 'night'}
++              onClick={() => onContrastChange('night')}
++            >
++              {ui.contrastNight}
++            </button>
++          </div>
++
++          <div className="control-group" role="group" aria-label={ui.textSizeLabel}>
++            <span className="control-group-label">{ui.textSizeLabel}</span>
++            {(['100', '115', '130'] as const).map((scale) => (
++              <button
++                key={scale}
++                id={`btn-font-${scale}`}
++                type="button"
++                className="btn-chip"
++                aria-pressed={fontScale === scale}
++                onClick={() => onFontScaleChange(scale)}
++              >
++                {scale}%
++              </button>
++            ))}
++          </div>
++
++          <div className="control-group" role="group" aria-label={ui.gateModeLabel}>
++            <span className="control-group-label">{ui.gateModeLabel}</span>
++            <button
++              id="btn-gate-dev"
++              type="button"
++              className="btn-chip"
++              aria-pressed={allowDevDrafts}
++              onClick={() => onAllowDevDraftsChange(true)}
++            >
++              {ui.gateDevDraft}
++            </button>
++            <button
++              id="btn-gate-strict"
++              type="button"
++              className="btn-chip"
++              aria-pressed={!allowDevDrafts}
++              onClick={() => onAllowDevDraftsChange(false)}
++            >
++              {ui.gateStrictStudent}
++            </button>
++          </div>
++        </nav>
++      </div>
++    </header>
++  );
++}
+diff --git a/src/components/DiagramCanvas.tsx b/src/components/DiagramCanvas.tsx
+new file mode 100644
+index 0000000..cc621a1
+--- /dev/null
++++ b/src/components/DiagramCanvas.tsx
+@@ -0,0 +1,836 @@
++import { useEffect, useId, useMemo, useRef, useState } from 'react';
++import type { UiStrings } from '../i18n/uiStrings.ts';
++import {
++  computeContainedImageViewport,
++  type RenderedImageViewport,
++  scaleBoundingBox,
++  scaleImagePoint,
++  sortBoxesLargestToSmallest,
++} from '../lib/coordinateScaling.ts';
++import type { FocusDimLevel, LoadedLessonPackage } from '../types/lesson.ts';
++
++interface DiagramCanvasProps {
++  lesson: LoadedLessonPackage;
++  activeItemId: string | null;
++  onSelectItem: (itemId: string) => void;
++  focusDim: FocusDimLevel;
++  onFocusDimChange: (level: FocusDimLevel) => void;
++  ui: UiStrings;
++}
++
++const AVAILABLE_LOCAL_DIAGRAMS = import.meta.glob(
++  '/public/diagrams/*.{jpg,jpeg,png,webp,svg}',
++  { eager: true, query: '?url', import: 'default' }
++) as Record<string, string>;
++
++function resolveLocalDiagramUrl(filename: string): string | null {
++  const key = `/public/diagrams/${filename}`;
++  return AVAILABLE_LOCAL_DIAGRAMS[key] ?? null;
++}
++
++const DIM_OPACITY: Record<FocusDimLevel, number> = {
++  off: 0,
++  low: 0.28,
++  medium: 0.52,
++  high: 0.74,
++};
++
++export function DiagramCanvas({
++  lesson,
++  activeItemId,
++  onSelectItem,
++  focusDim,
++  onFocusDimChange,
++  ui,
++}: DiagramCanvasProps) {
++  const stageRef = useRef<HTMLDivElement | null>(null);
++  const imgRef = useRef<HTMLImageElement | null>(null);
++  const maskId = useId();
++
++  const localDiagramUrl = resolveLocalDiagramUrl(lesson.graph.image.filename);
++
++  const [stageSize, setStageSize] = useState({ width: 520, height: 390 });
++  const [hasRealImage, setHasRealImage] = useState(Boolean(localDiagramUrl));
++  const [measuredImgRect, setMeasuredImgRect] = useState<RenderedImageViewport | null>(
++    null
++  );
++
++  const srcWidth = lesson.graph.image.width ?? 800;
++  const srcHeight = lesson.graph.image.height ?? 600;
++  const coordMode = lesson.graph.image.coordinate_mode;
++  const aspectRatio = srcWidth > 0 && srcHeight > 0 ? srcWidth / srcHeight : 4 / 3;
++
++  useEffect(() => {
++    setHasRealImage(Boolean(localDiagramUrl));
++    setMeasuredImgRect(null);
++  }, [lesson.diagramId, localDiagramUrl]);
++
++  useEffect(() => {
++    const el = stageRef.current;
++    if (!el) return;
++
++    const updateSizes = () => {
++      const rect = el.getBoundingClientRect();
++      if (rect.width > 0 && rect.height > 0) {
++        setStageSize({ width: rect.width, height: rect.height });
++      }
++      if (imgRef.current && hasRealImage) {
++        const imgRect = imgRef.current.getBoundingClientRect();
++        if (imgRect.width > 0 && imgRect.height > 0) {
++          setMeasuredImgRect({
++            offsetX: imgRect.left - rect.left,
++            offsetY: imgRect.top - rect.top,
++            renderedWidth: imgRect.width,
++            renderedHeight: imgRect.height,
++          });
++        }
++      }
++    };
++
++    updateSizes();
++    const observer = new ResizeObserver(updateSizes);
++    observer.observe(el);
++    window.addEventListener('resize', updateSizes);
++    return () => {
++      observer.disconnect();
++      window.removeEventListener('resize', updateSizes);
++    };
++  }, [hasRealImage, lesson.diagramId]);
++
++  const viewport = useMemo<RenderedImageViewport>(() => {
++    if (hasRealImage && measuredImgRect) {
++      return measuredImgRect;
++    }
++    return computeContainedImageViewport(
++      stageSize.width,
++      stageSize.height,
++      srcWidth,
++      srcHeight
++    );
++  }, [hasRealImage, measuredImgRect, stageSize.width, stageSize.height, srcWidth, srcHeight]);
++
++  // Determine connected IDs for visual secondary highlighting
++  const connectedIds = useMemo(() => {
++    const ids = new Set<string>();
++    if (!activeItemId) return ids;
++    if (lesson.contentKind === 'science_diagram') {
++      for (const link of lesson.graph.links) {
++        if (link.from_part_id === activeItemId) ids.add(link.to_part_id);
++        if (link.to_part_id === activeItemId) ids.add(link.from_part_id);
++      }
++    } else if (lesson.graph.math_spec) {
++      for (const seg of lesson.graph.math_spec.segments) {
++        if (seg.from_point_id === activeItemId) ids.add(seg.to_point_id);
++        if (seg.to_point_id === activeItemId) ids.add(seg.from_point_id);
++      }
++    }
++    return ids;
++  }, [activeItemId, lesson]);
++
++  // Scale science boxes or math point boxes and sort largest -> smallest (NEW-09 nested box z-order)
++  const sortedBoxes = useMemo(() => {
++    if (lesson.contentKind === 'science_diagram') {
++      const boxes = lesson.graph.parts
++        .map((part) => {
++          const scaled = scaleBoundingBox(
++            part.id,
++            part.bbox,
++            coordMode,
++            srcWidth,
++            srcHeight,
++            viewport
++          );
++          if (scaled) return scaled;
++          const pt = scaleImagePoint(
++            part.x,
++            part.y,
++            coordMode,
++            srcWidth,
++            srcHeight,
++            viewport
++          );
++          if (!pt) return null;
++          return {
++            id: part.id,
++            left: pt.renderedX - 20,
++            top: pt.renderedY - 20,
++            width: 40,
++            height: 40,
++            areaNormalized: 0.01,
++          };
++        })
++        .filter((b): b is NonNullable<typeof b> => b !== null);
++      return sortBoxesLargestToSmallest(boxes);
++    }
++
++    const spec = lesson.graph.math_spec;
++    if (!spec) return [];
++    const pointBoxes = spec.points
++      .map((pt) => {
++        const scaled = scaleBoundingBox(
++          pt.id,
++          pt.bbox,
++          coordMode,
++          srcWidth,
++          srcHeight,
++          viewport
++        );
++        if (scaled) return scaled;
++        const center = scaleImagePoint(
++          pt.image_x,
++          pt.image_y,
++          coordMode,
++          srcWidth,
++          srcHeight,
++          viewport
++        );
++        if (!center) return null;
++        return {
++          id: pt.id,
++          left: center.renderedX - 16,
++          top: center.renderedY - 16,
++          width: 32,
++          height: 32,
++          areaNormalized: 0.005,
++        };
++      })
++      .filter((b): b is NonNullable<typeof b> => b !== null);
++    return sortBoxesLargestToSmallest(pointBoxes);
++  }, [coordMode, lesson, srcHeight, srcWidth, viewport]);
++
++  const activeSpotlights = useMemo(() => {
++    if (!activeItemId) return [];
++    if (lesson.contentKind === 'math_graph' && lesson.graph.math_spec) {
++      const spec = lesson.graph.math_spec;
++      if (activeItemId === 'x_axis') {
++        const a1 = scaleImagePoint(
++          spec.calibration.x.anchor_1.image_x,
++          spec.calibration.x.anchor_1.image_y,
++          coordMode,
++          srcWidth,
++          srcHeight,
++          viewport
++        );
++        const a2 = scaleImagePoint(
++          spec.calibration.x.anchor_2.image_x,
++          spec.calibration.x.anchor_2.image_y,
++          coordMode,
++          srcWidth,
++          srcHeight,
++          viewport
++        );
++        if (a1 && a2) {
++          return [
++            {
++              left: Math.min(a1.renderedX, a2.renderedX) - 18,
++              top: a1.renderedY - 22,
++              width: Math.abs(a2.renderedX - a1.renderedX) + 46,
++              height: 52,
++            },
++          ];
++        }
++      }
++      if (activeItemId === 'y_axis') {
++        const a1 = scaleImagePoint(
++          spec.calibration.y.anchor_1.image_x,
++          spec.calibration.y.anchor_1.image_y,
++          coordMode,
++          srcWidth,
++          srcHeight,
++          viewport
++        );
++        const a2 = scaleImagePoint(
++          spec.calibration.y.anchor_2.image_x,
++          spec.calibration.y.anchor_2.image_y,
++          coordMode,
++          srcWidth,
++          srcHeight,
++          viewport
++        );
++        if (a1 && a2) {
++          return [
++            {
++              left: a1.renderedX - 44,
++              top: Math.min(a1.renderedY, a2.renderedY) - 18,
++              width: 66,
++              height: Math.abs(a1.renderedY - a2.renderedY) + 36,
++            },
++          ];
++        }
++      }
++    }
++
++    const match = sortedBoxes.find((b) => b.id === activeItemId);
++    if (!match) return [];
++    return [
++      {
++        left: match.left - 6,
++        top: match.top - 6,
++        width: match.width + 12,
++        height: match.height + 12,
++      },
++    ];
++  }, [activeItemId, coordMode, lesson, sortedBoxes, srcHeight, srcWidth, viewport]);
++
++  const dimAlpha = activeItemId ? DIM_OPACITY[focusDim] : 0;
++
++  return (
++    <aside className="panel-card" aria-label={ui.visualStageHeading}>
++      <div
++        style={{
++          display: 'flex',
++          flexWrap: 'wrap',
++          justifyContent: 'space-between',
++          alignItems: 'center',
++          gap: '0.5rem',
++          marginBottom: '0.75rem',
++        }}
++      >
++        <h2 className="section-heading" style={{ margin: 0 }}>
++          {ui.visualStageHeading}
++        </h2>
++      </div>
++
++      {/* Focus Mode Dimming Selector (P1) */}
++      <div
++        className="control-group"
++        role="group"
++        aria-label={ui.focusDimLabel}
++        style={{ marginBottom: '0.8rem', flexWrap: 'wrap' }}
++      >
++        <span className="control-group-label">{ui.focusDimLabel}</span>
++        {(['off', 'low', 'medium', 'high'] as const).map((lvl) => (
++          <button
++            key={lvl}
++            id={`btn-dim-${lvl}`}
++            type="button"
++            className="btn-chip"
++            aria-pressed={focusDim === lvl}
++            onClick={() => onFocusDimChange(lvl)}
++          >
++            {ui.dimLabels[lvl]}
++          </button>
++        ))}
++      </div>
++
++      {/* Aspect-ratio-locked responsive coordinate stage */}
++      <div
++        ref={stageRef}
++        className="canvas-stage-wrapper"
++        style={{ aspectRatio: `${aspectRatio}` }}
++      >
++        {/* Optional local NCERT crop if placed in public/diagrams/<filename> */}
++        {localDiagramUrl && (
++          <img
++            ref={imgRef}
++            src={localDiagramUrl}
++            alt=""
++            aria-hidden="true"
++            onLoad={() => setHasRealImage(true)}
++            onError={() => setHasRealImage(false)}
++            style={{
++              display: hasRealImage ? 'block' : 'none',
++              width: '100%',
++              height: '100%',
++              objectFit: 'contain',
++            }}
++          />
++        )}
++
++        {/* Decorative / Low-Vision SVG Schematic + Focus Mode Dimming + Readable Math Axes */}
++        <svg
++          aria-hidden="true"
++          width={stageSize.width}
++          height={stageSize.height}
++          viewBox={`0 0 ${stageSize.width} ${stageSize.height}`}
++          style={{
++            position: 'absolute',
++            inset: 0,
++            width: '100%',
++            height: '100%',
++            pointerEvents: 'none',
++          }}
++        >
++          <defs>
++            <marker
++              id="arrow-default"
++              viewBox="0 0 10 10"
++              refX="8"
++              refY="5"
++              markerWidth="6"
++              markerHeight="6"
++              orient="auto-start-reverse"
++            >
++              <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
++            </marker>
++            <marker
++              id="arrow-active"
++              viewBox="0 0 10 10"
++              refX="8"
++              refY="5"
++              markerWidth="7"
++              markerHeight="7"
++              orient="auto-start-reverse"
++            >
++              <path d="M 0 1 L 10 5 L 0 9 z" fill="#E07A00" />
++            </marker>
++            <mask id={maskId}>
++              <rect
++                x="0"
++                y="0"
++                width={stageSize.width}
++                height={stageSize.height}
++                fill="white"
++              />
++              {activeSpotlights.map((spot, idx) => (
++                <rect
++                  key={idx}
++                  x={spot.left}
++                  y={spot.top}
++                  width={spot.width}
++                  height={spot.height}
++                  rx="8"
++                  fill="black"
++                />
++              ))}
++            </mask>
++          </defs>
++
++          {/* Science schematic links & nodes when raw textbook scan is gitignored */}
++          {!hasRealImage && lesson.contentKind === 'science_diagram' && (
++            <g style={{ color: 'var(--text-muted)' }}>
++              {lesson.graph.links.map((link) => {
++                const fromPart = lesson.graph.parts.find((p) => p.id === link.from_part_id);
++                const toPart = lesson.graph.parts.find((p) => p.id === link.to_part_id);
++                const p1 = fromPart
++                  ? scaleImagePoint(
++                      fromPart.x,
++                      fromPart.y,
++                      coordMode,
++                      srcWidth,
++                      srcHeight,
++                      viewport
++                    )
++                  : null;
++                const p2 = toPart
++                  ? scaleImagePoint(
++                      toPart.x,
++                      toPart.y,
++                      coordMode,
++                      srcWidth,
++                      srcHeight,
++                      viewport
++                    )
++                  : null;
++                if (!p1 || !p2) return null;
++                const isRelated =
++                  activeItemId === link.from_part_id || activeItemId === link.to_part_id;
++                return (
++                  <line
++                    key={link.id}
++                    x1={p1.renderedX}
++                    y1={p1.renderedY}
++                    x2={p2.renderedX}
++                    y2={p2.renderedY}
++                    stroke={isRelated ? '#E07A00' : 'currentColor'}
++                    strokeWidth={isRelated ? 3.5 : 2}
++                    markerEnd={isRelated ? 'url(#arrow-active)' : 'url(#arrow-default)'}
++                  />
++                );
++              })}
++
++              {lesson.graph.parts.map((part, idx) => {
++                const pt = scaleImagePoint(
++                  part.x,
++                  part.y,
++                  coordMode,
++                  srcWidth,
++                  srcHeight,
++                  viewport
++                );
++                if (!pt) return null;
++                const shortLabel =
++                  lesson.pack.parts[part.id]?.english_term ?? part.id;
++                const placeBelow =
++                  part.id === 'motor_neuron' ||
++                  part.id === 'relay_neuron' ||
++                  part.id === 'body_capillaries' ||
++                  part.id === 'stimulus';
++                const anchor: 'start' | 'middle' | 'end' =
++                  part.id === 'heart_right_side' || part.id === 'vein_from_body'
++                    ? 'end'
++                    : part.id === 'heart_left_side' || part.id === 'artery_to_body'
++                      ? 'start'
++                      : 'middle';
++                const dx = anchor === 'end' ? -10 : anchor === 'start' ? 10 : 0;
++                const dy = placeBelow
++                  ? 19
++                  : part.id === 'spinal_cord'
++                    ? -22
++                    : idx % 2 === 0
++                      ? -11
++                      : -14;
++                return (
++                  <g key={part.id}>
++                    <circle
++                      cx={pt.renderedX}
++                      cy={pt.renderedY}
++                      r={activeItemId === part.id ? 8 : 5.5}
++                      fill={
++                        activeItemId === part.id
++                          ? 'var(--canvas-highlight)'
++                          : 'var(--brand-primary)'
++                      }
++                    />
++                    <text
++                      x={pt.renderedX + dx}
++                      y={Math.min(
++                        stageSize.height - 6,
++                        Math.max(14, pt.renderedY + dy)
++                      )}
++                      textAnchor={anchor}
++                      fontSize="11"
++                      fontWeight="700"
++                      fill="var(--text-primary)"
++                    >
++                      {shortLabel}
++                    </text>
++                  </g>
++                );
++              })}
++            </g>
++          )}
++
++          {/* Math Cartesian Grid & Plotted Line when raw scan is gitignored */}
++          {!hasRealImage &&
++            lesson.contentKind === 'math_graph' &&
++            lesson.graph.math_spec &&
++            (() => {
++              const spec = lesson.graph.math_spec;
++              const originPt = scaleImagePoint(
++                spec.calibration.x.anchor_1.image_x,
++                spec.calibration.x.anchor_1.image_y,
++                coordMode,
++                srcWidth,
++                srcHeight,
++                viewport
++              );
++              const xMaxAnchor = scaleImagePoint(
++                spec.calibration.x.anchor_2.image_x,
++                spec.calibration.x.anchor_2.image_y,
++                coordMode,
++                srcWidth,
++                srcHeight,
++                viewport
++              );
++              const yMaxAnchor = scaleImagePoint(
++                spec.calibration.y.anchor_2.image_x,
++                spec.calibration.y.anchor_2.image_y,
++                coordMode,
++                srcWidth,
++                srcHeight,
++                viewport
++              );
++              if (!originPt || !xMaxAnchor || !yMaxAnchor) return null;
++
++              const xSpanPx = xMaxAnchor.renderedX - originPt.renderedX;
++              const xSpanVal =
++                spec.calibration.x.anchor_2.math_value -
++                spec.calibration.x.anchor_1.math_value;
++              const ySpanPx = originPt.renderedY - yMaxAnchor.renderedY;
++              const ySpanVal =
++                spec.calibration.y.anchor_2.math_value -
++                spec.calibration.y.anchor_1.math_value;
++
++              const mapMathX = (val: number) =>
++                originPt.renderedX + ((val - spec.calibration.x.anchor_1.math_value) / xSpanVal) * xSpanPx;
++              const mapMathY = (val: number) =>
++                originPt.renderedY - ((val - spec.calibration.y.anchor_1.math_value) / ySpanVal) * ySpanPx;
++
++              return (
++                <g>
++                  {/* Grid lines */}
++                  {spec.axes.x.tick_values.map((tv) => (
++                    <line
++                      key={`gx-${tv}`}
++                      x1={mapMathX(tv)}
++                      y1={mapMathY(spec.axes.y.min)}
++                      x2={mapMathX(tv)}
++                      y2={mapMathY(spec.axes.y.tick_values[spec.axes.y.tick_values.length - 1])}
++                      stroke="rgba(42, 157, 143, 0.25)"
++                      strokeWidth="1"
++                    />
++                  ))}
++                  {spec.axes.y.tick_values.map((tv) => (
++                    <line
++                      key={`gy-${tv}`}
++                      x1={mapMathX(spec.axes.x.min)}
++                      y1={mapMathY(tv)}
++                      x2={mapMathX(spec.axes.x.tick_values[spec.axes.x.tick_values.length - 1])}
++                      y2={mapMathY(tv)}
++                      stroke="rgba(42, 157, 143, 0.25)"
++                      strokeWidth="1"
++                    />
++                  ))}
++
++                  {/* Segments */}
++                  {spec.segments.map((seg) => {
++                    const fromPt = spec.points.find((p) => p.id === seg.from_point_id);
++                    const toPt = spec.points.find((p) => p.id === seg.to_point_id);
++                    const s1 = fromPt
++                      ? scaleImagePoint(
++                          fromPt.image_x,
++                          fromPt.image_y,
++                          coordMode,
++                          srcWidth,
++                          srcHeight,
++                          viewport
++                        )
++                      : null;
++                    const s2 = toPt
++                      ? scaleImagePoint(
++                          toPt.image_x,
++                          toPt.image_y,
++                          coordMode,
++                          srcWidth,
++                          srcHeight,
++                          viewport
++                        )
++                      : null;
++                    if (!s1 || !s2) return null;
++                    const isSegActive =
++                      activeItemId === seg.from_point_id || activeItemId === seg.to_point_id;
++                    return (
++                      <line
++                        key={seg.id}
++                        x1={s1.renderedX}
++                        y1={s1.renderedY}
++                        x2={s2.renderedX}
++                        y2={s2.renderedY}
++                        stroke={isSegActive ? '#E07A00' : 'var(--brand-primary)'}
++                        strokeWidth={isSegActive ? 4.5 : 2.8}
++                      />
++                    );
++                  })}
++                </g>
++              );
++            })()}
++
++          {/* Focus Mode Dimming Layer */}
++          {dimAlpha > 0 && (
++            <rect
++              x="0"
++              y="0"
++              width={stageSize.width}
++              height={stageSize.height}
++              fill={`rgba(10, 16, 26, ${dimAlpha})`}
++              mask={`url(#${maskId})`}
++            />
++          )}
++
++          {/* Math Axes & Tick Numbers rendered ABOVE Focus Mode dimming so numbers always stay readable! */}
++          {lesson.contentKind === 'math_graph' &&
++            lesson.graph.math_spec &&
++            (() => {
++              const spec = lesson.graph.math_spec;
++              const originPt = scaleImagePoint(
++                spec.calibration.x.anchor_1.image_x,
++                spec.calibration.x.anchor_1.image_y,
++                coordMode,
++                srcWidth,
++                srcHeight,
++                viewport
++              );
++              const xMaxAnchor = scaleImagePoint(
++                spec.calibration.x.anchor_2.image_x,
++                spec.calibration.x.anchor_2.image_y,
++                coordMode,
++                srcWidth,
++                srcHeight,
++                viewport
++              );
++              const yMaxAnchor = scaleImagePoint(
++                spec.calibration.y.anchor_2.image_x,
++                spec.calibration.y.anchor_2.image_y,
++                coordMode,
++                srcWidth,
++                srcHeight,
++                viewport
++              );
++              if (!originPt || !xMaxAnchor || !yMaxAnchor) return null;
++
++              const xSpanPx = xMaxAnchor.renderedX - originPt.renderedX;
++              const xSpanVal =
++                spec.calibration.x.anchor_2.math_value -
++                spec.calibration.x.anchor_1.math_value;
++              const ySpanPx = originPt.renderedY - yMaxAnchor.renderedY;
++              const ySpanVal =
++                spec.calibration.y.anchor_2.math_value -
++                spec.calibration.y.anchor_1.math_value;
++
++              const mapMathX = (val: number) =>
++                originPt.renderedX + ((val - spec.calibration.x.anchor_1.math_value) / xSpanVal) * xSpanPx;
++              const mapMathY = (val: number) =>
++                originPt.renderedY - ((val - spec.calibration.y.anchor_1.math_value) / ySpanVal) * ySpanPx;
++
++              return (
++                <g>
++                  {/* X and Y Axes */}
++                  <line
++                    x1={originPt.renderedX}
++                    y1={originPt.renderedY}
++                    x2={xMaxAnchor.renderedX + 18}
++                    y2={originPt.renderedY}
++                    stroke={activeItemId === 'x_axis' ? '#E07A00' : 'var(--text-primary)'}
++                    strokeWidth={activeItemId === 'x_axis' ? 3.5 : 2.2}
++                  />
++                  <line
++                    x1={originPt.renderedX}
++                    y1={originPt.renderedY}
++                    x2={originPt.renderedX}
++                    y2={Math.max(12, yMaxAnchor.renderedY - 16)}
++                    stroke={activeItemId === 'y_axis' ? '#E07A00' : 'var(--text-primary)'}
++                    strokeWidth={activeItemId === 'y_axis' ? 3.5 : 2.2}
++                  />
++
++                  {/* X tick numbers */}
++                  {spec.axes.x.tick_values.map((tv) => (
++                    <g key={`xt-${tv}`}>
++                      <line
++                        x1={mapMathX(tv)}
++                        y1={originPt.renderedY - 4}
++                        x2={mapMathX(tv)}
++                        y2={originPt.renderedY + 4}
++                        stroke="var(--text-primary)"
++                        strokeWidth="1.8"
++                      />
++                      <text
++                        x={mapMathX(tv)}
++                        y={originPt.renderedY + 18}
++                        textAnchor="middle"
++                        fontSize="12"
++                        fontWeight="700"
++                        fill="var(--text-primary)"
++                      >
++                        {tv}
++                      </text>
++                    </g>
++                  ))}
++
++                  {/* Y tick numbers */}
++                  {spec.axes.y.tick_values.map((tv) => (
++                    <g key={`yt-${tv}`}>
++                      <line
++                        x1={originPt.renderedX - 4}
++                        y1={mapMathY(tv)}
++                        x2={originPt.renderedX + 4}
++                        y2={mapMathY(tv)}
++                        stroke="var(--text-primary)"
++                        strokeWidth="1.8"
++                      />
++                      <text
++                        x={originPt.renderedX - 10}
++                        y={mapMathY(tv) + 4}
++                        textAnchor="end"
++                        fontSize="12"
++                        fontWeight="700"
++                        fill="var(--text-primary)"
++                      >
++                        {tv}
++                      </text>
++                    </g>
++                  ))}
++
++                  {/* Axis Titles */}
++                  <text
++                    x={(originPt.renderedX + xMaxAnchor.renderedX) / 2}
++                    y={Math.min(stageSize.height - 6, originPt.renderedY + 38)}
++                    textAnchor="middle"
++                    fontSize="12.5"
++                    fontWeight="700"
++                    fill="var(--text-primary)"
++                  >
++                    {lesson.pack.parts.x_axis?.label ?? 'X'}
++                  </text>
++                  <text
++                    x={Math.max(14, originPt.renderedX - 44)}
++                    y={(originPt.renderedY + yMaxAnchor.renderedY) / 2}
++                    textAnchor="middle"
++                    fontSize="12.5"
++                    fontWeight="700"
++                    fill="var(--text-primary)"
++                    transform={`rotate(-90 ${Math.max(14, originPt.renderedX - 44)} ${(originPt.renderedY + yMaxAnchor.renderedY) / 2})`}
++                  >
++                    {lesson.pack.parts.y_axis?.label ?? 'Y'}
++                  </text>
++
++                  {/* Plotted dots */}
++                  {spec.points.map((pt) => {
++                    const sp = scaleImagePoint(
++                      pt.image_x,
++                      pt.image_y,
++                      coordMode,
++                      srcWidth,
++                      srcHeight,
++                      viewport
++                    );
++                    if (!sp) return null;
++                    return (
++                      <circle
++                        key={`dot-${pt.id}`}
++                        cx={sp.renderedX}
++                        cy={sp.renderedY}
++                        r={activeItemId === pt.id ? 7 : 4.8}
++                        fill={
++                          activeItemId === pt.id
++                            ? 'var(--canvas-highlight)'
++                            : 'var(--brand-primary)'
++                        }
++                        stroke="var(--bg-surface)"
++                        strokeWidth="1.5"
++                      />
++                    );
++                  })}
++                </g>
++              );
++            })()}
++        </svg>
++
++        {/* Interactive Low-Vision Bounding-Box Overlays (tabIndex=-1 & aria-hidden so TalkBack uses clean semantic list buttons without duplicate focus clutter) */}
++        <div aria-hidden="true">
++          {sortedBoxes.map((box, index) => {
++            const label = lesson.pack.parts[box.id]?.label ?? box.id;
++            const isSelected = activeItemId === box.id;
++            const isConnected = connectedIds.has(box.id);
++
++            return (
++              <button
++                key={box.id}
++                type="button"
++                tabIndex={-1}
++                title={label}
++                className="canvas-overlay-box"
++                data-selected={isSelected ? 'true' : 'false'}
++                data-connected={isConnected ? 'true' : 'false'}
++                onClick={() => onSelectItem(box.id)}
++                style={{
++                  left: `${box.left}px`,
++                  top: `${box.top}px`,
++                  width: `${box.width}px`,
++                  height: `${box.height}px`,
++                  zIndex: index + 2,
++                }}
++              />
++            );
++          })}
++        </div>
++      </div>
++
++      {!hasRealImage && (
++        <p className="module-meta" style={{ marginTop: '0.65rem' }}>
++          {ui.schematicNotice}
++        </p>
++      )}
++    </aside>
++  );
++}
+diff --git a/src/components/LessonListScreen.tsx b/src/components/LessonListScreen.tsx
+new file mode 100644
+index 0000000..6cff9b8
+--- /dev/null
++++ b/src/components/LessonListScreen.tsx
+@@ -0,0 +1,267 @@
++import { useEffect, useRef, useState } from 'react';
++import type { UiStrings } from '../i18n/uiStrings.ts';
++import { BUILT_IN_MODULES, type BuiltInModuleId } from '../lib/lessonCatalog.ts';
++import { loadAndVerifyLessonPackage } from '../lib/lessonLoader.ts';
++import type { LanguageCode, LessonLoadResult } from '../types/lesson.ts';
++
++interface CatalogItem {
++  id: BuiltInModuleId;
++  result: LessonLoadResult;
++}
++
++interface LessonListScreenProps {
++  language: LanguageCode;
++  allowDevDrafts: boolean;
++  catalog: CatalogItem[];
++  onOpenLesson: (id: BuiltInModuleId) => void;
++  ui: UiStrings;
++}
++
++export function LessonListScreen({
++  language,
++  allowDevDrafts,
++  catalog,
++  onOpenLesson,
++  ui,
++}: LessonListScreenProps) {
++  const headingRef = useRef<HTMLHeadingElement | null>(null);
++  const [customGraphText, setCustomGraphText] = useState('');
++  const [customPackText, setCustomPackText] = useState('');
++  const [validatorOutcome, setValidatorOutcome] = useState<{
++    status: 'idle' | 'valid' | 'error';
++    title: string;
++    detail: string;
++  }>({ status: 'idle', title: '', detail: '' });
++
++  useEffect(() => {
++    headingRef.current?.focus();
++  }, []);
++
++  const handleValidateCustom = async (graphStr: string, packStr: string) => {
++    try {
++      const parsedGraph = JSON.parse(graphStr);
++      const parsedPack = JSON.parse(packStr);
++      const res = await loadAndVerifyLessonPackage(parsedGraph, parsedPack, {
++        allowDevDrafts,
++      });
++      if (res.ok) {
++        setValidatorOutcome({
++          status: 'valid',
++          title: `${res.lesson.pack.overview.title} (${res.lesson.diagramId}) — ${ui.shaVerifiedBadge}`,
++          detail: `Graph SHA-256: ${res.lesson.integrity.computedGraphHash.slice(0, 16)}… · Pack SHA-256: ${res.lesson.integrity.computedPackHash.slice(0, 16)}…`,
++        });
++      } else {
++        setValidatorOutcome({
++          status: 'error',
++          title: `${res.error.code}: ${res.error.title}`,
++          detail: res.error.detail,
++        });
++      }
++    } catch (err) {
++      setValidatorOutcome({
++        status: 'error',
++        title: 'JSON_PARSE_ERROR: Invalid JSON syntax',
++        detail: err instanceof Error ? err.message : 'Could not parse JSON text.',
++      });
++    }
++  };
++
++  const handleTamperedDemo = async () => {
++    const mathEntry = BUILT_IN_MODULES.find((m) => m.id === 'position_time_graph');
++    if (!mathEntry) return;
++    const tamperedGraph = structuredClone(mathEntry.graph) as Record<string, any>;
++    // Tamper plotted mathematical coordinate p1.math_y from 20 -> 25 without teacher re-approval
++    tamperedGraph.math_spec.points[1].math_y = 25;
++    const gStr = JSON.stringify(tamperedGraph, null, 2);
++    const pStr = JSON.stringify(mathEntry.packs[language], null, 2);
++    setCustomGraphText(gStr);
++    setCustomPackText(pStr);
++    await handleValidateCustom(gStr, pStr);
++  };
++
++  return (
++    <section aria-labelledby="home-main-heading">
++      <h1 id="home-main-heading" ref={headingRef} tabIndex={-1} className="page-heading">
++        {ui.homeHeading}
++      </h1>
++      <p className="page-lead">{ui.homeIntro}</p>
++
++      {/* Mode banner */}
++      <div
++        className={`notice-banner ${allowDevDrafts ? 'notice-draft' : 'notice-strict'}`}
++        role="status"
++      >
++        <p className="notice-title">
++          {allowDevDrafts ? ui.draftBannerTitle : ui.strictBannerTitle}
++        </p>
++        <p className="notice-body">
++          {allowDevDrafts ? ui.draftBannerBody : ui.strictBannerBody}
++        </p>
++      </div>
++
++      {/* Three Required Hackathon Modules */}
++      <div className="module-grid">
++        {catalog.map(({ id, result }) => {
++          if (result.ok) {
++            const { lesson } = result;
++            const typeLabel = ui.diagramTypeLabels[lesson.graph.diagram_type];
++            return (
++              <article key={id} className="module-card" aria-labelledby={`mod-title-${id}`}>
++                <div>
++                  <div className="badge-row">
++                    <span className="badge">{typeLabel}</span>
++                    <span className="badge badge-ok">{ui.shaVerifiedBadge}</span>
++                    <span
++                      className={`badge ${
++                        lesson.integrity.isApprovedForStudents ? 'badge-ok' : 'badge-warn'
++                      }`}
++                    >
++                      {lesson.integrity.isApprovedForStudents
++                        ? ui.approvedStatusBadge
++                        : ui.draftStatusBadge}
++                    </span>
++                  </div>
++
++                  <h2 id={`mod-title-${id}`} lang={language}>
++                    {lesson.pack.overview.title}
++                  </h2>
++                  <p lang={language} style={{ margin: '0.35rem 0 0.6rem' }}>
++                    {lesson.pack.overview.part_count_text}
++                  </p>
++                  <p className="module-meta">
++                    <strong>{ui.sourceLabel}:</strong> {lesson.graph.source.textbook} ·{' '}
++                    {lesson.graph.source.chapter} ({lesson.graph.source.figure_number}, p.{' '}
++                    {lesson.graph.source.page_number})
++                  </p>
++                </div>
++
++                <div>
++                  <button
++                    id={`btn-open-module-${id}`}
++                    type="button"
++                    className="btn btn-primary"
++                    style={{ width: '100%' }}
++                    onClick={() => onOpenLesson(id)}
++                  >
++                    {ui.openLessonBtn}: {lesson.pack.overview.title}
++                  </button>
++                </div>
++              </article>
++            );
++          }
++
++          return (
++            <article key={id} className="module-card" aria-labelledby={`mod-err-${id}`}>
++              <div>
++                <div className="badge-row">
++                  <span className="badge badge-err">{result.error.code}</span>
++                </div>
++                <h2 id={`mod-err-${id}`} className="mono">
++                  {id}
++                </h2>
++                <p style={{ fontWeight: 700, margin: '0.4rem 0 0.25rem' }}>
++                  {result.error.title}
++                </p>
++                <p className="module-meta">{result.error.detail}</p>
++              </div>
++              <button
++                id={`btn-blocked-module-${id}`}
++                type="button"
++                className="btn"
++                disabled
++              >
++                {ui.blockedLessonLabel}
++              </button>
++            </article>
++          );
++        })}
++      </div>
++
++      {/* Phase 4.2 Invalid / Tampered JSON Verification Drawer */}
++      <details className="validator-details" id="json-integrity-tester">
++        <summary>{ui.validatorHeading}</summary>
++        <p className="module-meta" style={{ marginBottom: '0.75rem' }}>
++          {ui.validatorIntro}
++        </p>
++
++        <div className="action-row" style={{ marginBottom: '0.75rem' }}>
++          <button
++            id="btn-simulate-tamper"
++            type="button"
++            className="btn"
++            onClick={handleTamperedDemo}
++          >
++            {ui.loadTamperedDemoBtn}
++          </button>
++          <button
++            id="btn-validate-custom-json"
++            type="button"
++            className="btn btn-primary"
++            onClick={() => handleValidateCustom(customGraphText, customPackText)}
++          >
++            {ui.validateCustomBtn}
++          </button>
++          {validatorOutcome.status !== 'idle' && (
++            <button
++              id="btn-reset-validator"
++              type="button"
++              className="btn"
++              onClick={() => {
++                setCustomGraphText('');
++                setCustomPackText('');
++                setValidatorOutcome({ status: 'idle', title: '', detail: '' });
++              }}
++            >
++              {ui.resetValidatorBtn}
++            </button>
++          )}
++        </div>
++
++        {validatorOutcome.status !== 'idle' && (
++          <div
++            role="alert"
++            className={`notice-banner ${
++              validatorOutcome.status === 'valid' ? 'notice-ok' : 'notice-strict'
++            }`}
++          >
++            <p className="notice-title">{validatorOutcome.title}</p>
++            <p className="notice-body">{validatorOutcome.detail}</p>
++          </div>
++        )}
++
++        <div
++          style={{
++            display: 'grid',
++            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
++            gap: '0.85rem',
++          }}
++        >
++          <div>
++            <label htmlFor="input-custom-graph" style={{ fontWeight: 700, fontSize: '0.9rem' }}>
++              *.graph.json
++            </label>
++            <textarea
++              id="input-custom-graph"
++              className="json-textarea"
++              value={customGraphText}
++              onChange={(e) => setCustomGraphText(e.target.value)}
++              placeholder='{"schema_version": "1.1", ...}'
++            />
++          </div>
++          <div>
++            <label htmlFor="input-custom-pack" style={{ fontWeight: 700, fontSize: '0.9rem' }}>
++              *.{language}.json
++            </label>
++            <textarea
++              id="input-custom-pack"
++              className="json-textarea"
++              value={customPackText}
++              onChange={(e) => setCustomPackText(e.target.value)}
++              placeholder='{"schema_version": "1.1", "language": "ta", ...}'
++            />
++          </div>
++        </div>
++      </details>
++    </section>
++  );
++}
+diff --git a/src/components/LessonWorkspace.tsx b/src/components/LessonWorkspace.tsx
+new file mode 100644
+index 0000000..1582f83
+--- /dev/null
++++ b/src/components/LessonWorkspace.tsx
+@@ -0,0 +1,772 @@
++import { useEffect, useRef, useState } from 'react';
++import type { UiStrings } from '../i18n/uiStrings.ts';
++import {
++  getAllNavigableIds,
++  getMathPointConnections,
++  getScienceConnections,
++  resolveSpatialDescription,
++} from '../lib/lessonCatalog.ts';
++import type { FocusDimLevel, LoadedLessonPackage } from '../types/lesson.ts';
++import { DiagramCanvas } from './DiagramCanvas.tsx';
++import { MathDataTable } from './MathDataTable.tsx';
++
++interface LessonWorkspaceProps {
++  lesson: LoadedLessonPackage;
++  onExitToLessonList: () => void;
++  focusDim: FocusDimLevel;
++  onFocusDimChange: (level: FocusDimLevel) => void;
++  ui: UiStrings;
++}
++
++export function LessonWorkspace({
++  lesson,
++  onExitToLessonList,
++  focusDim,
++  onFocusDimChange,
++  ui,
++}: LessonWorkspaceProps) {
++  const headingRef = useRef<HTMLHeadingElement | null>(null);
++
++  // null = Lesson Overview screen; string = active part / axis / point ID
++  const [activeItemId, setActiveItemId] = useState<string | null>(null);
++  const [historyStack, setHistoryStack] = useState<string[]>([]);
++  const [liveAnnouncement, setLiveAnnouncement] = useState('');
++  const [showWhereAmI, setShowWhereAmI] = useState(false);
++  const [englishTermBanner, setEnglishTermBanner] = useState<string | null>(null);
++  const [showMathTable, setShowMathTable] = useState(true);
++
++  // Reset state if module changes; preserve active item if only language changes
++  const prevDiagramIdRef = useRef(lesson.diagramId);
++  useEffect(() => {
++    if (prevDiagramIdRef.current !== lesson.diagramId) {
++      prevDiagramIdRef.current = lesson.diagramId;
++      setActiveItemId(null);
++      setHistoryStack([]);
++      setShowWhereAmI(false);
++      setEnglishTermBanner(null);
++      setShowMathTable(true);
++    }
++  }, [lesson.diagramId]);
++
++  // Move focus cleanly to main heading whenever screen or item changes for TalkBack
++  useEffect(() => {
++    headingRef.current?.focus();
++  }, [activeItemId, lesson.diagramId]);
++
++  const navigateToItem = (targetId: string, customAnnouncement?: string) => {
++    if (!(targetId in lesson.pack.parts)) return;
++    setHistoryStack((prev) =>
++      activeItemId && activeItemId !== targetId ? [...prev, activeItemId] : prev
++    );
++    setActiveItemId(targetId);
++    setEnglishTermBanner(null);
++
++    const targetLabel = lesson.pack.parts[targetId]?.label ?? targetId;
++    setLiveAnnouncement(customAnnouncement ?? targetLabel);
++  };
++
++  const handleBack = () => {
++    if (historyStack.length === 0) {
++      setActiveItemId(null);
++      setEnglishTermBanner(null);
++      setLiveAnnouncement(ui.overviewHeading);
++      return;
++    }
++    const previousId = historyStack[historyStack.length - 1];
++    setHistoryStack((prev) => prev.slice(0, -1));
++    setActiveItemId(previousId);
++    setEnglishTermBanner(null);
++    setLiveAnnouncement(lesson.pack.parts[previousId]?.label ?? previousId);
++  };
++
++  const handleReturnToOverview = () => {
++    setActiveItemId(null);
++    setHistoryStack([]);
++    setEnglishTermBanner(null);
++    setLiveAnnouncement(ui.overviewHeading);
++  };
++
++  const routeIds = lesson.graph.guided_route.part_ids;
++  const isCycleRoute = lesson.graph.guided_route.is_cycle;
++  const currentRouteIndex = activeItemId ? routeIds.indexOf(activeItemId) : -1;
++
++  const handleGuidedNext = () => {
++    if (currentRouteIndex < 0) {
++      if (routeIds.length > 0) navigateToItem(routeIds[0]);
++      return;
++    }
++    if (currentRouteIndex < routeIds.length - 1) {
++      navigateToItem(routeIds[currentRouteIndex + 1]);
++      return;
++    }
++    if (isCycleRoute && routeIds.length > 0) {
++      const startId = routeIds[0];
++      const startLabel = lesson.pack.parts[startId]?.label ?? startId;
++      navigateToItem(startId, `${ui.cycleCompleteAnnouncement} ${startLabel}`);
++    }
++  };
++
++  const handleGuidedPrev = () => {
++    if (currentRouteIndex > 0) {
++      navigateToItem(routeIds[currentRouteIndex - 1]);
++    }
++  };
++
++  const previousVisitedId =
++    historyStack.length > 0 ? historyStack[historyStack.length - 1] : null;
++  const previousVisitedLabel = previousVisitedId
++    ? lesson.pack.parts[previousVisitedId]?.label ?? previousVisitedId
++    : null;
++
++  const allIds = getAllNavigableIds(lesson.graph, lesson.pack);
++  const lang = lesson.language;
++
++  return (
++    <div>
++      {/* Polite TalkBack Live Region */}
++      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
++        {liveAnnouncement}
++      </div>
++
++      {/* Persistent Safe Navigation Bar: All Modules, Overview, Back */}
++      <nav
++        className="workspace-nav-bar"
++        aria-label={lang === 'ta' ? 'பாட வழிசெலுத்தல்' : 'Lesson navigation'}
++      >
++        <button
++          id="btn-all-modules"
++          type="button"
++          className="btn"
++          onClick={onExitToLessonList}
++        >
++          ← {ui.allLessonsBtn}
++        </button>
++
++        {activeItemId !== null && (
++          <>
++            <button
++              id="btn-safe-back"
++              type="button"
++              className="btn"
++              onClick={handleBack}
++            >
++              ↩ {ui.backBtn}
++            </button>
++            <button
++              id="btn-safe-overview"
++              type="button"
++              className="btn"
++              onClick={handleReturnToOverview}
++            >
++              ⌂ {ui.overviewBtn}
++            </button>
++          </>
++        )}
++
++        <div className="badge-row" style={{ marginLeft: 'auto' }}>
++          <span className="badge badge-ok">{ui.shaVerifiedBadge}</span>
++          <span
++            className={`badge ${
++              lesson.integrity.isApprovedForStudents ? 'badge-ok' : 'badge-warn'
++            }`}
++          >
++            {lesson.integrity.isApprovedForStudents
++              ? ui.approvedStatusBadge
++              : ui.draftStatusBadge}
++          </span>
++        </div>
++      </nav>
++
++      <div className="workspace-grid">
++        {/* Primary Semantic TalkBack Column */}
++        <div>
++          {activeItemId === null ? (
++            /* ================= OVERVIEW SCREEN ================= */
++            <section className="panel-card" aria-labelledby="lesson-overview-heading">
++              <p className="badge" style={{ marginBottom: '0.5rem' }}>
++                {ui.diagramTypeLabels[lesson.graph.diagram_type]}
++              </p>
++              <h1
++                id="lesson-overview-heading"
++                ref={headingRef}
++                tabIndex={-1}
++                className="page-heading"
++                lang={lang}
++              >
++                {lesson.pack.overview.title}
++              </h1>
++
++              <p className="explanation-text" lang={lang}>
++                {lesson.pack.overview.summary}
++              </p>
++              <p style={{ fontWeight: 700 }} lang={lang}>
++                {lesson.pack.overview.part_count_text}
++              </p>
++
++              <p className="module-meta">
++                <strong>{ui.sourceLabel}:</strong> {lesson.graph.source.attribution}
++              </p>
++
++              <div className="action-row" style={{ marginTop: '1.1rem' }}>
++                {routeIds.length > 0 && (
++                  <button
++                    id="btn-start-guided-route"
++                    type="button"
++                    className="btn btn-primary"
++                    onClick={() => navigateToItem(routeIds[0])}
++                  >
++                    {ui.startGuidedBtn}:{' '}
++                    {lesson.pack.parts[routeIds[0]]?.label ?? routeIds[0]}
++                  </button>
++                )}
++              </div>
++
++              {/* Direct Jump Controls */}
++              {lesson.contentKind === 'science_diagram' ? (
++                <div style={{ marginTop: '1.5rem' }}>
++                  <h2 className="section-heading">{ui.jumpToSectionHeading}</h2>
++                  <ul className="connection-list">
++                    {allIds.map((partId) => {
++                      const partText = lesson.pack.parts[partId];
++                      return (
++                        <li key={partId}>
++                          <button
++                            id={`btn-overview-part-${partId}`}
++                            type="button"
++                            className="connection-btn"
++                            lang={lang}
++                            onClick={() => navigateToItem(partId)}
++                          >
++                            <span className="connection-title">{partText.label}</span>
++                            <span className="connection-desc">
++                              {partText.explanation}
++                            </span>
++                          </button>
++                        </li>
++                      );
++                    })}
++                  </ul>
++                </div>
++              ) : (
++                /* Math Graph Overview Sections: Axes, Plotted Points, and Data Table */
++                lesson.graph.math_spec && (
++                  <div style={{ marginTop: '1.4rem' }}>
++                    <h2 className="section-heading">{ui.jumpToAxesHeading}</h2>
++                    <div className="action-row" style={{ marginBottom: '1.25rem' }}>
++                      {(['x_axis', 'y_axis'] as const).map((axisId) => (
++                        <button
++                          key={axisId}
++                          id={`btn-overview-axis-${axisId}`}
++                          type="button"
++                          className="btn"
++                          lang={lang}
++                          onClick={() => navigateToItem(axisId)}
++                        >
++                          {lesson.pack.parts[axisId]?.label ?? axisId}
++                        </button>
++                      ))}
++                    </div>
++
++                    <h2 className="section-heading">{ui.jumpToPointsHeading}</h2>
++                    <div className="action-row" style={{ marginBottom: '1.35rem' }}>
++                      {lesson.graph.math_spec.points.map((pt) => (
++                        <button
++                          key={pt.id}
++                          id={`btn-overview-point-${pt.id}`}
++                          type="button"
++                          className="btn"
++                          lang={lang}
++                          onClick={() => navigateToItem(pt.id)}
++                        >
++                          {lesson.pack.parts[pt.id]?.label ?? pt.id}
++                        </button>
++                      ))}
++                    </div>
++
++                    <h2 className="section-heading">{ui.dataTableHeading}</h2>
++                    <MathDataTable
++                      lesson={lesson}
++                      activeItemId={activeItemId}
++                      onSelectPoint={(pid) => navigateToItem(pid)}
++                      ui={ui}
++                    />
++                  </div>
++                )
++              )}
++            </section>
++          ) : (
++            /* ================= ACTIVE PART / AXIS / POINT SCREEN ================= */
++            (() => {
++              const itemText = lesson.pack.parts[activeItemId];
++              const spatialDescription = resolveSpatialDescription(lesson, activeItemId);
++              const isMath = lesson.contentKind === 'math_graph';
++              const mathSpec = lesson.graph.math_spec;
++              const isAxis =
++                isMath && (activeItemId === 'x_axis' || activeItemId === 'y_axis');
++
++              const scienceLinks = !isMath
++                ? getScienceConnections(lesson.graph, activeItemId)
++                : { outgoing: [], incoming: [] };
++              const mathConnections =
++                isMath && !isAxis
++                  ? getMathPointConnections(lesson.graph, activeItemId)
++                  : { point: null, outgoing: [], incoming: [] };
++
++              const handleAnnounceEnglishTerm = () => {
++                const term = itemText.english_term;
++                setEnglishTermBanner(term);
++                setLiveAnnouncement(`${ui.englishTermAnnouncePrefix} ${term}`);
++              };
++
++              const handleToggleWhereAmI = () => {
++                const nextOpen = !showWhereAmI;
++                setShowWhereAmI(nextOpen);
++                if (nextOpen) {
++                  const fromMsg = previousVisitedLabel
++                    ? `${ui.arrivedFromLabel} ${previousVisitedLabel}.`
++                    : `${ui.arrivedStartLabel}.`;
++                  const spaceMsg = spatialDescription
++                    ? ` ${ui.spatialNoteLabel} ${spatialDescription}`
++                    : '';
++                  setLiveAnnouncement(`${itemText.label}. ${fromMsg}${spaceMsg}`);
++                }
++              };
++
++              return (
++                <>
++                  <section className="panel-card" aria-labelledby="active-item-heading">
++                    {currentRouteIndex >= 0 && (
++                      <p className="badge" style={{ marginBottom: '0.5rem' }}>
++                        {ui.guidedStepHeading}: {currentRouteIndex + 1} / {routeIds.length}
++                      </p>
++                    )}
++
++                    <h1
++                      id="active-item-heading"
++                      ref={headingRef}
++                      tabIndex={-1}
++                      className="page-heading"
++                      lang={lang}
++                    >
++                      {itemText.label}
++                    </h1>
++
++                    {/* Math Verified Coordinates Card (invariant across image resize) */}
++                    {isMath && mathConnections.point && mathSpec && (
++                      <div
++                        className="panel-card"
++                        style={{
++                          margin: '0.8rem 0',
++                          padding: '0.9rem 1rem',
++                          background: 'var(--bg-subtle)',
++                        }}
++                      >
++                        <h2 className="section-heading" style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>
++                          {ui.mathCoordsCardHeading}
++                        </h2>
++                        <div className="math-coord-grid">
++                          <div className="math-coord-item">
++                            <span className="math-coord-label">
++                              {lesson.pack.parts.x_axis?.label ?? 'X'}
++                            </span>
++                            <span className="math-coord-value">
++                              {mathConnections.point.math_x}
++                              {mathSpec.axes.x.unit ? ` ${mathSpec.axes.x.unit}` : ''}
++                            </span>
++                          </div>
++                          <div className="math-coord-item">
++                            <span className="math-coord-label">
++                              {lesson.pack.parts.y_axis?.label ?? 'Y'}
++                            </span>
++                            <span className="math-coord-value">
++                              {mathConnections.point.math_y}
++                              {mathSpec.axes.y.unit ? ` ${mathSpec.axes.y.unit}` : ''}
++                            </span>
++                          </div>
++                        </div>
++                        <p className="module-meta" style={{ margin: 0 }}>
++                          {ui.mathInvarianceNote}
++                        </p>
++                      </div>
++                    )}
++
++                    {/* Math Axis Specification Card */}
++                    {isAxis && mathSpec && (
++                      <div
++                        className="panel-card"
++                        style={{
++                          margin: '0.8rem 0',
++                          padding: '0.9rem 1rem',
++                          background: 'var(--bg-subtle)',
++                        }}
++                      >
++                        {(() => {
++                          const axis =
++                            activeItemId === 'x_axis'
++                              ? mathSpec.axes.x
++                              : mathSpec.axes.y;
++                          return (
++                            <dl
++                              style={{
++                                margin: 0,
++                                display: 'grid',
++                                gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
++                                gap: '0.6rem',
++                              }}
++                            >
++                              <div>
++                                <dt style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
++                                  {ui.axisRangeLabel}
++                                </dt>
++                                <dd className="mono" style={{ margin: 0, fontWeight: 700 }}>
++                                  {axis.min} → {axis.max} {axis.unit ?? ''}
++                                </dd>
++                              </div>
++                              <div>
++                                <dt style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
++                                  {ui.axisUnitLabel}
++                                </dt>
++                                <dd className="mono" style={{ margin: 0, fontWeight: 700 }}>
++                                  {axis.unit ?? ui.unitlessLabel}
++                                </dd>
++                              </div>
++                              <div>
++                                <dt style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
++                                  {ui.axisDirectionLabel}
++                                </dt>
++                                <dd style={{ margin: 0, fontWeight: 700 }}>
++                                  {ui.axisDirectionLabels[axis.direction]}
++                                </dd>
++                              </div>
++                              <div>
++                                <dt style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
++                                  {ui.axisTicksLabel}
++                                </dt>
++                                <dd className="mono" style={{ margin: 0, fontWeight: 700 }}>
++                                  {axis.tick_values.join(', ')}
++                                  {axis.tick_spacing ? ` (Δ = ${axis.tick_spacing})` : ''}
++                                </dd>
++                              </div>
++                            </dl>
++                          );
++                        })()}
++                      </div>
++                    )}
++
++                    <p className="explanation-text" lang={lang}>
++                      {itemText.explanation}
++                    </p>
++
++                    {/* Helper Actions: English Scientific/Math Term (in Tamil mode) & Where Am I? */}
++                    <div className="action-row">
++                      {lang === 'ta' && (
++                        <button
++                          id="btn-english-term"
++                          type="button"
++                          className="btn"
++                          onClick={handleAnnounceEnglishTerm}
++                        >
++                          {ui.englishTermBtn}
++                        </button>
++                      )}
++                      <button
++                        id="btn-where-am-i"
++                        type="button"
++                        className="btn"
++                        aria-expanded={showWhereAmI}
++                        onClick={handleToggleWhereAmI}
++                      >
++                        {ui.whereAmIBtn}
++                      </button>
++                    </div>
++
++                    {englishTermBanner && (
++                      <div
++                        className="notice-banner notice-ok"
++                        style={{ marginTop: '0.85rem', marginBottom: 0 }}
++                      >
++                        <p className="notice-title">
++                          {ui.englishTermAnnouncePrefix}{' '}
++                          <span lang="en">{englishTermBanner}</span>
++                        </p>
++                      </div>
++                    )}
++
++                    {showWhereAmI && (
++                      <div
++                        className="notice-banner"
++                        style={{
++                          marginTop: '0.85rem',
++                          marginBottom: 0,
++                          background: 'var(--bg-accent-soft)',
++                        }}
++                      >
++                        <p className="notice-title">{ui.whereAmIHeading}</p>
++                        <p className="notice-body">
++                          <strong>{itemText.label}</strong> ·{' '}
++                          {previousVisitedLabel
++                            ? `${ui.arrivedFromLabel} ${previousVisitedLabel}`
++                            : ui.arrivedStartLabel}
++                        </p>
++                        {spatialDescription && (
++                          <p className="notice-body">
++                            <strong>{ui.spatialNoteLabel}</strong> {spatialDescription}
++                          </p>
++                        )}
++                      </div>
++                    )}
++
++                    {/* Guided Route Step Controls */}
++                    {routeIds.length > 0 && (
++                      <div
++                        style={{
++                          marginTop: '1.15rem',
++                          paddingTop: '0.95rem',
++                          borderTop: '1.5px solid var(--border-subtle)',
++                        }}
++                      >
++                        <div className="action-row" style={{ marginTop: 0 }}>
++                          <button
++                            id="btn-guided-prev"
++                            type="button"
++                            className="btn"
++                            disabled={currentRouteIndex <= 0}
++                            onClick={handleGuidedPrev}
++                          >
++                            ← {ui.prevGuidedBtn}
++                          </button>
++
++                          {(currentRouteIndex < routeIds.length - 1 || isCycleRoute) && (
++                            <button
++                              id="btn-guided-next"
++                              type="button"
++                              className="btn btn-primary"
++                              onClick={handleGuidedNext}
++                            >
++                              {currentRouteIndex === routeIds.length - 1 && isCycleRoute
++                                ? `↻ ${ui.completeCycleBtn}`
++                                : `${ui.nextGuidedBtn} →`}
++                            </button>
++                          )}
++                        </div>
++                      </div>
++                    )}
++                  </section>
++
++                  {/* ================= SCIENCE CONNECTIONS ================= */}
++                  {!isMath && (
++                    <>
++                      <section className="panel-card" aria-labelledby="outgoing-links-heading">
++                        <h2 id="outgoing-links-heading" className="section-heading">
++                          {ui.outgoingHeading} ({scienceLinks.outgoing.length})
++                        </h2>
++                        {scienceLinks.outgoing.length === 0 ? (
++                          <p className="module-meta">{ui.noOutgoingText}</p>
++                        ) : (
++                          <ul className="connection-list">
++                            {scienceLinks.outgoing.map((link) => {
++                              const linkText = lesson.pack.links[link.id];
++                              const targetPart = lesson.pack.parts[link.to_part_id];
++                              return (
++                                <li key={link.id}>
++                                  <button
++                                    id={`btn-outgoing-${link.id}`}
++                                    type="button"
++                                    className="connection-btn connection-btn-outgoing"
++                                    lang={lang}
++                                    onClick={() => navigateToItem(link.to_part_id)}
++                                  >
++                                    <span className="connection-title">
++                                      {ui.followOutgoingPrefix} {linkText?.label} →{' '}
++                                      {targetPart?.label ?? link.to_part_id}
++                                    </span>
++                                    <span className="connection-desc">
++                                      {linkText?.explanation}
++                                    </span>
++                                  </button>
++                                </li>
++                              );
++                            })}
++                          </ul>
++                        )}
++                      </section>
++
++                      <section className="panel-card" aria-labelledby="incoming-links-heading">
++                        <h2 id="incoming-links-heading" className="section-heading">
++                          {ui.incomingHeading} ({scienceLinks.incoming.length})
++                        </h2>
++                        {scienceLinks.incoming.length === 0 ? (
++                          <p className="module-meta">{ui.noIncomingText}</p>
++                        ) : (
++                          <ul className="connection-list">
++                            {scienceLinks.incoming.map((link) => {
++                              const linkText = lesson.pack.links[link.id];
++                              const sourcePart = lesson.pack.parts[link.from_part_id];
++                              return (
++                                <li key={link.id}>
++                                  <button
++                                    id={`btn-incoming-${link.id}`}
++                                    type="button"
++                                    className="connection-btn connection-btn-incoming"
++                                    lang={lang}
++                                    onClick={() => navigateToItem(link.from_part_id)}
++                                  >
++                                    <span className="connection-title">
++                                      {ui.followIncomingPrefix}{' '}
++                                      {sourcePart?.label ?? link.from_part_id} ({linkText?.label})
++                                    </span>
++                                    <span className="connection-desc">
++                                      {linkText?.explanation}
++                                    </span>
++                                  </button>
++                                </li>
++                              );
++                            })}
++                          </ul>
++                        )}
++                      </section>
++                    </>
++                  )}
++
++                  {/* ================= MATH SEGMENTS, AXES & DATA TABLE ================= */}
++                  {isMath && mathSpec && (
++                    <>
++                      {!isAxis && (
++                        <>
++                          <section className="panel-card" aria-labelledby="math-out-seg-heading">
++                            <h2 id="math-out-seg-heading" className="section-heading">
++                              {ui.outgoingHeading} ({mathConnections.outgoing.length})
++                            </h2>
++                            {mathConnections.outgoing.length === 0 ? (
++                              <p className="module-meta">{ui.noOutgoingText}</p>
++                            ) : (
++                              <ul className="connection-list">
++                                {mathConnections.outgoing.map((seg) => {
++                                  const segText = lesson.pack.links[seg.id];
++                                  const nextPt = lesson.pack.parts[seg.to_point_id];
++                                  return (
++                                    <li key={seg.id}>
++                                      <button
++                                        id={`btn-seg-out-${seg.id}`}
++                                        type="button"
++                                        className="connection-btn connection-btn-outgoing"
++                                        lang={lang}
++                                        onClick={() => navigateToItem(seg.to_point_id)}
++                                      >
++                                        <span className="connection-title">
++                                          {ui.followOutgoingPrefix}{' '}
++                                          {nextPt?.label ?? seg.to_point_id} · [
++                                          {ui.trendLabels[seg.trend]}]
++                                        </span>
++                                        <span className="connection-desc">
++                                          {segText?.explanation}
++                                        </span>
++                                      </button>
++                                    </li>
++                                  );
++                                })}
++                              </ul>
++                            )}
++                          </section>
++
++                          <section className="panel-card" aria-labelledby="math-in-seg-heading">
++                            <h2 id="math-in-seg-heading" className="section-heading">
++                              {ui.incomingHeading} ({mathConnections.incoming.length})
++                            </h2>
++                            {mathConnections.incoming.length === 0 ? (
++                              <p className="module-meta">{ui.noIncomingText}</p>
++                            ) : (
++                              <ul className="connection-list">
++                                {mathConnections.incoming.map((seg) => {
++                                  const segText = lesson.pack.links[seg.id];
++                                  const prevPt = lesson.pack.parts[seg.from_point_id];
++                                  return (
++                                    <li key={seg.id}>
++                                      <button
++                                        id={`btn-seg-in-${seg.id}`}
++                                        type="button"
++                                        className="connection-btn connection-btn-incoming"
++                                        lang={lang}
++                                        onClick={() => navigateToItem(seg.from_point_id)}
++                                      >
++                                        <span className="connection-title">
++                                          {ui.followIncomingPrefix}{' '}
++                                          {prevPt?.label ?? seg.from_point_id} · [
++                                          {ui.trendLabels[seg.trend]}]
++                                        </span>
++                                        <span className="connection-desc">
++                                          {segText?.explanation}
++                                        </span>
++                                      </button>
++                                    </li>
++                                  );
++                                })}
++                              </ul>
++                            )}
++                          </section>
++                        </>
++                      )}
++
++                      {/* Quick Axis & Point Switcher + Accessible Data Table */}
++                      <section className="panel-card" aria-labelledby="math-axes-table-heading">
++                        <h2 id="math-axes-table-heading" className="section-heading">
++                          {ui.jumpToAxesHeading} & {ui.dataTableHeading}
++                        </h2>
++                        <div className="action-row" style={{ marginTop: 0, marginBottom: '0.85rem' }}>
++                          <button
++                            id="btn-jump-x-axis"
++                            type="button"
++                            className="btn"
++                            onClick={() => navigateToItem('x_axis')}
++                          >
++                            {lesson.pack.parts.x_axis?.label ?? 'X-Axis'}
++                          </button>
++                          <button
++                            id="btn-jump-y-axis"
++                            type="button"
++                            className="btn"
++                            onClick={() => navigateToItem('y_axis')}
++                          >
++                            {lesson.pack.parts.y_axis?.label ?? 'Y-Axis'}
++                          </button>
++                          <button
++                            id="btn-toggle-math-table"
++                            type="button"
++                            className="btn"
++                            aria-expanded={showMathTable}
++                            onClick={() => setShowMathTable((v) => !v)}
++                          >
++                            {showMathTable ? ui.hideDataTableBtn : ui.showDataTableBtn}
++                          </button>
++                        </div>
++
++                        {showMathTable && (
++                          <MathDataTable
++                            lesson={lesson}
++                            activeItemId={activeItemId}
++                            onSelectPoint={(pid) => navigateToItem(pid)}
++                            ui={ui}
++                          />
++                        )}
++                      </section>
++                    </>
++                  )}
++                </>
++              );
++            })()
++          )}
++        </div>
++
++        {/* Low-Vision Responsive Visual Companion & Focus Mode Column */}
++        <DiagramCanvas
++          lesson={lesson}
++          activeItemId={activeItemId}
++          onSelectItem={(id) => navigateToItem(id)}
++          focusDim={focusDim}
++          onFocusDimChange={onFocusDimChange}
++          ui={ui}
++        />
++      </div>
++    </div>
++  );
++}
+diff --git a/src/components/MathDataTable.tsx b/src/components/MathDataTable.tsx
+new file mode 100644
+index 0000000..2dea294
+--- /dev/null
++++ b/src/components/MathDataTable.tsx
+@@ -0,0 +1,84 @@
++import type { UiStrings } from '../i18n/uiStrings.ts';
++import type { LoadedLessonPackage } from '../types/lesson.ts';
++
++interface MathDataTableProps {
++  lesson: LoadedLessonPackage;
++  activeItemId: string | null;
++  onSelectPoint: (pointId: string) => void;
++  ui: UiStrings;
++}
++
++export function MathDataTable({
++  lesson,
++  activeItemId,
++  onSelectPoint,
++  ui,
++}: MathDataTableProps) {
++  const spec = lesson.graph.math_spec;
++  if (!spec) return null;
++
++  const xLabel = lesson.pack.parts.x_axis?.label ?? 'X';
++  const yLabel = lesson.pack.parts.y_axis?.label ?? 'Y';
++  const xUnit = spec.axes.x.unit ? ` (${spec.axes.x.unit})` : '';
++  const yUnit = spec.axes.y.unit ? ` (${spec.axes.y.unit})` : '';
++
++  return (
++    <div className="table-scroll">
++      <table className="accessible-table" id="math-verified-data-table">
++        <caption>
++          {lesson.pack.overview.title} — {ui.tableCaption}
++        </caption>
++        <thead>
++          <tr>
++            <th scope="col">{ui.tablePointCol}</th>
++            <th scope="col">{xLabel}</th>
++            <th scope="col">{yLabel}</th>
++            <th scope="col">{ui.tableTrendCol}</th>
++            <th scope="col">{ui.tableActionCol}</th>
++          </tr>
++        </thead>
++        <tbody>
++          {spec.points.map((pt) => {
++            const incomingSeg = spec.segments.find((s) => s.to_point_id === pt.id);
++            const localizedPoint = lesson.pack.parts[pt.id];
++            const isSelected = activeItemId === pt.id;
++
++            return (
++              <tr key={pt.id} data-active={isSelected ? 'true' : 'false'}>
++                <th scope="row">
++                  {localizedPoint?.label ?? pt.id.toUpperCase()}
++                </th>
++                <td className="mono">
++                  {pt.math_x}
++                  {xUnit}
++                </td>
++                <td className="mono">
++                  {pt.math_y}
++                  {yUnit}
++                </td>
++                <td>
++                  {incomingSeg
++                    ? ui.trendLabels[incomingSeg.trend]
++                    : lesson.language === 'ta'
++                      ? 'தொடக்கப் புள்ளி (Origin)'
++                      : 'Starting origin'}
++                </td>
++                <td>
++                  <button
++                    id={`btn-table-point-${pt.id}`}
++                    type="button"
++                    className="btn"
++                    style={{ minHeight: '40px', padding: '0.35rem 0.7rem' }}
++                    onClick={() => onSelectPoint(pt.id)}
++                  >
++                    {ui.inspectPointBtn}: {localizedPoint?.label ?? pt.id}
++                  </button>
++                </td>
++              </tr>
++            );
++          })}
++        </tbody>
++      </table>
++    </div>
++  );
++}
+diff --git a/src/i18n/uiStrings.ts b/src/i18n/uiStrings.ts
+new file mode 100644
+index 0000000..448e398
+--- /dev/null
++++ b/src/i18n/uiStrings.ts
+@@ -0,0 +1,309 @@
++import type {
++  AxisDirection,
++  DiagramType,
++  FocusDimLevel,
++  LanguageCode,
++  SegmentTrend,
++} from '../types/lesson.ts';
++
++export interface UiStrings {
++  appName: string;
++  appSubtitle: string;
++  skipToMain: string;
++  languageLabel: string;
++  tamilName: string;
++  englishName: string;
++  contrastLabel: string;
++  contrastDay: string;
++  contrastNight: string;
++  textSizeLabel: string;
++  gateModeLabel: string;
++  gateDevDraft: string;
++  gateStrictStudent: string;
++  homeHeading: string;
++  homeIntro: string;
++  draftBannerTitle: string;
++  draftBannerBody: string;
++  strictBannerTitle: string;
++  strictBannerBody: string;
++  openLessonBtn: string;
++  blockedLessonLabel: string;
++  shaVerifiedBadge: string;
++  draftStatusBadge: string;
++  approvedStatusBadge: string;
++  sourceLabel: string;
++  allLessonsBtn: string;
++  overviewBtn: string;
++  backBtn: string;
++  overviewHeading: string;
++  startGuidedBtn: string;
++  jumpToSectionHeading: string;
++  jumpToAxesHeading: string;
++  jumpToPointsHeading: string;
++  dataTableHeading: string;
++  showDataTableBtn: string;
++  hideDataTableBtn: string;
++  englishTermBtn: string;
++  englishTermAnnouncePrefix: string;
++  whereAmIBtn: string;
++  whereAmIHeading: string;
++  arrivedFromLabel: string;
++  arrivedStartLabel: string;
++  spatialNoteLabel: string;
++  outgoingHeading: string;
++  incomingHeading: string;
++  noOutgoingText: string;
++  noIncomingText: string;
++  followOutgoingPrefix: string;
++  followIncomingPrefix: string;
++  guidedStepHeading: string;
++  prevGuidedBtn: string;
++  nextGuidedBtn: string;
++  completeCycleBtn: string;
++  cycleCompleteAnnouncement: string;
++  mathCoordsCardHeading: string;
++  mathInvarianceNote: string;
++  axisRangeLabel: string;
++  axisUnitLabel: string;
++  axisDirectionLabel: string;
++  axisTicksLabel: string;
++  axisSpacingLabel: string;
++  unitlessLabel: string;
++  tableCaption: string;
++  tablePointCol: string;
++  tableTrendCol: string;
++  tableActionCol: string;
++  inspectPointBtn: string;
++  visualStageHeading: string;
++  focusDimLabel: string;
++  schematicNotice: string;
++  validatorHeading: string;
++  validatorIntro: string;
++  validateCustomBtn: string;
++  loadTamperedDemoBtn: string;
++  resetValidatorBtn: string;
++  diagramTypeLabels: Record<DiagramType, string>;
++  trendLabels: Record<SegmentTrend, string>;
++  axisDirectionLabels: Record<AxisDirection, string>;
++  dimLabels: Record<FocusDimLevel, string>;
++}
++
++export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
++  ta: {
++    appName: 'வரைபட வழிகாட்டி',
++    appSubtitle: 'அறிவியல் வரைபடங்கள் மற்றும் நேரியல் கணித வரைபடங்களுக்கான TalkBack-முதன்மை கற்றல் தளம்',
++    skipToMain: 'முதன்மைப் பகுதிக்குச் செல்',
++    languageLabel: 'மொழி',
++    tamilName: 'தமிழ் (முதன்மை)',
++    englishName: 'English',
++    contrastLabel: 'நிற வேறுபாடு',
++    contrastDay: 'பகல் தாள்',
++    contrastNight: 'இரவு உயர் வேறுபாடு',
++    textSizeLabel: 'எழுத்து அளவு',
++    gateModeLabel: 'சரிபார்ப்பு நிலை',
++    gateDevDraft: 'உருவாக்க வரைவு முன்னோட்டம்',
++    gateStrictStudent: 'மாணவர் பாதுகாப்பு நிலை',
++    homeHeading: 'பாடத் தொகுப்புகளைத் தேர்ந்தெடுக்கவும்',
++    homeIntro:
++      'ஒரு பாடத்தைத் தொடங்குவதற்கு முன் மொழியைத் தேர்ந்தெடுத்து, அறிவியல் வரைபடம் அல்லது நேரியல் கணித வரைபடத்தைத் திறக்கவும்.',
++    draftBannerTitle: 'உருவாக்க வரைவு முன்னோட்டம் (Development Draft)',
++    draftBannerBody:
++      'SHA-256 ஒருமைப்பாடு சரிபார்க்கப்பட்டது. ஆசிரியர் இறுதி ஒப்புதல் நிலுவையில் உள்ளதால் இது உள் சோதனைக்கு மட்டுமே.',
++    strictBannerTitle: 'கடுமையான மாணவர் பாதுகாப்பு நிலை இயக்கத்தில் உள்ளது',
++    strictBannerBody:
++      'ஆசிரியர் ஒப்புதல் பெறாத வரைவு பாடங்கள் மாணவர்களுக்குத் திறக்கப்படாது (verifyLanguagePackApproval).',
++    openLessonBtn: 'பாடத்தைத் திற',
++    blockedLessonLabel: 'மாணவர் நிலையில் தடுக்கப்பட்டது',
++    shaVerifiedBadge: 'SHA-256 சரிபார்க்கப்பட்டது',
++    draftStatusBadge: 'வரைவு · ஆசிரியர் ஒப்புதல் நிலுவை',
++    approvedStatusBadge: 'ஆசிரியர் ஒப்புதல் பெற்றது',
++    sourceLabel: 'பாடநூல் ஆதாரம்',
++    allLessonsBtn: 'அனைத்துப் பாடங்கள்',
++    overviewBtn: 'பாட அறிமுகம் (Overview)',
++    backBtn: 'பின்செல் (Back)',
++    overviewHeading: 'பாட அறிமுகம்',
++    startGuidedBtn: 'வழிகாட்டப்பட்ட பாதையைத் தொடங்கு',
++    jumpToSectionHeading: 'எந்தப் பகுதிக்கும் நேரடியாகச் செல்லவும்',
++    jumpToAxesHeading: 'அச்சுகளை ஆராய்க (X மற்றும் Y அச்சுகள்)',
++    jumpToPointsHeading: 'குறிக்கப்பட்ட புள்ளிகளை ஆராய்க',
++    dataTableHeading: 'அணுகக்கூடிய எண் தரவு அட்டவணை',
++    showDataTableBtn: 'எண் தரவு அட்டவணையைக் காட்டு',
++    hideDataTableBtn: 'எண் தரவு அட்டவணையை மறை',
++    englishTermBtn: 'ஆங்கில அறிவியல் / கணிதச் சொல்லைக் கேள்',
++    englishTermAnnouncePrefix: 'ஆங்கிலச் சொல்:',
++    whereAmIBtn: 'நான் எங்கே இருக்கிறேன்? (Where am I?)',
++    whereAmIHeading: 'தற்போதைய நிலை மற்றும் திசை வழிகாட்டல்',
++    arrivedFromLabel: 'முந்தைய படி:',
++    arrivedStartLabel: 'பாட அறிமுகத்திலிருந்து தொடங்கப்பட்டது',
++    spatialNoteLabel: 'வரைபட இட அமைப்பு:',
++    outgoingHeading: 'இங்கிருந்து வெளியே செல்லும் இணைப்புகள்',
++    incomingHeading: 'இங்கு வந்து சேரும் இணைப்புகள்',
++    noOutgoingText: 'இப்பகுதியிலிருந்து வெளியே செல்லும் இணைப்புகள் எதுவும் இல்லை (முடிவுப் புள்ளி).',
++    noIncomingText: 'இப்பகுதிக்கு உள்ளே வரும் இணைப்புகள் எதுவும் இல்லை (தொடக்கப் புள்ளி).',
++    followOutgoingPrefix: 'அடுத்த இணைப்பு:',
++    followIncomingPrefix: 'முந்தைய இணைப்பு:',
++    guidedStepHeading: 'வழிகாட்டப்பட்ட வரிசைப் பாதை',
++    prevGuidedBtn: 'முந்தைய படி',
++    nextGuidedBtn: 'அடுத்த படி',
++    completeCycleBtn: 'சுழற்சியை நிறைவு செய் (தொடக்கத்திற்குத் திரும்பு)',
++    cycleCompleteAnnouncement:
++      'சுழற்சி முழுமையடைந்தது! நீங்கள் மீண்டும் தொடக்கப் பகுதிக்குத் திரும்பியுள்ளீர்கள்:',
++    mathCoordsCardHeading: 'சரிபார்க்கப்பட்ட கணித ஆயத்தொலைவுகள்',
++    mathInvarianceNote:
++      'திரை அளவு மாறினாலும் இந்த கணித மதிப்புகள் ஒருபோதும் மாறாது.',
++    axisRangeLabel: 'அச்சு வரம்பு',
++    axisUnitLabel: 'அலகு',
++    axisDirectionLabel: 'திசை',
++    axisTicksLabel: 'குறிக்கப்பட்ட அளவுகள்',
++    axisSpacingLabel: 'இடைவெளி',
++    unitlessLabel: 'அலகு இல்லை',
++    tableCaption: 'சரிபார்க்கப்பட்ட புள்ளிகள் மற்றும் நேரியல் மாற்ற அட்டவணை',
++    tablePointCol: 'புள்ளி',
++    tableTrendCol: 'போக்கு (Trend)',
++    tableActionCol: 'செயல்',
++    inspectPointBtn: 'புள்ளியைத் திற',
++    visualStageHeading: 'குறைந்த பார்வை உதவி வரைபடம் & Focus Mode',
++    focusDimLabel: 'Focus Mode பின்னணி மங்கல்',
++    schematicNotice:
++      'உள்ளூர் NCERT ஸ்கேன் படம் gitignore செய்யப்பட்டுள்ளதால், சரிபார்க்கப்பட்ட ஆயத்தொலைவுகளிலிருந்து துல்லியமான வரைபடம் காட்டப்படுகிறது.',
++    validatorHeading: 'JSON & SHA-256 பாதுகாப்பு பரிசோதகர்',
++    validatorIntro:
++      'தவறான அல்லது மாற்றப்பட்ட JSON கோப்புகள் தெளிவான அணுகக்கூடிய பிழைச் செய்தியுடன் தடுக்கப்படுவதை இங்கே சோதிக்கலாம்.',
++    validateCustomBtn: 'JSON கோப்புகளைச் சரிபார்',
++    loadTamperedDemoBtn: 'மாற்றப்பட்ட (Tampered) JSON சோதனையை இயக்கு',
++    resetValidatorBtn: 'மீட்டமை',
++    diagramTypeLabels: {
++      chain: 'அறிவியல் வரைபடம் · தொடர் பாதை (Chain)',
++      loop: 'அறிவியல் வரைபடம் · சுழற்சிப் பாதை (Loop)',
++      branching: 'அறிவியல் வரைபடம் · கிளைப் பாதை',
++      structure: 'அறிவியல் அமைப்பு வரைபடம்',
++      linear_cartesian: 'நேரியல் கார்டீசியன் கணித வரைபடம்',
++    },
++    trendLabels: {
++      increasing: 'அதிகரிக்கிறது (Increasing)',
++      decreasing: 'குறைகிறது (Decreasing)',
++      constant: 'மாறிலி (Constant)',
++    },
++    axisDirectionLabels: {
++      left_to_right: 'இடமிருந்து வலம்',
++      right_to_left: 'வலமிருந்து இடம்',
++      bottom_to_top: 'கீழிருந்து மேல்',
++      top_to_bottom: 'மேலிருந்து கீழ்',
++    },
++    dimLabels: {
++      off: 'இல்லை (Off)',
++      low: 'குறைவு (Low)',
++      medium: 'நடுத்தரம் (Medium)',
++      high: 'அதிகம் (High)',
++    },
++  },
++  en: {
++    appName: 'Diagram Walkthrough',
++    appSubtitle:
++      'TalkBack-first offline exploration for NCERT science diagrams and linear mathematical graphs',
++    skipToMain: 'Skip to main content',
++    languageLabel: 'Language',
++    tamilName: 'தமிழ் (Tamil)',
++    englishName: 'English',
++    contrastLabel: 'Contrast',
++    contrastDay: 'Day Paper',
++    contrastNight: 'Night High-Contrast',
++    textSizeLabel: 'Text Size',
++    gateModeLabel: 'Verification Gate',
++    gateDevDraft: 'Dev Draft Preview',
++    gateStrictStudent: 'Strict Student Gate',
++    homeHeading: 'Choose a Learning Module',
++    homeIntro:
++      'Select your approved language pack first, then explore sequential biological diagrams, cyclic loops, or calibrated linear Cartesian graphs.',
++    draftBannerTitle: 'Development Draft Preview Mode',
++    draftBannerBody:
++      'Canonical SHA-256 hashes are verified. Because teacher sign-off is still pending, drafts open for internal testing only.',
++    strictBannerTitle: 'Strict Student Approval Gate Active',
++    strictBannerBody:
++      'Unapproved draft lessons and unresolved review flags are blocked from opening in student mode (verifyLanguagePackApproval).',
++    openLessonBtn: 'Open Module',
++    blockedLessonLabel: 'Blocked in Student Mode',
++    shaVerifiedBadge: 'SHA-256 Verified',
++    draftStatusBadge: 'Draft · Pending Teacher Sign-off',
++    approvedStatusBadge: 'Teacher Approved',
++    sourceLabel: 'Textbook Source',
++    allLessonsBtn: 'All Modules',
++    overviewBtn: 'Overview',
++    backBtn: 'Back',
++    overviewHeading: 'Lesson Overview',
++    startGuidedBtn: 'Start Guided Route',
++    jumpToSectionHeading: 'Jump Directly to Any Part',
++    jumpToAxesHeading: 'Explore Coordinate Axes (X & Y)',
++    jumpToPointsHeading: 'Explore Plotted Points',
++    dataTableHeading: 'Accessible Numerical Data Table',
++    showDataTableBtn: 'Show Numerical Data Table',
++    hideDataTableBtn: 'Hide Numerical Data Table',
++    englishTermBtn: 'Read English Scientific / Mathematical Term',
++    englishTermAnnouncePrefix: 'English term:',
++    whereAmIBtn: 'Where am I?',
++    whereAmIHeading: 'Current Position & Connections',
++    arrivedFromLabel: 'Previous item:',
++    arrivedStartLabel: 'Entered directly from Lesson Overview',
++    spatialNoteLabel: 'Verified spatial position:',
++    outgoingHeading: 'Outgoing Connections from Here',
++    incomingHeading: 'Incoming Connections to Here',
++    noOutgoingText: 'No outgoing connections leave this part (terminal node).',
++    noIncomingText: 'No incoming connections enter this part (starting node).',
++    followOutgoingPrefix: 'Follow outgoing:',
++    followIncomingPrefix: 'Follow incoming from:',
++    guidedStepHeading: 'Guided Route Progress',
++    prevGuidedBtn: 'Previous Step',
++    nextGuidedBtn: 'Next Step',
++    completeCycleBtn: 'Complete Cycle (Return to Start)',
++    cycleCompleteAnnouncement:
++      'Cycle complete! Returned to the starting component of the loop:',
++    mathCoordsCardHeading: 'Verified Mathematical Coordinates',
++    mathInvarianceNote:
++      'Mathematical coordinates remain permanently fixed across screen resizing and zoom.',
++    axisRangeLabel: 'Axis Range',
++    axisUnitLabel: 'Unit',
++    axisDirectionLabel: 'Direction',
++    axisTicksLabel: 'Labelled Tick Values',
++    axisSpacingLabel: 'Tick Spacing',
++    unitlessLabel: 'Unitless',
++    tableCaption: 'Verified plotted coordinates and linear segment trends',
++    tablePointCol: 'Point',
++    tableTrendCol: 'Segment Trend',
++    tableActionCol: 'Action',
++    inspectPointBtn: 'Inspect Point',
++    visualStageHeading: 'Low-Vision Visual Companion & Focus Mode',
++    focusDimLabel: 'Focus Mode Surrounding Dimming',
++    schematicNotice:
++      'Raw NCERT scan is gitignored locally; rendering calibrated proportional diagram from verified coordinates.',
++    validatorHeading: 'Lesson JSON & SHA-256 Integrity Tester',
++    validatorIntro:
++      'Test malformed or tampered JSON payloads to verify clear error messages and SHA-256 tamper rejection.',
++    validateCustomBtn: 'Validate Custom JSON',
++    loadTamperedDemoBtn: 'Simulate Tampered Coordinate Attack',
++    resetValidatorBtn: 'Reset',
++    diagramTypeLabels: {
++      chain: 'Science Diagram · Sequential Chain',
++      loop: 'Science Diagram · Cyclic Loop',
++      branching: 'Science Diagram · Branching Path',
++      structure: 'Science Diagram · Anatomical Structure',
++      linear_cartesian: 'Mathematical Graph · Linear Cartesian',
++    },
++    trendLabels: {
++      increasing: 'Increasing',
++      decreasing: 'Decreasing',
++      constant: 'Constant',
++    },
++    axisDirectionLabels: {
++      left_to_right: 'Left to right',
++      right_to_left: 'Right to left',
++      bottom_to_top: 'Bottom to top',
++      top_to_bottom: 'Top to bottom',
++    },
++    dimLabels: {
++      off: 'Off',
++      low: 'Low',
++      medium: 'Medium',
++      high: 'High',
++    },
++  },
++};
+diff --git a/src/index.css b/src/index.css
+new file mode 100644
+index 0000000..b1c00cd
+--- /dev/null
++++ b/src/index.css
+@@ -0,0 +1,652 @@
++:root {
++  --font-sans: 'Atkinson Hyperlegible', 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
++  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
++
++  /* Day Paper AAA High-Contrast Palette */
++  --bg-page: hsl(40, 33%, 96%);
++  --bg-surface: hsl(40, 40%, 99%);
++  --bg-subtle: hsl(38, 25%, 92%);
++  --bg-accent-soft: hsl(212, 45%, 93%);
++  --bg-warn-soft: hsl(38, 88%, 92%);
++  --bg-ok-soft: hsl(156, 48%, 91%);
++  --bg-err-soft: hsl(4, 72%, 94%);
++
++  --text-primary: hsl(215, 42%, 11%);
++  --text-secondary: hsl(215, 25%, 24%);
++  --text-muted: hsl(215, 18%, 35%);
++
++  --border-strong: hsl(215, 32%, 22%);
++  --border-subtle: hsl(38, 18%, 74%);
++
++  --brand-primary: hsl(213, 68%, 22%);
++  --brand-primary-hover: hsl(213, 74%, 16%);
++  --brand-primary-fg: hsl(40, 40%, 99%);
++
++  --accent-outgoing: hsl(172, 76%, 24%);
++  --accent-outgoing-bg: hsl(172, 46%, 93%);
++  --accent-incoming: hsl(24, 82%, 32%);
++  --accent-incoming-bg: hsl(28, 72%, 93%);
++
++  --status-warn-fg: hsl(28, 88%, 24%);
++  --status-ok-fg: hsl(158, 76%, 20%);
++  --status-err-fg: hsl(4, 74%, 30%);
++
++  --focus-ring: hsl(28, 95%, 44%);
++  --canvas-bg: hsl(42, 35%, 98%);
++  --canvas-highlight: hsl(38, 96%, 50%);
++  --canvas-secondary: hsl(175, 78%, 28%);
++
++  --shadow-card: 0 2px 6px rgba(19, 32, 51, 0.07);
++  --radius-sm: 8px;
++  --radius-md: 12px;
++  --radius-lg: 16px;
++  --touch-min: 50px;
++}
++
++[data-contrast='night'] {
++  /* Night Slate AAA Low-Vision Glare-Reduction Palette */
++  --bg-page: hsl(216, 32%, 9%);
++  --bg-surface: hsl(216, 28%, 13%);
++  --bg-subtle: hsl(216, 24%, 18%);
++  --bg-accent-soft: hsl(213, 38%, 20%);
++  --bg-warn-soft: hsl(38, 52%, 18%);
++  --bg-ok-soft: hsl(158, 42%, 16%);
++  --bg-err-soft: hsl(4, 48%, 19%);
++
++  --text-primary: hsl(44, 33%, 96%);
++  --text-secondary: hsl(42, 20%, 84%);
++  --text-muted: hsl(214, 16%, 72%);
++
++  --border-strong: hsl(43, 32%, 72%);
++  --border-subtle: hsl(215, 20%, 30%);
++
++  --brand-primary: hsl(43, 96%, 58%);
++  --brand-primary-hover: hsl(43, 98%, 66%);
++  --brand-primary-fg: hsl(216, 38%, 9%);
++
++  --accent-outgoing: hsl(168, 72%, 62%);
++  --accent-outgoing-bg: hsl(170, 38%, 16%);
++  --accent-incoming: hsl(34, 94%, 66%);
++  --accent-incoming-bg: hsl(30, 42%, 17%);
++
++  --status-warn-fg: hsl(42, 95%, 72%);
++  --status-ok-fg: hsl(154, 72%, 70%);
++  --status-err-fg: hsl(6, 88%, 76%);
++
++  --focus-ring: hsl(46, 100%, 62%);
++  --canvas-bg: hsl(216, 30%, 11%);
++  --canvas-highlight: hsl(46, 100%, 58%);
++  --canvas-secondary: hsl(172, 82%, 56%);
++
++  --shadow-card: 0 4px 14px rgba(0, 0, 0, 0.35);
++}
++
++[data-font-scale='100'] {
++  font-size: 16px;
++}
++
++[data-font-scale='115'] {
++  font-size: 18.5px;
++}
++
++[data-font-scale='130'] {
++  font-size: 21px;
++}
++
++*,
++*::before,
++*::after {
++  box-sizing: border-box;
++}
++
++html,
++body {
++  margin: 0;
++  padding: 0;
++  background-color: var(--bg-page);
++  color: var(--text-primary);
++  font-family: var(--font-sans);
++  line-height: 1.6;
++  -webkit-font-smoothing: antialiased;
++}
++
++/* Accessible skip link & screen-reader live regions */
++.skip-link {
++  position: absolute;
++  left: -9999px;
++  top: 0.5rem;
++  z-index: 1000;
++  padding: 0.75rem 1.25rem;
++  background: var(--brand-primary);
++  color: var(--brand-primary-fg);
++  font-weight: 700;
++  border-radius: var(--radius-sm);
++  text-decoration: none;
++}
++
++.skip-link:focus {
++  left: 0.75rem;
++}
++
++.sr-only {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  padding: 0;
++  margin: -1px;
++  overflow: hidden;
++  clip: rect(0, 0, 0, 0);
++  white-space: nowrap;
++  border: 0;
++}
++
++:focus-visible {
++  outline: 3px solid var(--focus-ring);
++  outline-offset: 3px;
++}
++
++h1:focus {
++  outline: 3px dashed var(--focus-ring);
++  outline-offset: 4px;
++}
++
++.app-shell {
++  min-height: 100vh;
++  display: flex;
++  flex-direction: column;
++}
++
++/* Top accessibility header */
++.top-header {
++  background: var(--bg-surface);
++  border-bottom: 2px solid var(--border-strong);
++  padding: 0.85rem 1.25rem;
++}
++
++.top-header-inner {
++  max-width: 1180px;
++  margin: 0 auto;
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  gap: 0.9rem;
++}
++
++.brand-block {
++  display: flex;
++  flex-direction: column;
++  gap: 0.1rem;
++}
++
++.brand-title {
++  font-size: 1.3rem;
++  font-weight: 700;
++  letter-spacing: -0.01em;
++  margin: 0;
++}
++
++.brand-subtitle {
++  font-size: 0.88rem;
++  color: var(--text-secondary);
++  margin: 0;
++}
++
++.toolbar-controls {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 0.65rem;
++}
++
++.control-group {
++  display: inline-flex;
++  align-items: center;
++  gap: 0.3rem;
++  background: var(--bg-subtle);
++  padding: 0.25rem;
++  border-radius: var(--radius-sm);
++  border: 1px solid var(--border-subtle);
++}
++
++.control-group-label {
++  font-size: 0.8rem;
++  font-weight: 700;
++  color: var(--text-secondary);
++  padding: 0 0.45rem;
++}
++
++/* Touch-friendly semantic buttons */
++button {
++  font-family: inherit;
++  font-size: 0.98rem;
++  cursor: pointer;
++}
++
++.btn {
++  min-height: var(--touch-min);
++  padding: 0.65rem 1.05rem;
++  border-radius: var(--radius-sm);
++  border: 2px solid var(--border-strong);
++  background: var(--bg-surface);
++  color: var(--text-primary);
++  font-weight: 700;
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  gap: 0.45rem;
++  text-align: left;
++  transition: background-color 140ms ease, transform 100ms ease;
++}
++
++.btn:hover:not(:disabled) {
++  background: var(--bg-subtle);
++}
++
++.btn:active:not(:disabled) {
++  transform: translateY(1px);
++}
++
++.btn:disabled {
++  opacity: 0.52;
++  cursor: not-allowed;
++}
++
++.btn-primary {
++  background: var(--brand-primary);
++  color: var(--brand-primary-fg);
++  border-color: var(--brand-primary);
++}
++
++.btn-primary:hover:not(:disabled) {
++  background: var(--brand-primary-hover);
++  border-color: var(--brand-primary-hover);
++}
++
++.btn-chip {
++  min-height: 40px;
++  padding: 0.35rem 0.7rem;
++  border-radius: 6px;
++  border: 1.5px solid transparent;
++  background: transparent;
++  color: var(--text-primary);
++  font-weight: 700;
++  font-size: 0.88rem;
++}
++
++.btn-chip[aria-pressed='true'] {
++  background: var(--brand-primary);
++  color: var(--brand-primary-fg);
++  border-color: var(--brand-primary);
++}
++
++/* Main container */
++.main-content {
++  width: 100%;
++  max-width: 1180px;
++  margin: 0 auto;
++  padding: 1.35rem 1.25rem 3rem;
++  flex: 1;
++}
++
++/* Status & verification notices */
++.notice-banner {
++  padding: 0.95rem 1.15rem;
++  border-radius: var(--radius-md);
++  border: 2px solid var(--border-strong);
++  margin-bottom: 1.25rem;
++  display: flex;
++  flex-direction: column;
++  gap: 0.3rem;
++}
++
++.notice-draft {
++  background: var(--bg-warn-soft);
++  border-color: var(--status-warn-fg);
++}
++
++.notice-strict {
++  background: var(--bg-err-soft);
++  border-color: var(--status-err-fg);
++}
++
++.notice-ok {
++  background: var(--bg-ok-soft);
++  border-color: var(--status-ok-fg);
++}
++
++.notice-title {
++  font-weight: 700;
++  font-size: 1rem;
++  margin: 0;
++}
++
++.notice-body {
++  margin: 0;
++  font-size: 0.94rem;
++  color: var(--text-secondary);
++}
++
++/* Badges */
++.badge-row {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 0.5rem;
++  align-items: center;
++}
++
++.badge {
++  display: inline-flex;
++  align-items: center;
++  gap: 0.3rem;
++  padding: 0.22rem 0.65rem;
++  border-radius: 6px;
++  font-size: 0.82rem;
++  font-weight: 700;
++  border: 1.5px solid var(--border-subtle);
++  background: var(--bg-subtle);
++  color: var(--text-primary);
++}
++
++.badge-ok {
++  background: var(--bg-ok-soft);
++  color: var(--status-ok-fg);
++  border-color: var(--status-ok-fg);
++}
++
++.badge-warn {
++  background: var(--bg-warn-soft);
++  color: var(--status-warn-fg);
++  border-color: var(--status-warn-fg);
++}
++
++.badge-err {
++  background: var(--bg-err-soft);
++  color: var(--status-err-fg);
++  border-color: var(--status-err-fg);
++}
++
++.mono {
++  font-family: var(--font-mono);
++  font-size: 0.86em;
++}
++
++/* Home module list */
++.page-heading {
++  font-size: 1.75rem;
++  line-height: 1.25;
++  margin: 0 0 0.45rem;
++  letter-spacing: -0.015em;
++}
++
++.page-lead {
++  font-size: 1.03rem;
++  color: var(--text-secondary);
++  margin: 0 0 1.35rem;
++  max-width: 72ch;
++}
++
++.module-grid {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
++  gap: 1.15rem;
++  margin-bottom: 2rem;
++}
++
++.module-card {
++  background: var(--bg-surface);
++  border: 2px solid var(--border-strong);
++  border-radius: var(--radius-md);
++  padding: 1.25rem;
++  box-shadow: var(--shadow-card);
++  display: flex;
++  flex-direction: column;
++  justify-content: space-between;
++  gap: 1rem;
++}
++
++.module-card h2 {
++  margin: 0.35rem 0 0.45rem;
++  font-size: 1.3rem;
++  line-height: 1.3;
++}
++
++.module-meta {
++  font-size: 0.9rem;
++  color: var(--text-secondary);
++  margin: 0.35rem 0 0;
++}
++
++/* Lesson workspace layout */
++.workspace-nav-bar {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 0.65rem;
++  align-items: center;
++  margin-bottom: 1.1rem;
++  padding-bottom: 0.9rem;
++  border-bottom: 1.5px solid var(--border-subtle);
++}
++
++.workspace-grid {
++  display: grid;
++  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
++  gap: 1.35rem;
++  align-items: start;
++}
++
++@media (max-width: 920px) {
++  .workspace-grid {
++    grid-template-columns: 1fr;
++  }
++}
++
++.panel-card {
++  background: var(--bg-surface);
++  border: 2px solid var(--border-strong);
++  border-radius: var(--radius-md);
++  padding: 1.25rem;
++  box-shadow: var(--shadow-card);
++  margin-bottom: 1.1rem;
++}
++
++.section-heading {
++  font-size: 1.15rem;
++  margin: 0 0 0.75rem;
++}
++
++.explanation-text {
++  font-size: 1.08rem;
++  line-height: 1.65;
++  margin: 0.5rem 0 1rem;
++}
++
++.action-row {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 0.65rem;
++  margin-top: 0.75rem;
++}
++
++/* Connection link buttons */
++.connection-list {
++  list-style: none;
++  padding: 0;
++  margin: 0;
++  display: flex;
++  flex-direction: column;
++  gap: 0.7rem;
++}
++
++.connection-btn {
++  width: 100%;
++  min-height: 58px;
++  padding: 0.8rem 1rem;
++  border-radius: var(--radius-sm);
++  border: 2px solid var(--border-strong);
++  background: var(--bg-surface);
++  color: var(--text-primary);
++  display: flex;
++  flex-direction: column;
++  align-items: flex-start;
++  gap: 0.25rem;
++  text-align: left;
++}
++
++.connection-btn-outgoing {
++  background: var(--accent-outgoing-bg);
++  border-color: var(--accent-outgoing);
++}
++
++.connection-btn-incoming {
++  background: var(--accent-incoming-bg);
++  border-color: var(--accent-incoming);
++}
++
++.connection-btn:hover {
++  filter: brightness(0.97);
++}
++
++.connection-title {
++  font-weight: 700;
++  font-size: 1.02rem;
++}
++
++.connection-desc {
++  font-size: 0.92rem;
++  color: var(--text-secondary);
++  font-weight: 400;
++}
++
++/* Math coordinate box */
++.math-coord-grid {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
++  gap: 0.75rem;
++  margin: 0.75rem 0;
++}
++
++.math-coord-item {
++  background: var(--bg-accent-soft);
++  border: 1.5px solid var(--border-strong);
++  border-radius: var(--radius-sm);
++  padding: 0.7rem 0.9rem;
++}
++
++.math-coord-label {
++  font-size: 0.84rem;
++  color: var(--text-secondary);
++  display: block;
++}
++
++.math-coord-value {
++  font-family: var(--font-mono);
++  font-size: 1.3rem;
++  font-weight: 700;
++}
++
++/* Accessible HTML Data Table */
++.table-scroll {
++  overflow-x: auto;
++  margin-top: 0.65rem;
++}
++
++.accessible-table {
++  width: 100%;
++  border-collapse: collapse;
++  font-size: 0.95rem;
++}
++
++.accessible-table caption {
++  text-align: left;
++  font-weight: 700;
++  margin-bottom: 0.5rem;
++  color: var(--text-secondary);
++}
++
++.accessible-table th,
++.accessible-table td {
++  border: 1.5px solid var(--border-strong);
++  padding: 0.6rem 0.75rem;
++  text-align: left;
++}
++
++.accessible-table thead th {
++  background: var(--bg-subtle);
++  font-weight: 700;
++}
++
++.accessible-table tr[data-active='true'] {
++  background: var(--bg-warn-soft);
++}
++
++/* Responsive Diagram & Math Canvas */
++.canvas-stage-wrapper {
++  background: var(--canvas-bg);
++  border: 2px solid var(--border-strong);
++  border-radius: var(--radius-md);
++  position: relative;
++  width: 100%;
++  overflow: hidden;
++}
++
++.canvas-overlay-box {
++  position: absolute;
++  border: 2.5px solid var(--border-strong);
++  border-radius: 6px;
++  background: transparent;
++  padding: 0;
++  min-height: 24px;
++  min-width: 24px;
++  cursor: pointer;
++  transition: box-shadow 140ms ease, border-color 140ms ease;
++}
++
++.canvas-overlay-box[data-selected='true'] {
++  border: 3.5px solid var(--canvas-highlight);
++  box-shadow: 0 0 0 3px var(--bg-surface), 0 0 0 6px var(--text-primary);
++  z-index: 40 !important;
++}
++
++.canvas-overlay-box[data-connected='true']:not([data-selected='true']) {
++  border: 2.5px dashed var(--canvas-secondary);
++}
++
++/* Custom validator drawer */
++.validator-details {
++  background: var(--bg-surface);
++  border: 2px solid var(--border-subtle);
++  border-radius: var(--radius-md);
++  padding: 1rem 1.2rem;
++}
++
++.validator-details summary {
++  font-weight: 700;
++  cursor: pointer;
++  padding: 0.35rem 0;
++}
++
++.json-textarea {
++  width: 100%;
++  min-height: 120px;
++  font-family: var(--font-mono);
++  font-size: 0.84rem;
++  padding: 0.65rem;
++  border-radius: var(--radius-sm);
++  border: 1.5px solid var(--border-strong);
++  background: var(--bg-page);
++  color: var(--text-primary);
++  margin-top: 0.35rem;
++}
++
++/* Respect users who ask the OS to reduce motion (vestibular / low-vision comfort). */
++@media (prefers-reduced-motion: reduce) {
++  *,
++  *::before,
++  *::after {
++    animation-duration: 0.01ms !important;
++    animation-iteration-count: 1 !important;
++    transition-duration: 0.01ms !important;
++    scroll-behavior: auto !important;
++  }
++}
+diff --git a/src/lib/coordinateScaling.ts b/src/lib/coordinateScaling.ts
+new file mode 100644
+index 0000000..472b518
+--- /dev/null
++++ b/src/lib/coordinateScaling.ts
+@@ -0,0 +1,149 @@
++import type { CoordinateMode } from '../types/lesson.ts';
++
++export interface RenderedImageViewport {
++  offsetX: number;
++  offsetY: number;
++  renderedWidth: number;
++  renderedHeight: number;
++}
++
++export interface ScaledPoint {
++  renderedX: number;
++  renderedY: number;
++  normalizedX: number;
++  normalizedY: number;
++}
++
++export interface ScaledBoundingBox {
++  id: string;
++  left: number;
++  top: number;
++  width: number;
++  height: number;
++  areaNormalized: number;
++}
++
++/**
++ * Computes the letterboxed rendered image rectangle inside a container while
++ * preserving the original source image aspect ratio.
++ */
++export function computeContainedImageViewport(
++  containerWidth: number,
++  containerHeight: number,
++  sourceWidth: number | null,
++  sourceHeight: number | null
++): RenderedImageViewport {
++  const safeCW = Math.max(1, containerWidth);
++  const safeCH = Math.max(1, containerHeight);
++  const aspect =
++    sourceWidth && sourceHeight && sourceWidth > 0 && sourceHeight > 0
++      ? sourceWidth / sourceHeight
++      : 4 / 3;
++
++  const containerAspect = safeCW / safeCH;
++  let renderedWidth: number;
++  let renderedHeight: number;
++
++  if (containerAspect > aspect) {
++    renderedHeight = safeCH;
++    renderedWidth = safeCH * aspect;
++  } else {
++    renderedWidth = safeCW;
++    renderedHeight = safeCW / aspect;
++  }
++
++  return {
++    offsetX: (safeCW - renderedWidth) / 2,
++    offsetY: (safeCH - renderedHeight) / 2,
++    renderedWidth,
++    renderedHeight,
++  };
++}
++
++export function toNormalizedCoordinate(
++  value: number,
++  mode: CoordinateMode,
++  sourceSpan: number | null
++): number {
++  if (mode === 'normalized') {
++    return Math.min(1, Math.max(0, value));
++  }
++  if (!sourceSpan || sourceSpan <= 0) {
++    return 0;
++  }
++  return Math.min(1, Math.max(0, value / sourceSpan));
++}
++
++/**
++ * Top-left origin (0, 0), +x right, +y down responsive point scaling:
++ *   rendered_x = image_offset_x + normalised_x * rendered_image_width
++ *   rendered_y = image_offset_y + normalised_y * rendered_image_height
++ *
++ * Resizing only scales rendered screen positions and NEVER mutates mathematical coordinates.
++ */
++export function scaleImagePoint(
++  x: number | null,
++  y: number | null,
++  mode: CoordinateMode,
++  sourceWidth: number | null,
++  sourceHeight: number | null,
++  viewport: RenderedImageViewport
++): ScaledPoint | null {
++  if (x === null || y === null || !Number.isFinite(x) || !Number.isFinite(y)) {
++    return null;
++  }
++  const normalizedX = toNormalizedCoordinate(x, mode, sourceWidth);
++  const normalizedY = toNormalizedCoordinate(y, mode, sourceHeight);
++
++  return {
++    normalizedX,
++    normalizedY,
++    renderedX: viewport.offsetX + normalizedX * viewport.renderedWidth,
++    renderedY: viewport.offsetY + normalizedY * viewport.renderedHeight,
++  };
++}
++
++export function scaleBoundingBox(
++  id: string,
++  bbox: [number, number, number, number] | null,
++  mode: CoordinateMode,
++  sourceWidth: number | null,
++  sourceHeight: number | null,
++  viewport: RenderedImageViewport
++): ScaledBoundingBox | null {
++  if (!bbox || bbox.length !== 4 || bbox.some((v) => !Number.isFinite(v))) {
++    return null;
++  }
++  const [x1, y1, x2, y2] = bbox;
++  const nx1 = toNormalizedCoordinate(x1, mode, sourceWidth);
++  const ny1 = toNormalizedCoordinate(y1, mode, sourceHeight);
++  const nx2 = toNormalizedCoordinate(x2, mode, sourceWidth);
++  const ny2 = toNormalizedCoordinate(y2, mode, sourceHeight);
++
++  const normW = Math.max(0, nx2 - nx1);
++  const normH = Math.max(0, ny2 - ny1);
++  if (normW <= 0 || normH <= 0) {
++    return null;
++  }
++
++  return {
++    id,
++    left: viewport.offsetX + nx1 * viewport.renderedWidth,
++    top: viewport.offsetY + ny1 * viewport.renderedHeight,
++    width: normW * viewport.renderedWidth,
++    height: normH * viewport.renderedHeight,
++    areaNormalized: normW * normH,
++  };
++}
++
++/**
++ * Focus Mode P1 nested-box rule (NEW-09):
++ * Smaller nested bounding boxes (such as relay_neuron inside spinal_cord, or
++ * aorta inside pulmonary_vein) must be rendered AFTER (above) larger boxes
++ * so they remain visually distinct and tappable.
++ */
++export function sortBoxesLargestToSmallest<T extends { areaNormalized: number }>(
++  boxes: readonly T[]
++): T[] {
++  return [...boxes].sort((a, b) => b.areaNormalized - a.areaNormalized);
++}
+diff --git a/src/lib/lessonCatalog.ts b/src/lib/lessonCatalog.ts
+new file mode 100644
+index 0000000..47a7ad2
+--- /dev/null
++++ b/src/lib/lessonCatalog.ts
+@@ -0,0 +1,127 @@
++import circulationEn from '../../lessons/reference/human_blood_circulation.en.json';
++import circulationGraph from '../../lessons/reference/human_blood_circulation.graph.json';
++import circulationTa from '../../lessons/reference/human_blood_circulation.ta.json';
++import mathEn from '../../lessons/reference/position_time_graph.en.json';
++import mathGraph from '../../lessons/reference/position_time_graph.graph.json';
++import mathTa from '../../lessons/reference/position_time_graph.ta.json';
++import reflexEn from '../../lessons/reference/reflex_arc.en.json';
++import reflexGraph from '../../lessons/reference/reflex_arc.graph.json';
++import reflexTa from '../../lessons/reference/reflex_arc.ta.json';
++
++import type {
++  DiagramGraph,
++  DiagramLink,
++  LanguageCode,
++  LanguagePack,
++  LoadedLessonPackage,
++  MathPoint,
++  MathSegment,
++} from '../types/lesson.ts';
++import { loadAndVerifyLessonPackage } from './lessonLoader.ts';
++
++export type BuiltInModuleId =
++  | 'reflex_arc'
++  | 'human_blood_circulation'
++  | 'position_time_graph';
++
++interface RawModuleEntry {
++  id: BuiltInModuleId;
++  graph: unknown;
++  packs: Record<LanguageCode, unknown>;
++}
++
++export const BUILT_IN_MODULES: readonly RawModuleEntry[] = [
++  {
++    id: 'reflex_arc',
++    graph: reflexGraph,
++    packs: { ta: reflexTa, en: reflexEn },
++  },
++  {
++    id: 'human_blood_circulation',
++    graph: circulationGraph,
++    packs: { ta: circulationTa, en: circulationEn },
++  },
++  {
++    id: 'position_time_graph',
++    graph: mathGraph,
++    packs: { ta: mathTa, en: mathEn },
++  },
++] as const;
++
++export async function loadBuiltInCatalog(
++  language: LanguageCode,
++  options: { allowDevDrafts: boolean }
++) {
++  const results = await Promise.all(
++    BUILT_IN_MODULES.map(async (entry) => ({
++      id: entry.id,
++      result: await loadAndVerifyLessonPackage(
++        entry.graph,
++        entry.packs[language],
++        options
++      ),
++    }))
++  );
++  return results;
++}
++
++export function getScienceConnections(graph: DiagramGraph, partId: string): {
++  outgoing: DiagramLink[];
++  incoming: DiagramLink[];
++} {
++  const outgoing = graph.links
++    .filter((l) => l.from_part_id === partId)
++    .sort((a, b) => a.sequence_hint - b.sequence_hint);
++  const incoming = graph.links
++    .filter((l) => l.to_part_id === partId)
++    .sort((a, b) => a.sequence_hint - b.sequence_hint);
++  return { outgoing, incoming };
++}
++
++export function getMathPointConnections(
++  graph: DiagramGraph,
++  pointId: string
++): {
++  point: MathPoint | null;
++  outgoing: MathSegment[];
++  incoming: MathSegment[];
++} {
++  const spec = graph.math_spec;
++  if (!spec) {
++    return { point: null, outgoing: [], incoming: [] };
++  }
++  const point = spec.points.find((pt) => pt.id === pointId) ?? null;
++  const outgoing = spec.segments.filter((s) => s.from_point_id === pointId);
++  const incoming = spec.segments.filter((s) => s.to_point_id === pointId);
++  return { point, outgoing, incoming };
++}
++
++export function resolveSpatialDescription(
++  lesson: LoadedLessonPackage,
++  itemId: string
++): string | null {
++  const localized = lesson.pack.parts[itemId]?.spatial_description;
++  if (typeof localized === 'string' && localized.trim()) {
++    return localized.trim();
++  }
++  if (lesson.contentKind === 'science_diagram') {
++    const graphPart = lesson.graph.parts.find((p) => p.id === itemId);
++    if (
++      graphPart &&
++      typeof graphPart.spatial_description === 'string' &&
++      graphPart.spatial_description.trim()
++    ) {
++      return graphPart.spatial_description.trim();
++    }
++  }
++  return null;
++}
++
++export function getAllNavigableIds(graph: DiagramGraph, pack: LanguagePack): string[] {
++  if (graph.content_kind === 'math_graph' && graph.math_spec) {
++    return ['x_axis', 'y_axis', ...graph.math_spec.points.map((p) => p.id)].filter(
++      (id) => id in pack.parts
++    );
++  }
++  return graph.parts.map((p) => p.id).filter((id) => id in pack.parts);
++}
+diff --git a/src/lib/lessonLoader.ts b/src/lib/lessonLoader.ts
+new file mode 100644
+index 0000000..dc9537a
+--- /dev/null
++++ b/src/lib/lessonLoader.ts
+@@ -0,0 +1,399 @@
++import {
++  computeGraphHash,
++  computeLanguagePackHash,
++  hasUnresolvedReviewFlags,
++  verifyGraphApproval,
++  verifyLanguagePackApproval,
++} from '../../shared/canonicalHash.ts';
++import type {
++  ContentKind,
++  DiagramGraph,
++  LanguageCode,
++  LanguagePack,
++  LessonLoadError,
++  LessonLoadResult,
++} from '../types/lesson.ts';
++
++const SAFE_AUDIO_REL_PATH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
++const ALLOWED_AUDIO_EXTENSIONS = new Set([
++  '.mp3',
++  '.wav',
++  '.m4a',
++  '.ogg',
++  '.opus',
++  '.webm',
++  '.aac',
++]);
++const SUPPORTED_VERSIONS = new Set(['1.0', '1.1']);
++
++function isPlainRecord(value: unknown): value is Record<string, unknown> {
++  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
++}
++
++export function isSafeRelativeAudioPath(pathValue: unknown): boolean {
++  if (pathValue === null || pathValue === undefined) return true;
++  if (typeof pathValue !== 'string') return false;
++  if (!pathValue || pathValue !== pathValue.trim()) return false;
++  if (
++    pathValue.includes('\x00') ||
++    pathValue.includes('\\') ||
++    pathValue.includes(':') ||
++    pathValue.startsWith('/') ||
++    pathValue.includes('//')
++  ) {
++    return false;
++  }
++  const segments = pathValue.split('/');
++  if (
++    segments.some(
++      (seg) =>
++        seg === '' ||
++        seg === '.' ||
++        seg === '..' ||
++        seg.startsWith('.') ||
++        seg.includes('..')
++    )
++  ) {
++    return false;
++  }
++  if (!SAFE_AUDIO_REL_PATH_RE.test(pathValue)) return false;
++  const lastDot = pathValue.lastIndexOf('.');
++  if (lastDot <= 0) return false;
++  const ext = pathValue.slice(lastDot).toLowerCase();
++  return ALLOWED_AUDIO_EXTENSIONS.has(ext);
++}
++
++function fail(
++  code: LessonLoadError['code'],
++  title: string,
++  detail: string
++): { ok: false; error: LessonLoadError } {
++  return { ok: false, error: { code, title, detail } };
++}
++
++function validateStructuralShape(
++  rawGraph: unknown,
++  rawPack: unknown
++): { ok: true; contentKind: ContentKind } | { ok: false; error: LessonLoadError } {
++  if (!isPlainRecord(rawGraph) || !isPlainRecord(rawPack)) {
++    return fail(
++      'INVALID_JSON_STRUCTURE',
++      'Invalid lesson file format',
++      'Both graph and language-pack files must be valid JSON objects.'
++    );
++  }
++
++  const graphVersion = rawGraph.schema_version;
++  const packVersion = rawPack.schema_version;
++  if (
++    typeof graphVersion !== 'string' ||
++    typeof packVersion !== 'string' ||
++    !SUPPORTED_VERSIONS.has(graphVersion) ||
++    !SUPPORTED_VERSIONS.has(packVersion)
++  ) {
++    return fail(
++      'UNSUPPORTED_SCHEMA_VERSION',
++      'Unsupported schema version',
++      `Expected schema_version "1.0" or "1.1" (received graph="${String(graphVersion)}", pack="${String(packVersion)}").`
++    );
++  }
++
++  const contentKind: ContentKind =
++    rawGraph.content_kind === 'math_graph' ? 'math_graph' : 'science_diagram';
++
++  if (
++    rawGraph.content_kind !== undefined &&
++    rawGraph.content_kind !== 'science_diagram' &&
++    rawGraph.content_kind !== 'math_graph'
++  ) {
++    return fail(
++      'INVALID_JSON_STRUCTURE',
++      'Unknown content_kind',
++      `Unsupported content_kind "${String(rawGraph.content_kind)}".`
++    );
++  }
++
++  if (contentKind === 'math_graph' && (graphVersion !== '1.1' || packVersion !== '1.1')) {
++    return fail(
++      'UNSUPPORTED_SCHEMA_VERSION',
++      'Mathematical graphs require schema v1.1',
++      'Both graph and language pack must declare schema_version "1.1" for math_graph modules.'
++    );
++  }
++
++  if (
++    typeof rawGraph.diagram_id !== 'string' ||
++    !rawGraph.diagram_id.trim() ||
++    rawGraph.diagram_id !== rawPack.diagram_id
++  ) {
++    return fail(
++      'DIAGRAM_ID_MISMATCH',
++      'Lesson diagram ID mismatch',
++      `Graph diagram_id "${String(rawGraph.diagram_id)}" does not match language pack diagram_id "${String(rawPack.diagram_id)}".`
++    );
++  }
++
++  if (
++    !isPlainRecord(rawGraph.structure_review) ||
++    !isPlainRecord(rawPack.review) ||
++    !isPlainRecord(rawPack.overview) ||
++    !isPlainRecord(rawPack.parts) ||
++    !isPlainRecord(rawPack.links) ||
++    !isPlainRecord(rawGraph.guided_route) ||
++    !Array.isArray(rawGraph.guided_route.part_ids) ||
++    rawGraph.guided_route.part_ids.length === 0
++  ) {
++    return fail(
++      'INVALID_JSON_STRUCTURE',
++      'Incomplete lesson fields',
++      'Required overview, parts, links, guided_route, or review sections are missing.'
++    );
++  }
++
++  // Validate safe relative audio paths across overview, parts, links, and quiz
++  const audioCandidates: unknown[] = [rawPack.overview.audio_file];
++  for (const part of Object.values(rawPack.parts)) {
++    if (!isPlainRecord(part) || typeof part.label !== 'string' || typeof part.explanation !== 'string') {
++      return fail(
++        'INVALID_JSON_STRUCTURE',
++        'Malformed localized part entry',
++        'Every localized part entry must contain string label and explanation fields.'
++      );
++    }
++    audioCandidates.push(part.audio_file);
++  }
++  for (const link of Object.values(rawPack.links)) {
++    if (!isPlainRecord(link) || typeof link.label !== 'string' || typeof link.explanation !== 'string') {
++      return fail(
++        'INVALID_JSON_STRUCTURE',
++        'Malformed localized link entry',
++        'Every localized link or segment entry must contain string label and explanation fields.'
++      );
++    }
++    audioCandidates.push(link.audio_file);
++  }
++  if (Array.isArray(rawPack.quiz)) {
++    for (const q of rawPack.quiz) {
++      if (isPlainRecord(q)) {
++        audioCandidates.push(q.audio_file);
++      }
++    }
++  }
++  for (const candidate of audioCandidates) {
++    if (!isSafeRelativeAudioPath(candidate)) {
++      return fail(
++        'UNSAFE_AUDIO_PATH',
++        'Unsafe audio path rejected',
++        `Rejected unsafe or unsupported audio_file path "${String(candidate)}".`
++      );
++    }
++  }
++
++  // Verify graph IDs match localized pack keys
++  let expectedPartIds: string[] = [];
++  let expectedLinkIds: string[] = [];
++
++  if (contentKind === 'science_diagram') {
++    if (!Array.isArray(rawGraph.parts) || rawGraph.parts.length === 0 || !Array.isArray(rawGraph.links)) {
++      return fail(
++        'INVALID_JSON_STRUCTURE',
++        'Invalid science diagram structure',
++        'Science diagrams must declare a non-empty parts array and a links array.'
++      );
++    }
++    expectedPartIds = rawGraph.parts
++      .map((p) => (isPlainRecord(p) && typeof p.id === 'string' ? p.id : ''))
++      .filter(Boolean);
++    expectedLinkIds = rawGraph.links
++      .map((l) => (isPlainRecord(l) && typeof l.id === 'string' ? l.id : ''))
++      .filter(Boolean);
++  } else {
++    if (!isPlainRecord(rawGraph.math_spec)) {
++      return fail(
++        'INVALID_JSON_STRUCTURE',
++        'Missing math_spec on math_graph',
++        'Mathematical graphs must provide a valid math_spec object.'
++      );
++    }
++    const spec = rawGraph.math_spec;
++    if (
++      !isPlainRecord(spec.axes) ||
++      !isPlainRecord(spec.axes.x) ||
++      !isPlainRecord(spec.axes.y) ||
++      !Array.isArray(spec.points) ||
++      spec.points.length === 0 ||
++      !Array.isArray(spec.segments)
++    ) {
++      return fail(
++        'INVALID_JSON_STRUCTURE',
++        'Incomplete math_spec axes or points',
++        'math_spec must define x/y axes, at least one plotted point, and segments.'
++      );
++    }
++    const pointIds = spec.points
++      .map((pt) => (isPlainRecord(pt) && typeof pt.id === 'string' ? pt.id : ''))
++      .filter(Boolean);
++    expectedPartIds = ['x_axis', 'y_axis', ...pointIds];
++    expectedLinkIds = spec.segments
++      .map((seg) => (isPlainRecord(seg) && typeof seg.id === 'string' ? seg.id : ''))
++      .filter(Boolean);
++  }
++
++  for (const pid of expectedPartIds) {
++    if (!(pid in rawPack.parts)) {
++      return fail(
++        'MISSING_LOCALIZED_KEYS',
++        'Missing localized text for part or axis',
++        `Language pack "${String(rawPack.language)}" is missing required entry parts["${pid}"].`
++      );
++    }
++  }
++  for (const lid of expectedLinkIds) {
++    if (!(lid in rawPack.links)) {
++      return fail(
++        'MISSING_LOCALIZED_KEYS',
++        'Missing localized text for link or segment',
++        `Language pack "${String(rawPack.language)}" is missing required entry links["${lid}"].`
++      );
++    }
++  }
++
++  for (const routeId of rawGraph.guided_route.part_ids) {
++    if (typeof routeId !== 'string' || !expectedPartIds.includes(routeId)) {
++      return fail(
++        'INVALID_JSON_STRUCTURE',
++        'Invalid guided_route reference',
++        `guided_route references unknown part/point ID "${String(routeId)}".`
++      );
++    }
++  }
++
++  return { ok: true, contentKind };
++}
++
++function collectPendingReviewReasons(
++  graph: DiagramGraph,
++  pack: LanguagePack,
++  graphApproved: boolean,
++  packApproved: boolean,
++  unresolvedFlags: boolean
++): string[] {
++  const reasons: string[] = [];
++  if (graph.structure_review.status !== 'approved' || !graphApproved) {
++    reasons.push(
++      `Graph structure status is "${graph.structure_review.status}" (awaiting teacher structure sign-off).`
++    );
++  }
++  if (unresolvedFlags) {
++    reasons.push(
++      'One or more parts, links, axes, or relationships still carry needs_attention / uncertainty review flags.'
++    );
++  }
++  if (pack.review.status !== 'approved' || pack.review.is_dev_draft_only || !packApproved) {
++    reasons.push(
++      `Language pack (${pack.language.toUpperCase()}) status is "${pack.review.status}" with is_dev_draft_only=${String(pack.review.is_dev_draft_only)}.`
++    );
++  }
++  return reasons;
++}
++
++export async function loadAndVerifyLessonPackage(
++  rawGraph: unknown,
++  rawPack: unknown,
++  options: { allowDevDrafts: boolean }
++): Promise<LessonLoadResult> {
++  const shapeCheck = validateStructuralShape(rawGraph, rawPack);
++  if ('error' in shapeCheck) {
++    return shapeCheck;
++  }
++
++  const graphRecord = rawGraph as Record<string, unknown>;
++  const packRecord = rawPack as Record<string, unknown>;
++
++  let computedGraphHash: string;
++  let computedPackHash: string;
++  try {
++    computedGraphHash = await computeGraphHash(graphRecord);
++    computedPackHash = await computeLanguagePackHash(packRecord);
++  } catch (err) {
++    return fail(
++      'INVALID_JSON_STRUCTURE',
++      'Canonical SHA-256 hashing failed',
++      err instanceof Error ? err.message : 'Unable to compute canonical lesson digest.'
++    );
++  }
++
++  const graph = rawGraph as DiagramGraph;
++  const pack = rawPack as LanguagePack;
++
++  const storedGraphHash = graph.structure_review?.content_hash;
++  const storedPackHash = pack.review?.content_hash;
++  const linkedGraphHash = pack.linked_graph_hash;
++
++  if (computedGraphHash !== storedGraphHash) {
++    return fail(
++      'HASH_INTEGRITY_MISMATCH',
++      'Graph SHA-256 integrity mismatch',
++      `Graph "${graph.diagram_id}" content changed without re-hashing (stored ${String(storedGraphHash).slice(0, 12)}…, computed ${computedGraphHash.slice(0, 12)}…).`
++    );
++  }
++
++  if (linkedGraphHash !== computedGraphHash) {
++    return fail(
++      'HASH_INTEGRITY_MISMATCH',
++      'Stale language-pack graph link',
++      `Language pack "${pack.diagram_id}.${pack.language}" points to an older graph hash (${String(linkedGraphHash).slice(0, 12)}… != ${computedGraphHash.slice(0, 12)}…).`
++    );
++  }
++
++  if (computedPackHash !== storedPackHash) {
++    return fail(
++      'HASH_INTEGRITY_MISMATCH',
++      'Language-pack SHA-256 integrity mismatch',
++      `Language pack "${pack.diagram_id}.${pack.language}" text was modified after hashing (stored ${String(storedPackHash).slice(0, 12)}…, computed ${computedPackHash.slice(0, 12)}…).`
++    );
++  }
++
++  const unresolvedFlags = hasUnresolvedReviewFlags(graphRecord);
++  const graphApproved = await verifyGraphApproval(graphRecord);
++  const isApprovedForStudents = await verifyLanguagePackApproval(packRecord, graphRecord);
++
++  const pendingReviewReasons = isApprovedForStudents
++    ? []
++    : collectPendingReviewReasons(
++        graph,
++        pack,
++        graphApproved,
++        isApprovedForStudents,
++        unresolvedFlags
++      );
++
++  if (!isApprovedForStudents && !options.allowDevDrafts) {
++    return fail(
++      'UNAPPROVED_FOR_STUDENTS',
++      'Blocked in Strict Student Mode (Teacher Approval Pending)',
++      pendingReviewReasons.join(' ')
++    );
++  }
++
++  const normalizedLang: LanguageCode = pack.language === 'ta' ? 'ta' : 'en';
++
++  return {
++    ok: true,
++    lesson: {
++      diagramId: graph.diagram_id,
++      contentKind: shapeCheck.contentKind,
++      language: normalizedLang,
++      graph,
++      pack,
++      integrity: {
++        computedGraphHash,
++        computedPackHash,
++        hashesValid: true,
++        hasUnresolvedFlags: unresolvedFlags,
++        isApprovedForStudents,
++        pendingReviewReasons,
++      },
++    },
++  };
++}
+diff --git a/src/main.tsx b/src/main.tsx
+new file mode 100644
+index 0000000..df655ea
+--- /dev/null
++++ b/src/main.tsx
+@@ -0,0 +1,10 @@
++import { StrictMode } from 'react';
++import { createRoot } from 'react-dom/client';
++import './index.css';
++import App from './App.tsx';
++
++createRoot(document.getElementById('root')!).render(
++  <StrictMode>
++    <App />
++  </StrictMode>
++);
+diff --git a/src/types/lesson.ts b/src/types/lesson.ts
+new file mode 100644
+index 0000000..4c75f40
+--- /dev/null
++++ b/src/types/lesson.ts
+@@ -0,0 +1,282 @@
++export type SchemaVersion = '1.0' | '1.1';
++export type ContentKind = 'science_diagram' | 'math_graph';
++export type DiagramType =
++  | 'chain'
++  | 'loop'
++  | 'branching'
++  | 'structure'
++  | 'linear_cartesian';
++export type CoordinateMode = 'normalized' | 'pixel';
++export type LanguageCode = 'ta' | 'en';
++export type FocusDimLevel = 'off' | 'low' | 'medium' | 'high';
++
++export type RelationType =
++  | 'triggers'
++  | 'sends_signal_to'
++  | 'activates'
++  | 'flows_to'
++  | 'pumps_to'
++  | 'causes'
++  | 'transforms_into'
++  | 'contains'
++  | 'inhibits'
++  | 'connects_to'
++  | 'returns_to';
++
++export type StructureReviewStatus = 'draft' | 'needs_review' | 'approved';
++export type LanguageReviewStatus = 'draft' | 'in_review' | 'approved';
++export type AxisDirection =
++  | 'left_to_right'
++  | 'right_to_left'
++  | 'bottom_to_top'
++  | 'top_to_bottom';
++export type SegmentTrend = 'increasing' | 'decreasing' | 'constant';
++export type QuizQuestionType = 'direct' | 'two_step' | 'reverse' | 'ordering';
++
++export interface SourceInfo {
++  textbook: string;
++  edition: string;
++  chapter: string;
++  figure_number: string;
++  page_number: string;
++  attribution: string;
++}
++
++export interface ImageMetadata {
++  filename: string;
++  width: number | null;
++  height: number | null;
++  coordinate_mode: CoordinateMode;
++  sha256?: string | null;
++}
++
++export interface DiagramPart {
++  id: string;
++  x: number | null;
++  y: number | null;
++  bbox: [number, number, number, number] | null;
++  role: string;
++  confidence: number | null;
++  needs_attention: boolean;
++  uncertainty_note: string | null;
++  spatial_description?: string | null;
++}
++
++export interface DiagramLink {
++  id: string;
++  from_part_id: string;
++  to_part_id: string;
++  relation_type: RelationType;
++  sequence_hint: number;
++  confidence: number | null;
++  needs_attention: boolean;
++  uncertainty_note: string | null;
++}
++
++export interface AxisSpec {
++  label_key: 'x_axis' | 'y_axis';
++  min: number;
++  max: number;
++  unit: string | null;
++  direction: AxisDirection;
++  origin_visible: boolean;
++  tick_values: number[];
++  scale_type: 'linear';
++  tick_spacing: number | null;
++  uncertainty_note: string | null;
++}
++
++export interface MathAxes {
++  x: AxisSpec;
++  y: AxisSpec;
++}
++
++export interface CalibrationAnchor {
++  image_x: number;
++  image_y: number;
++  math_value: number;
++}
++
++export interface AxisCalibration {
++  anchor_1: CalibrationAnchor;
++  anchor_2: CalibrationAnchor;
++  tolerance: number;
++}
++
++export interface MathCalibration {
++  x: AxisCalibration;
++  y: AxisCalibration;
++}
++
++export interface MathPoint {
++  id: string;
++  image_x: number;
++  image_y: number;
++  bbox: [number, number, number, number] | null;
++  math_x: number;
++  math_y: number;
++  confidence: number | null;
++  needs_attention: boolean;
++  uncertainty_note: string | null;
++}
++
++export interface MathSegment {
++  id: string;
++  from_point_id: string;
++  to_point_id: string;
++  trend: SegmentTrend;
++  intercept_note: string | null;
++  confidence: number | null;
++  needs_attention: boolean;
++  uncertainty_note: string | null;
++}
++
++export interface VariableRelationship {
++  description_key: string;
++  needs_human_review: boolean;
++}
++
++export interface MathSpec {
++  graph_type: 'linear_cartesian';
++  graph_title: string;
++  axes: MathAxes;
++  calibration: MathCalibration;
++  points: MathPoint[];
++  segments: MathSegment[];
++  variable_relationship: VariableRelationship;
++}
++
++export interface GuidedRoute {
++  part_ids: string[];
++  link_ids: string[];
++  is_cycle: boolean;
++}
++
++export interface StructureReview {
++  status: StructureReviewStatus;
++  reviewer_name: string | null;
++  reviewed_at: string | null;
++  notes: string | null;
++  content_hash: string;
++}
++
++export interface DiagramGraph {
++  schema_version: SchemaVersion;
++  content_kind?: ContentKind;
++  diagram_id: string;
++  diagram_type: DiagramType;
++  source: SourceInfo;
++  image: ImageMetadata;
++  parts: DiagramPart[];
++  links: DiagramLink[];
++  math_spec?: MathSpec | null;
++  guided_route: GuidedRoute;
++  structure_review: StructureReview;
++}
++
++export interface LocalizedOverview {
++  title: string;
++  summary: string;
++  part_count_text: string;
++  audio_file: string | null;
++}
++
++export interface LocalizedPartText {
++  label: string;
++  english_term: string;
++  explanation: string;
++  audio_file: string | null;
++  spatial_description?: string | null;
++}
++
++export interface LocalizedLinkText {
++  label: string;
++  explanation: string;
++  audio_file: string | null;
++}
++
++export interface QuizOption {
++  id: string;
++  text: string;
++}
++
++export interface QuizQuestion {
++  id: string;
++  question_type: QuizQuestionType;
++  prompt: string;
++  options: QuizOption[];
++  correct_option_id: string | null;
++  expected_order: string[];
++  feedback_correct: string;
++  feedback_wrong: string;
++  revisit_link_id: string | null;
++  revisit_part_id: string | null;
++  audio_file: string | null;
++}
++
++export interface LanguageProvenance {
++  drafted_by: string;
++  model_name: string | null;
++  source_language: string | null;
++  created_at: string | null;
++}
++
++export interface LanguageReview {
++  status: LanguageReviewStatus;
++  is_dev_draft_only: boolean;
++  approved_by: string | null;
++  approved_at: string | null;
++  terminology_reference: string | null;
++  notes: string | null;
++  content_hash: string;
++}
++
++export interface LanguagePack {
++  schema_version: SchemaVersion;
++  diagram_id: string;
++  language: string;
++  linked_graph_hash: string;
++  overview: LocalizedOverview;
++  parts: Record<string, LocalizedPartText>;
++  links: Record<string, LocalizedLinkText>;
++  quiz: QuizQuestion[];
++  provenance?: LanguageProvenance;
++  review: LanguageReview;
++}
++
++export type LessonErrorCode =
++  | 'INVALID_JSON_STRUCTURE'
++  | 'UNSUPPORTED_SCHEMA_VERSION'
++  | 'DIAGRAM_ID_MISMATCH'
++  | 'UNSAFE_AUDIO_PATH'
++  | 'MISSING_LOCALIZED_KEYS'
++  | 'HASH_INTEGRITY_MISMATCH'
++  | 'UNAPPROVED_FOR_STUDENTS';
++
++export interface LessonIntegritySummary {
++  computedGraphHash: string;
++  computedPackHash: string;
++  hashesValid: boolean;
++  hasUnresolvedFlags: boolean;
++  isApprovedForStudents: boolean;
++  pendingReviewReasons: string[];
++}
++
++export interface LoadedLessonPackage {
++  diagramId: string;
++  contentKind: ContentKind;
++  language: LanguageCode;
++  graph: DiagramGraph;
++  pack: LanguagePack;
++  integrity: LessonIntegritySummary;
++}
++
++export interface LessonLoadError {
++  code: LessonErrorCode;
++  title: string;
++  detail: string;
++}
++
++export type LessonLoadResult =
++  | { ok: true; lesson: LoadedLessonPackage }
++  | { ok: false; error: LessonLoadError };
+diff --git a/tests/verify_phase4_loader.ts b/tests/verify_phase4_loader.ts
+new file mode 100644
+index 0000000..4a4047c
+--- /dev/null
++++ b/tests/verify_phase4_loader.ts
+@@ -0,0 +1,119 @@
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import path from 'node:path';
++import { fileURLToPath } from 'node:url';
++import {
++  computeContainedImageViewport,
++  scaleBoundingBox,
++  scaleImagePoint,
++  sortBoxesLargestToSmallest,
++} from '../src/lib/coordinateScaling.ts';
++import {
++  isSafeRelativeAudioPath,
++  loadAndVerifyLessonPackage,
++} from '../src/lib/lessonLoader.ts';
++
++const __dirname = path.dirname(fileURLToPath(import.meta.url));
++const refDir = path.resolve(__dirname, '..', 'lessons', 'reference');
++
++const moduleIds = ['reflex_arc', 'human_blood_circulation', 'position_time_graph'] as const;
++const languages = ['ta', 'en'] as const;
++
++let checks = 0;
++
++// 1. All 3 reference modules load cleanly in Dev Draft mode (both TA & EN) and block in Strict Student mode
++for (const id of moduleIds) {
++  const graph = JSON.parse(fs.readFileSync(path.join(refDir, `${id}.graph.json`), 'utf-8'));
++  for (const lang of languages) {
++    const pack = JSON.parse(fs.readFileSync(path.join(refDir, `${id}.${lang}.json`), 'utf-8'));
++
++    const draftRes = await loadAndVerifyLessonPackage(graph, pack, { allowDevDrafts: true });
++    assert.equal(draftRes.ok, true, `${id}.${lang} should load in allowDevDrafts mode`);
++    if (draftRes.ok) {
++      assert.equal(draftRes.lesson.integrity.hashesValid, true);
++      assert.equal(draftRes.lesson.integrity.isApprovedForStudents, false);
++    }
++
++    const strictRes = await loadAndVerifyLessonPackage(graph, pack, { allowDevDrafts: false });
++    assert.equal(strictRes.ok, false, `${id}.${lang} draft MUST block in Strict Student mode`);
++    if (!strictRes.ok) {
++      assert.equal(strictRes.error.code, 'UNAPPROVED_FOR_STUDENTS');
++    }
++    checks++;
++  }
++}
++
++// 2. Tampering with graph coordinates or math values MUST fail even in Dev Draft mode
++const mathGraph = JSON.parse(
++  fs.readFileSync(path.join(refDir, 'position_time_graph.graph.json'), 'utf-8')
++);
++const mathTa = JSON.parse(
++  fs.readFileSync(path.join(refDir, 'position_time_graph.ta.json'), 'utf-8')
++);
++const tamperedMath = structuredClone(mathGraph);
++tamperedMath.math_spec.points[2].math_y = 45;
++const tamperRes = await loadAndVerifyLessonPackage(tamperedMath, mathTa, {
++  allowDevDrafts: true,
++});
++assert.equal(tamperRes.ok, false, 'Tampered math coordinate must fail SHA-256 verification');
++if (!tamperRes.ok) {
++  assert.equal(tamperRes.error.code, 'HASH_INTEGRITY_MISMATCH');
++}
++checks++;
++
++// 3. Unsafe audio paths are rejected
++assert.equal(isSafeRelativeAudioPath(null), true);
++assert.equal(isSafeRelativeAudioPath('audio/ta/p0.mp3'), true);
++assert.equal(isSafeRelativeAudioPath('../secret.mp3'), false);
++assert.equal(isSafeRelativeAudioPath('/etc/passwd.mp3'), false);
++assert.equal(isSafeRelativeAudioPath('https://example.com/clip.mp3'), false);
++assert.equal(isSafeRelativeAudioPath('audio/clip.exe'), false);
++checks++;
++
++// 4. Responsive top-left coordinate scaling & mathematical coordinate invariance across resize
++const smallVp = computeContainedImageViewport(320, 240, 346, 340);
++const largeVp = computeContainedImageViewport(1024, 768, 346, 340);
++const pt3 = mathGraph.math_spec.points[3]; // (3 s, 60 m)
++const scaledSmall = scaleImagePoint(
++  pt3.image_x,
++  pt3.image_y,
++  'normalized',
++  346,
++  340,
++  smallVp
++);
++const scaledLarge = scaleImagePoint(
++  pt3.image_x,
++  pt3.image_y,
++  'normalized',
++  346,
++  340,
++  largeVp
++);
++assert.ok(scaledSmall && scaledLarge);
++assert.ok(scaledLarge.renderedX > scaledSmall.renderedX);
++// Mathematical coordinates NEVER mutate when viewport resizes
++assert.equal(pt3.math_x, 3);
++assert.equal(pt3.math_y, 60);
++checks++;
++
++// 5. Nested bounding-box ordering (NEW-09: relay_neuron inside spinal_cord renders AFTER spinal_cord)
++const reflexGraph = JSON.parse(
++  fs.readFileSync(path.join(refDir, 'reflex_arc.graph.json'), 'utf-8')
++);
++const reflexVp = computeContainedImageViewport(800, 600, 1340, 920);
++const reflexBoxes = reflexGraph.parts
++  .map((p: any) =>
++    scaleBoundingBox(p.id, p.bbox, 'normalized', 1340, 920, reflexVp)
++  )
++  .filter(Boolean);
++const orderedBoxes = sortBoxesLargestToSmallest(reflexBoxes);
++const spinalIdx = orderedBoxes.findIndex((b) => b!.id === 'spinal_cord');
++const relayIdx = orderedBoxes.findIndex((b) => b!.id === 'relay_neuron');
++assert.ok(
++  relayIdx > spinalIdx,
++  'Smaller nested relay_neuron box must sort after spinal_cord so it renders on top'
++);
++checks++;
++
++console.log(`Phase 4 loader & responsive coordinate checks passed: ${checks} group(s)`);
+diff --git a/tsconfig.app.json b/tsconfig.app.json
+new file mode 100644
+index 0000000..1a5270e
+--- /dev/null
++++ b/tsconfig.app.json
+@@ -0,0 +1,26 @@
++{
++  "compilerOptions": {
++    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
++    "target": "ES2023",
++    "useDefineForClassFields": true,
++    "lib": ["ES2023", "DOM", "DOM.Iterable"],
++    "module": "ESNext",
++    "skipLibCheck": true,
++    "types": ["vite/client"],
++
++    "moduleResolution": "bundler",
++    "allowImportingTsExtensions": true,
++    "resolveJsonModule": true,
++    "isolatedModules": true,
++    "verbatimModuleSyntax": true,
++    "moduleDetection": "force",
++    "noEmit": true,
++    "jsx": "react-jsx",
++
++    "strict": true,
++    "noUnusedLocals": true,
++    "noUnusedParameters": true,
++    "noFallthroughCasesInSwitch": true
++  },
++  "include": ["src", "shared"]
++}
+diff --git a/tsconfig.json b/tsconfig.json
+new file mode 100644
+index 0000000..1ffef60
+--- /dev/null
++++ b/tsconfig.json
+@@ -0,0 +1,7 @@
++{
++  "files": [],
++  "references": [
++    { "path": "./tsconfig.app.json" },
++    { "path": "./tsconfig.node.json" }
++  ]
++}
+diff --git a/tsconfig.node.json b/tsconfig.node.json
+new file mode 100644
+index 0000000..a7a8df1
+--- /dev/null
++++ b/tsconfig.node.json
+@@ -0,0 +1,20 @@
++{
++  "compilerOptions": {
++    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.json.tsbuildinfo",
++    "target": "ES2023",
++    "lib": ["ES2023"],
++    "module": "ESNext",
++    "skipLibCheck": true,
++    "moduleResolution": "bundler",
++    "allowImportingTsExtensions": true,
++    "isolatedModules": true,
++    "verbatimModuleSyntax": true,
++    "moduleDetection": "force",
++    "noEmit": true,
++    "strict": true,
++    "noUnusedLocals": true,
++    "noUnusedParameters": true,
++    "noFallthroughCasesInSwitch": true
++  },
++  "include": ["vite.config.ts"]
++}
+diff --git a/vite.config.ts b/vite.config.ts
+new file mode 100644
+index 0000000..c2ff687
+--- /dev/null
++++ b/vite.config.ts
+@@ -0,0 +1,15 @@
++import react from '@vitejs/plugin-react';
++import { defineConfig } from 'vite';
++
++export default defineConfig({
++  plugins: [react()],
++  server: {
++    host: '0.0.0.0',
++    port: 5173,
++    strictPort: true,
++  },
++  preview: {
++    host: '0.0.0.0',
++    port: 4173,
++  },
++});
+-- 
+2.56.1
+
