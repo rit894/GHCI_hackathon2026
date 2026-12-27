@@ -1,0 +1,197 @@
+{
+  "schema_version": "1.1",
+  "content_kind": "science_diagram",
+  "diagram_id": "reflex_arc",
+  "diagram_type": "chain",
+  "source": {
+    "textbook": "NCERT Class 10 Science (English medium)",
+    "edition": "Reprint 2026-2027 edition",
+    "chapter": "Chapter 6: Control and Coordination",
+    "figure_number": "Figure 6.2",
+    "page_number": "103",
+    "attribution": "NCERT Class 10 Science (English medium), Reprint 2026-2027, Ch. 6, Fig. 6.2, p. 103. Raw scan kept local and gitignored."
+  },
+  "image": {
+    "filename": "reflex_arc_fig_6_2.jpg",
+    "width": 1340,
+    "height": 920,
+    "coordinate_mode": "normalized",
+    "sha256": "92f4535326c740b80eda9fd748f34c4ad29956133870555a00999aef9c5f3925"
+  },
+  "parts": [
+    {
+      "id": "receptor",
+      "x": 0.175,
+      "y": 0.77,
+      "bbox": [
+        0.15,
+        0.73,
+        0.2,
+        0.81
+      ],
+      "role": "sensor",
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Located in the skin of the hand touching a hot vessel."
+    },
+    {
+      "id": "sensory_neuron",
+      "x": 0.35,
+      "y": 0.44,
+      "bbox": [
+        0.28,
+        0.4,
+        0.52,
+        0.49
+      ],
+      "role": "neuron",
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Carries signals upward from the receptor toward the spinal cord."
+    },
+    {
+      "id": "spinal_cord",
+      "x": 0.65,
+      "y": 0.42,
+      "bbox": [
+        0.52,
+        0.28,
+        0.89,
+        0.56
+      ],
+      "role": "processing_center",
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Central nervous system component connecting sensory and motor pathways."
+    },
+    {
+      "id": "relay_neuron",
+      "x": 0.62,
+      "y": 0.43,
+      "bbox": [
+        0.59,
+        0.35,
+        0.66,
+        0.48
+      ],
+      "role": "neuron",
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Located inside the spinal cord."
+    },
+    {
+      "id": "motor_neuron",
+      "x": 0.4,
+      "y": 0.52,
+      "bbox": [
+        0.32,
+        0.47,
+        0.55,
+        0.59
+      ],
+      "role": "neuron",
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Carries response signals downward from the spinal cord to the effector."
+    },
+    {
+      "id": "effector",
+      "x": 0.36,
+      "y": 0.65,
+      "bbox": [
+        0.31,
+        0.61,
+        0.42,
+        0.69
+      ],
+      "role": "muscle",
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null,
+      "spatial_description": "Muscle in the arm responding to the stimulus."
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "from_part_id": "receptor",
+      "to_part_id": "sensory_neuron",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 1,
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l2",
+      "from_part_id": "sensory_neuron",
+      "to_part_id": "spinal_cord",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 2,
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l3",
+      "from_part_id": "spinal_cord",
+      "to_part_id": "relay_neuron",
+      "relation_type": "connects_to",
+      "sequence_hint": 3,
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l4",
+      "from_part_id": "relay_neuron",
+      "to_part_id": "motor_neuron",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 4,
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l5",
+      "from_part_id": "motor_neuron",
+      "to_part_id": "effector",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 5,
+      "confidence": 0.95,
+      "needs_attention": false,
+      "uncertainty_note": null
+    }
+  ],
+  "math_spec": null,
+  "guided_route": {
+    "part_ids": [
+      "receptor",
+      "sensory_neuron",
+      "spinal_cord",
+      "relay_neuron",
+      "motor_neuron",
+      "effector"
+    ],
+    "link_ids": [
+      "l1",
+      "l2",
+      "l3",
+      "l4",
+      "l5"
+    ],
+    "is_cycle": false
+  },
+  "structure_review": {
+    "status": "draft",
+    "reviewer_name": null,
+    "reviewed_at": null,
+    "notes": "AI-extracted draft awaiting human teacher verification (never auto-approved).",
+    "content_hash": "90c75647c30dac7b2a057c8ac942fc8cae7d5b1e3a2ca1626b9292fefbe1c6a7"
+  }
+}
