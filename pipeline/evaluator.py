@@ -92,7 +92,7 @@ class ScienceEvalReport(BaseModel):
     node_precision: float = 0.0
     node_recall: float = 0.0
     node_f1: float = 0.0
-    # Link-level metrics
+    # Link-level topology metrics (preserved)
     matched_links: list[list[str]] = Field(default_factory=list)
     missed_links: list[list[str]] = Field(default_factory=list)
     invented_links: list[list[str]] = Field(default_factory=list)
@@ -100,7 +100,16 @@ class ScienceEvalReport(BaseModel):
     link_precision: float = 0.0
     link_recall: float = 0.0
     link_f1: float = 0.0
+    # Relation-type-aware link metrics
+    typed_matched_links: list[list[str]] = Field(default_factory=list)
+    typed_missed_links: list[list[str]] = Field(default_factory=list)
+    typed_invented_links: list[list[str]] = Field(default_factory=list)
+    mismatched_relation_type_links: list[dict[str, Any]] = Field(default_factory=list)
+    typed_link_precision: float = 0.0
+    typed_link_recall: float = 0.0
+    typed_link_f1: float = 0.0
     human_correction_count: int = 0
+    metadata_change_count: int = 0
     # Supplementary non-blocking spatial metrics
     mean_center_distance_error: float | None = None
     max_center_distance_error: float | None = None
@@ -142,6 +151,7 @@ class MathEvalReport(BaseModel):
     metrics_note: str | None = None
     trend_accuracy: float | None = None
     human_correction_count: int = 0
+    metadata_change_count: int = 0
 
 
 def evaluate_science_extraction(
@@ -178,6 +188,32 @@ def evaluate_science_extraction(
 
     precision, recall, f1 = _prf1(len(matched), len(ext_edges), len(ref_edges))
 
+    ext_typed = {
+        (l.from_part_id.lower(), l.to_part_id.lower(), l.relation_type.lower())
+        for l in extracted.links
+    }
+    ref_typed = {
+        (l.from_part_id.lower(), l.to_part_id.lower(), l.relation_type.lower())
+        for l in reference.links
+    }
+    typed_matched = ext_typed & ref_typed
+    typed_missed = ref_typed - ext_typed
+    typed_invented = ext_typed - ref_typed
+    typed_precision, typed_recall, typed_f1 = _prf1(
+        len(typed_matched), len(ext_typed), len(ref_typed)
+    )
+    mismatched_rel_types: list[dict[str, Any]] = []
+    for u, v in sorted(matched):
+        exp_types = sorted({rt for ru, rv, rt in ref_typed if ru == u and rv == v})
+        got_types = sorted({rt for eu, ev, rt in ext_typed if eu == u and ev == v})
+        if exp_types != got_types:
+            mismatched_rel_types.append({
+                "from_part_id": u,
+                "to_part_id": v,
+                "expected_relation_types": exp_types,
+                "extracted_relation_types": got_types,
+            })
+
     per_part_err: dict[str, float] = {}
     per_part_iou: dict[str, float] = {}
     for pid in matched_parts:
@@ -196,7 +232,9 @@ def evaluate_science_extraction(
     mean_iou = round(sum(per_part_iou.values()) / len(per_part_iou), 4) if per_part_iou else None
 
     baseline_for_edits = raw_before_review if raw_before_review is not None else extracted
-    corrections = count_human_corrections(baseline_for_edits, extracted if raw_before_review is not None else reference)
+    comparison_target = extracted if raw_before_review is not None else reference
+    corrections = count_human_corrections(baseline_for_edits, comparison_target)
+    metadata_changes = count_metadata_changes(baseline_for_edits, comparison_target)
 
     return ScienceEvalReport(
         diagram_id=reference.diagram_id,
@@ -219,7 +257,15 @@ def evaluate_science_extraction(
         link_precision=precision,
         link_recall=recall,
         link_f1=f1,
+        typed_matched_links=[list(e) for e in sorted(typed_matched)],
+        typed_missed_links=[list(e) for e in sorted(typed_missed)],
+        typed_invented_links=[list(e) for e in sorted(typed_invented)],
+        mismatched_relation_type_links=mismatched_rel_types,
+        typed_link_precision=typed_precision,
+        typed_link_recall=typed_recall,
+        typed_link_f1=typed_f1,
         human_correction_count=corrections,
+        metadata_change_count=metadata_changes,
         mean_center_distance_error=mean_err,
         max_center_distance_error=max_err,
         per_part_center_error=per_part_err,
@@ -334,7 +380,9 @@ def evaluate_math_extraction(
                 trend_hits += 1
 
     baseline_for_edits = raw_before_review if raw_before_review is not None else extracted
-    corrections = count_human_corrections(baseline_for_edits, extracted if raw_before_review is not None else reference)
+    comparison_target = extracted if raw_before_review is not None else reference
+    corrections = count_human_corrections(baseline_for_edits, comparison_target)
+    metadata_changes = count_metadata_changes(baseline_for_edits, comparison_target)
 
     snapped_flag = bool(snapping_applied) if snapping_applied is not None else any_diff_from_raw
     raw_mae_y = round(sum(raw_dy_errors) / len(raw_dy_errors), 4) if raw_dy_errors else None
@@ -378,47 +426,84 @@ def evaluate_math_extraction(
         metrics_note=note,
         trend_accuracy=round(trend_hits / trend_total, 4) if trend_total > 0 else None,
         human_correction_count=corrections,
+        metadata_change_count=metadata_changes,
     )
 
 
+_REVIEW_METADATA_FIELDS = frozenset(
+    {"confidence", "needs_attention", "uncertainty_note", "needs_human_review"}
+)
+
+
+def _strip_review_metadata(data: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in data.items() if k not in _REVIEW_METADATA_FIELDS}
+
+
+def _extract_review_metadata(data: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in data.items() if k in _REVIEW_METADATA_FIELDS}
+
+
+def _count_diff_by_id(
+    raw_items: list[Any],
+    rev_items: list[Any],
+    *,
+    metadata_only: bool,
+) -> int:
+    transform = _extract_review_metadata if metadata_only else _strip_review_metadata
+    raw_map = {item.id: transform(item.model_dump()) for item in raw_items}
+    rev_map = {item.id: transform(item.model_dump()) for item in rev_items}
+    return sum(1 for key in set(raw_map) | set(rev_map) if raw_map.get(key) != rev_map.get(key))
+
+
 def count_human_corrections(raw_draft: DiagramGraph, reviewed: DiagramGraph) -> int:
-    """Count total part/link or axis/point/segment/route edits made during teacher review."""
+    """Count semantic content/calibration/route edits, excluding review/confidence metadata."""
     edits = 0
     if raw_draft.guided_route.model_dump() != reviewed.guided_route.model_dump():
         edits += 1
 
     if raw_draft.content_kind == "science_diagram" and reviewed.content_kind == "science_diagram":
-        rp_raw = {p.id: p.model_dump() for p in raw_draft.parts}
-        rp_rev = {p.id: p.model_dump() for p in reviewed.parts}
-        for key in set(rp_raw) | set(rp_rev):
-            if rp_raw.get(key) != rp_rev.get(key):
-                edits += 1
-        rl_raw = {l.id: l.model_dump() for l in raw_draft.links}
-        rl_rev = {l.id: l.model_dump() for l in reviewed.links}
-        for key in set(rl_raw) | set(rl_rev):
-            if rl_raw.get(key) != rl_rev.get(key):
-                edits += 1
+        edits += _count_diff_by_id(raw_draft.parts, reviewed.parts, metadata_only=False)
+        edits += _count_diff_by_id(raw_draft.links, reviewed.links, metadata_only=False)
         return edits
 
     if raw_draft.math_spec and reviewed.math_spec:
         rs, vs = raw_draft.math_spec, reviewed.math_spec
-        if rs.axes.x.model_dump() != vs.axes.x.model_dump():
+        if _strip_review_metadata(rs.axes.x.model_dump()) != _strip_review_metadata(vs.axes.x.model_dump()):
             edits += 1
-        if rs.axes.y.model_dump() != vs.axes.y.model_dump():
+        if _strip_review_metadata(rs.axes.y.model_dump()) != _strip_review_metadata(vs.axes.y.model_dump()):
             edits += 1
-        if rs.variable_relationship.model_dump() != vs.variable_relationship.model_dump():
+        if rs.calibration.model_dump() != vs.calibration.model_dump():
             edits += 1
-        pt_raw = {p.id: p.model_dump() for p in rs.points}
-        pt_rev = {p.id: p.model_dump() for p in vs.points}
-        for key in set(pt_raw) | set(pt_rev):
-            if pt_raw.get(key) != pt_rev.get(key):
-                edits += 1
-        sg_raw = {s.id: s.model_dump() for s in rs.segments}
-        sg_rev = {s.id: s.model_dump() for s in vs.segments}
-        for key in set(sg_raw) | set(sg_rev):
-            if sg_raw.get(key) != sg_rev.get(key):
-                edits += 1
+        if _strip_review_metadata(rs.variable_relationship.model_dump()) != _strip_review_metadata(
+            vs.variable_relationship.model_dump()
+        ):
+            edits += 1
+        edits += _count_diff_by_id(rs.points, vs.points, metadata_only=False)
+        edits += _count_diff_by_id(rs.segments, vs.segments, metadata_only=False)
     return edits
+
+
+def count_metadata_changes(raw_draft: DiagramGraph, reviewed: DiagramGraph) -> int:
+    """Count extraction/review metadata differences (confidence, flags, uncertainty notes)."""
+    changes = 0
+    if raw_draft.content_kind == "science_diagram" and reviewed.content_kind == "science_diagram":
+        changes += _count_diff_by_id(raw_draft.parts, reviewed.parts, metadata_only=True)
+        changes += _count_diff_by_id(raw_draft.links, reviewed.links, metadata_only=True)
+        return changes
+
+    if raw_draft.math_spec and reviewed.math_spec:
+        rs, vs = raw_draft.math_spec, reviewed.math_spec
+        if _extract_review_metadata(rs.axes.x.model_dump()) != _extract_review_metadata(vs.axes.x.model_dump()):
+            changes += 1
+        if _extract_review_metadata(rs.axes.y.model_dump()) != _extract_review_metadata(vs.axes.y.model_dump()):
+            changes += 1
+        if _extract_review_metadata(rs.variable_relationship.model_dump()) != _extract_review_metadata(
+            vs.variable_relationship.model_dump()
+        ):
+            changes += 1
+        changes += _count_diff_by_id(rs.points, vs.points, metadata_only=True)
+        changes += _count_diff_by_id(rs.segments, vs.segments, metadata_only=True)
+    return changes
 
 
 def save_eval_report(report: ScienceEvalReport | MathEvalReport, output_path: Path) -> None:
