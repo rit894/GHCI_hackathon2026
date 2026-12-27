@@ -69,7 +69,7 @@
   },
   "links": {
     "l1": {
-      "label": "தூண்டல் முதல் உணरவேற்பி வரை",
+      "label": "தூண்டல் முதல் உணர்வேற்பி வரை",
       "explanation": "சுற்றுச்சூழல் தூண்டல் தோலில் உள்ள உணர்வு ஏற்பிகளைச் செயல்படுத்துகிறது.",
       "audio_file": null
     },
@@ -95,7 +95,7 @@
     },
     "l6": {
       "label": "இயக்க நரம்பணு முதல் விளைவுறுப்பு வரை",
-      "explanation": "இயக்க நரம்பணு இயக்கத்தைத் தூண்டுவதற்கான கட்டளையை விளைவுறுப்பு தச Itக்கு எடுத்துச் செல்கிறது.",
+      "explanation": "இயக்க நரம்பணு இயக்கத்தைத் தூண்டுவதற்கான கட்டளையை விளைவுறுப்பு தசைக்கு எடுத்துச் செல்கிறது.",
       "audio_file": null
     },
     "l7": {
@@ -215,6 +215,6 @@
     "approved_at": null,
     "terminology_reference": "Draft cross-checked with ta_terms.json (human Tamil review required).",
     "notes": "DEV DRAFT ONLY (prompt v3.0): generated in --dev-draft mode from an UNAPPROVED graph. Do NOT ship to students.",
-    "content_hash": "8346b3d0b54f2660a7f5a4f10cef2ca3a57a84cb521258569b2ff6e1b085641b"
+    "content_hash": "5a63294510030ee2f9aa5c130be775cb0a73fbf8976e9d1196fac7894665b35b"
   }
 }

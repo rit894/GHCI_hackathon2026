@@ -142,6 +142,45 @@ def _expected_ids(graph: DiagramGraph) -> tuple[list[str], list[str]]:
     return [p.id for p in graph.parts], [l.id for l in graph.links]
 
 
+def _find_unexpected_tamil_chars(pack: LanguagePack) -> list[str]:
+    """Flag stray non-Tamil Unicode characters (e.g., Devanagari, CJK) in Tamil prose fields.
+
+    Skips ``english_term`` (intentionally kept in English) and allows ASCII plus standard
+    punctuation/math symbols.
+    """
+    allowed_punct = set("—–‘’“”°·×÷±²³→←•")
+    hits: list[str] = []
+
+    def _scan(field_name: str, text: str | None) -> None:
+        if not text:
+            return
+        bad = [
+            ch
+            for ch in text
+            if ord(ch) > 127 and not (0x0B80 <= ord(ch) <= 0x0BFF) and ch not in allowed_punct
+        ]
+        if bad:
+            hits.append(f"{field_name}: {''.join(sorted(set(bad)))}")
+
+    _scan("overview.title", pack.overview.title)
+    _scan("overview.summary", pack.overview.summary)
+    _scan("overview.part_count_text", pack.overview.part_count_text)
+    for pid, p in pack.parts.items():
+        _scan(f"parts.{pid}.label", p.label)
+        _scan(f"parts.{pid}.explanation", p.explanation)
+        _scan(f"parts.{pid}.spatial_description", p.spatial_description)
+    for lid, l in pack.links.items():
+        _scan(f"links.{lid}.label", l.label)
+        _scan(f"links.{lid}.explanation", l.explanation)
+    for q in pack.quiz:
+        _scan(f"quiz.{q.id}.prompt", q.prompt)
+        for o in q.options:
+            _scan(f"quiz.{q.id}.options.{o.id}", o.text)
+        _scan(f"quiz.{q.id}.feedback_correct", q.feedback_correct)
+        _scan(f"quiz.{q.id}.feedback_wrong", q.feedback_wrong)
+    return hits
+
+
 def load_tamil_glossary(glossary_path: Path = DEFAULT_GLOSSARY_PATH) -> dict[str, dict[str, str]]:
     """Load optional Tamil terminology glossary entries without requiring network access."""
     if not glossary_path.is_file():
@@ -450,6 +489,12 @@ def translate_english_to_tamil(
         source_language="en",
         glossary_note=f"Draft cross-checked with {glossary_ref} (human Tamil review required)." if glossary_ref else None,
     )
+    stray_chars = _find_unexpected_tamil_chars(pack)
+    if stray_chars:
+        raise ExtractionError(
+            "schema_validation_failed",
+            f"Generated TA pack contains unexpected non-Tamil characters: {'; '.join(stray_chars)}",
+        )
     report = validate_language_pack(pack, graph=graph)
     if not report.valid:
         err_msgs = "; ".join(i.message for i in report.issues if i.severity == "error")

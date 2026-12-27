@@ -383,3 +383,39 @@ def test_run_phase3_cli_export_gate(tmp_path: Path) -> None:
     )
     assert ok.returncode == 0
     assert (tmp_path / "out2" / "index.json").is_file()
+
+
+def test_tamil_generator_rejects_stray_foreign_scripts_and_generated_packs_are_clean() -> None:
+    from pipeline.lesson_generator import _find_unexpected_tamil_chars
+
+    graph, _ = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
+    assert graph is not None
+    ref_en, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.en.json", graph=graph)
+    ref_ta, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.ta.json", graph=graph)
+    assert ref_en is not None and ref_ta is not None
+
+    en_draft, _ = generate_english_lesson(
+        graph,
+        llm_caller=lambda **_: _pack_to_mock_draft_json(ref_en),
+        allow_dev_draft=True,
+    )
+    for bad_char in ("र", "绘"):
+        bad_ta = json.loads(_pack_to_mock_draft_json(ref_ta))
+        bad_ta["overview"]["summary"] += bad_char
+        with pytest.raises(ExtractionError, match="non-Tamil characters"):
+            translate_english_to_tamil(
+                en_draft,
+                graph,
+                llm_caller=lambda **_: json.dumps(bad_ta, ensure_ascii=False),
+                allow_dev_draft=True,
+            )
+
+    # All committed generated Tamil drafts pass the script check and have no stray 'It'
+    gen_dir = REPO_ROOT / "lessons" / "generated"
+    for mod in MODULES:
+        g, _ = load_and_validate_graph_file(REF_DIR / f"{mod}.graph.json")
+        assert g is not None
+        ta, rep = load_and_validate_language_pack_file(gen_dir / f"{mod}.ta.json", graph=g)
+        assert ta is not None and rep.valid is True
+        assert _find_unexpected_tamil_chars(ta) == []
+        assert " It" not in json.dumps(ta.model_dump(mode="json"), ensure_ascii=False)

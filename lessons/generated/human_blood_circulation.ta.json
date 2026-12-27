@@ -181,7 +181,7 @@
       "correct_option_id": "opt_2",
       "expected_order": [],
       "feedback_correct": "சரி! நுரையீரல் சிரையிலிருந்து வரும் ஆக்சிஜன் மிகுந்த இரத்தம் இதயத்தின் இடது பக்கத்திற்குள் நுழைகிறது.",
-      "feedback_wrong": "நுரையீரல் சிரையிலிருந்து வரும் ஆக்சிஜன் மிகுந்த இரத்தம் இதயத்தின் இடது அறைகளுக்குச் செல்வதை நினைவுகூருங்கள்.",
+      "feedback_wrong": "நுரையீரலிலிருந்து வரும் ஆக்சிஜன் மிகுந்த இரத்தம் எந்தப் பக்க இதய அறைக்குள் செல்கிறது என்பதை நுரையீரல் சிரையின் பாதையைப் பின்பற்றிச் சரிபார்க்கவும்.",
       "revisit_link_id": "l2",
       "revisit_part_id": null,
       "audio_file": null
@@ -225,7 +225,7 @@
         "body_capillaries"
       ],
       "feedback_correct": "சரி! இரத்தம் இதயத்தின் இடது பகுதியிலிருந்து பெருந்தமனிக்கும், உடல் தமனி வழியாகவும், உடல் தந்துகிகளுக்கும் பாய்கிறது.",
-      "feedback_wrong": "இதயத்திலிருந்து வெளியேறும் மேல்-வலது பாதையைக் கண்டறியவும்: இதயத்தின் இடது பகுதி பெருந்தமனிக்குச் செல்கிறது, பின்னர் உடல் தமனிகள் மற்றும் தந்துகிகளுக்குச் செல்கிறது.",
+      "feedback_wrong": "ஆக்சிஜன் மிகுந்த இரத்தம் இதயத்திலிருந்து உடல் முழுவதும் சென்று, பிறகு மீண்டும் இதயத்திற்கும் நுரையீரலுக்கும் திரும்பும் முழுச் சுழற்சியை நினைவுகூர்ந்து வரிசையைச் சரிபார்க்கவும்.",
       "revisit_link_id": "l3",
       "revisit_part_id": null,
       "audio_file": null
@@ -244,6 +244,6 @@
     "approved_at": null,
     "terminology_reference": "Draft cross-checked with ta_terms.json (human Tamil review required).",
     "notes": "DEV DRAFT ONLY (prompt v3.0): generated in --dev-draft mode from an UNAPPROVED graph. Do NOT ship to students.",
-    "content_hash": "191617a89497662b4d2ed16ab38e2a23791588e18b99c12a1d27eb655220a4e5"
+    "content_hash": "521f4af36dd1498d278359ef87c659c04b057028b7c00d479b0a5740a0192abe"
   }
 }
