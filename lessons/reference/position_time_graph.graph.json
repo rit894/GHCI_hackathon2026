@@ -300,7 +300,7 @@
     "status": "draft",
     "reviewer_name": null,
     "reviewed_at": null,
-    "notes": "Hand-encoded against NCERT Exploration Grade 9 Science Fig. 4.11(c) (p. 58, First Edition April 2026) with pixel-verified linear calibration and bounding boxes. Awaiting teacher sign-off.",
+    "notes": "Hand-encoded against NCERT Exploration Grade 9 Science Fig. 4.11(c) (p. 58, First Edition April 2026). Internal team review edits applied from Yashika N's 27 Dec 2026 review sheet (INTERNAL TEAM REVIEW ONLY — NOT independent teacher certification). Printed NCERT artwork comparison and independent teacher/Tamil sign-off still pending.",
     "content_hash": "56a5072a383fe97145d2433d9679d24298710bdcad3a8aaef5f3afdd9060d0a2"
   }
 }

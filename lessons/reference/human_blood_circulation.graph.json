@@ -314,7 +314,7 @@
     "status": "draft",
     "reviewer_name": null,
     "reviewed_at": null,
-    "notes": "Hand-encoded against NCERT Fig. 5.11 (p. 92, Reprint 2026-2027) with visually verified normalized coordinates, bounding boxes, and screen-vs-anatomical spatial notes. Awaiting teacher sign-off.",
+    "notes": "Hand-encoded against NCERT Fig. 5.11 (p. 92, Reprint 2026-2027). Internal team review edits applied from Yashika N's 27 Dec 2026 review sheet (INTERNAL TEAM REVIEW ONLY — NOT independent teacher certification). Printed NCERT artwork comparison and independent teacher/Tamil sign-off still pending.",
     "content_hash": "d0e2b8167203261ec34947345c02cc624a0df48faff6c1944554e7a2b66ddd15"
   }
 }
