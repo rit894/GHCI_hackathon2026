@@ -294,7 +294,7 @@ def test_handover_export_dev_draft_and_approved_modes(tmp_path: Path) -> None:
     assert index["total_recorded_audio_clips"] == 0
     assert index["total_expected_audio_clips"] == 130
 
-    # Fully approved export produces release_mode='approved_student_ready'
+    # Approved EN+TA WITHOUT audio MUST NOT be classified as student-ready
     g_raw, _ = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
     assert g_raw is not None
     en_raw, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.en.json", graph=g_raw)
@@ -303,10 +303,66 @@ def test_handover_export_dev_draft_and_approved_modes(tmp_path: Path) -> None:
     g_app = approve_graph(_clear_flags_for_temp_approval(g_raw), reviewer_name="Science Teacher")
     en_app = approve_language_pack(en_raw, g_app, approved_by="English Reviewer")
     ta_app = approve_language_pack(ta_raw, g_app, approved_by="Tamil Reviewer")
-    app_manifest = export_lesson_bundle(g_app, [en_app, ta_app], tmp_path / "approved", allow_dev_draft=False)
-    assert app_manifest["release_mode"] == "approved_student_ready"
-    assert app_manifest["is_dev_draft_only"] is False
-    assert app_manifest["overlapping_bbox_pairs"] >= 1
+
+    missing_audio_manifest = export_lesson_bundle(
+        g_app, [en_app, ta_app], tmp_path / "approved_no_audio", allow_dev_draft=False
+    )
+    assert missing_audio_manifest["release_mode"] == "content_approved_missing_assets"
+    assert missing_audio_manifest["content_approved"] is True
+    assert missing_audio_manifest["student_release_ready"] is False
+    assert missing_audio_manifest["is_dev_draft_only"] is False
+    assert missing_audio_manifest["missing_assets"] == ["audio_clips"]
+    assert missing_audio_manifest["audio_status"] == "pending_recording"
+    assert missing_audio_manifest["image_asset_status"] == "external_local_required"
+    assert missing_audio_manifest["overlapping_bbox_pairs"] >= 1
+
+    # Strict release flag MUST hard-block export while audio clips are missing
+    with pytest.raises(ApprovalGateError) as exc_inc:
+        export_lesson_bundle(
+            g_app,
+            [en_app, ta_app],
+            tmp_path / "strict_blocked",
+            allow_dev_draft=False,
+            require_complete_assets=True,
+        )
+    assert exc_inc.value.code == "incomplete_release_assets"
+
+    # Index reflects content_approved=True, student_release_ready=False when audio is missing
+    missing_idx = write_handover_index([missing_audio_manifest], tmp_path / "approved_no_audio")
+    assert missing_idx["release_mode"] == "content_approved_missing_assets"
+    assert missing_idx["content_approved"] is True
+    assert missing_idx["student_release_ready"] is False
+
+    # Approved EN+TA WITH complete audio asset paths achieves release_mode='approved_student_ready'
+    def _attach_dummy_audio(pack: LanguagePack) -> LanguagePack:
+        copy = pack.model_copy(deep=True)
+        lang = copy.language
+        copy.overview.audio_file = f"audio/{lang}/overview.mp3"
+        for pid, p in copy.parts.items():
+            p.audio_file = f"audio/{lang}/part_{pid}.mp3"
+        for lid, l in copy.links.items():
+            l.audio_file = f"audio/{lang}/link_{lid}.mp3"
+        for q in copy.quiz:
+            q.audio_file = f"audio/{lang}/quiz_{q.id}.mp3"
+        return copy
+
+    en_complete = approve_language_pack(_attach_dummy_audio(en_raw), g_app, approved_by="English Reviewer")
+    ta_complete = approve_language_pack(_attach_dummy_audio(ta_raw), g_app, approved_by="Tamil Reviewer")
+    ready_manifest = export_lesson_bundle(
+        g_app,
+        [en_complete, ta_complete],
+        tmp_path / "approved_complete",
+        allow_dev_draft=False,
+        require_complete_assets=True,
+    )
+    assert ready_manifest["release_mode"] == "approved_student_ready"
+    assert ready_manifest["content_approved"] is True
+    assert ready_manifest["student_release_ready"] is True
+    assert ready_manifest["missing_assets"] == []
+    assert ready_manifest["audio_status"] == "complete"
+    ready_idx = write_handover_index([ready_manifest], tmp_path / "approved_complete")
+    assert ready_idx["release_mode"] == "approved_student_ready"
+    assert ready_idx["student_release_ready"] is True
 
 
 def test_run_phase3_cli_export_gate(tmp_path: Path) -> None:

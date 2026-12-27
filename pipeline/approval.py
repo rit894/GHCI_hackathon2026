@@ -37,6 +37,7 @@ ApprovalErrorCode = Literal[
     "invalid_pack",
     "pack_not_approved",
     "stale_pack_hash",
+    "incomplete_release_assets",
     "invalid_reviewer",
 ]
 

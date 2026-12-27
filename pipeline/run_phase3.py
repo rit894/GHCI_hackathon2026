@@ -47,6 +47,11 @@ def main() -> int:
         action="store_true",
         help="Also export offline handover bundle(s) to --export-dir after generation.",
     )
+    parser.add_argument(
+        "--require-complete-assets",
+        action="store_true",
+        help="Block export if mandatory audio clips are missing (for final student-release builds).",
+    )
     args = parser.parse_args()
 
     targets = MODULES if args.module == "all" else (args.module,)
@@ -82,6 +87,7 @@ def main() -> int:
                     [en_pack, ta_pack],
                     args.export_dir,
                     allow_dev_draft=args.dev_draft,
+                    require_complete_assets=args.require_complete_assets,
                 )
                 manifests.append(manifest)
                 print(
@@ -115,6 +121,7 @@ def main() -> int:
                     [en_pack, ta_pack],
                     args.export_dir,
                     allow_dev_draft=args.dev_draft,
+                    require_complete_assets=args.require_complete_assets,
                 )
                 manifests.append(manifest)
         except (ApprovalGateError, ExtractionError, ValueError) as exc:

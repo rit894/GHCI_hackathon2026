@@ -1,6 +1,9 @@
 # Phase 3 Handover Guide (Yashika → Divendraa)
 
-> **Release status:** Until human/teacher sign-off is completed on all three modules and audio clips are recorded, exported bundles carry **`release_mode: "dev_draft_only"`** and **`is_dev_draft_only: true`**. Student mode **must reject** dev drafts (`shared/canonicalHash.ts`).
+> **Release status:** Handover manifests strictly distinguish **content approval** from **complete student release readiness** (zero schema changes required):
+> - **`"dev_draft_only"`** — graph or any pack is unapproved (`content_approved: false`, `student_release_ready: false`, `is_dev_draft_only: true`). Student mode **must reject** these (`shared/canonicalHash.ts`).
+> - **`"content_approved_missing_assets"`** — graph + packs are approved (`content_approved: true`, `is_dev_draft_only: false`), **but mandatory audio clips are still missing** (`student_release_ready: false`, `missing_assets: ["audio_clips"]`). Useful for Phase 4–6 integration while audio is being recorded — **not** ready to ship to students.
+> - **`"approved_student_ready"`** — graph + packs are approved **AND** all expected audio clips are present (`student_release_ready: true`, `missing_assets: []`, `audio_status: "complete"`).
 
 ## 1. Exported Bundle Layout (`dist/handover/`)
 
@@ -10,8 +13,11 @@ Run the exporter locally without calling Gemini:
 # Development preview ONLY (blocks student mode via is_dev_draft_only=true):
 python -m pipeline.run_phase3 --module all --export-only --dev-draft
 
-# Production export (strictly fails until graph + EN + TA are all approved):
+# Approved JSON handover (succeeds once content is approved; labels missing audio honestly):
 python -m pipeline.run_phase3 --module all --export-only
+
+# Final student-release build (hard-blocks if ANY audio clip is missing):
+python -m pipeline.run_phase3 --module all --export-only --require-complete-assets
 ```
 
 Output directory:

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .approval import (
+    ApprovalGateError,
     atomic_write_json,
     count_expected_audio_clips,
     require_approved_language_pack,
@@ -66,8 +67,19 @@ def export_lesson_bundle(
     output_root: Path,
     *,
     allow_dev_draft: bool = False,
+    require_complete_assets: bool = False,
 ) -> dict[str, Any]:
-    """Validate and export one module's offline JSON bundle + manifest.json."""
+    """Validate and export one module's offline JSON bundle + manifest.json.
+
+    Strictly separates content approval from complete student release readiness:
+    - 'dev_draft_only': graph or any pack is unapproved (only allowed with allow_dev_draft=True).
+    - 'content_approved_missing_assets': graph + packs are approved, but mandatory audio clips
+      are still missing (student_release_ready=False).
+    - 'approved_student_ready': graph + packs are approved AND all expected audio clips are present.
+
+    Copyrighted raw NCERT scans remain local and gitignored (never copied into GitHub/bundles);
+    manifests record source_image_sha256 and image_asset_status='external_local_required'.
+    """
     if not packs:
         raise ValueError("At least one LanguagePack is required to export a lesson bundle.")
 
@@ -114,24 +126,55 @@ def export_lesson_bundle(
         }
 
     all_approved = all(pack_approvals)
+    audio_complete = total_expected > 0 and total_recorded == total_expected
+    missing_assets: list[str] = []
+    if not audio_complete:
+        missing_assets.append("audio_clips")
+
+    if require_complete_assets and missing_assets:
+        raise ApprovalGateError(
+            "incomplete_release_assets",
+            (
+                f"Bundle '{graph.diagram_id}' cannot be exported as student-ready: "
+                f"missing mandatory assets {missing_assets} "
+                f"(audio {total_recorded}/{total_expected} recorded)."
+            ),
+        )
+
+    student_release_ready = all_approved and not missing_assets
+    if not all_approved:
+        release_mode = "dev_draft_only"
+    elif student_release_ready:
+        release_mode = "approved_student_ready"
+    else:
+        release_mode = "content_approved_missing_assets"
+
     manifest: dict[str, Any] = {
         "diagram_id": graph.diagram_id,
         "schema_version": graph.schema_version,
         "content_kind": graph.content_kind,
         "diagram_type": graph.diagram_type,
-        "release_mode": "approved_student_ready" if all_approved else "dev_draft_only",
+        "release_mode": release_mode,
+        "content_approved": all_approved,
+        "student_release_ready": student_release_ready,
         "is_dev_draft_only": not all_approved,
+        "missing_assets": missing_assets,
         "integrity_note": (
             "Canonical SHA-256 digests prove tamper detection only — not cryptographic teacher identity."
         ),
         "raw_image_included": False,
+        "image_asset_status": "external_local_required",
+        "image_asset_note": (
+            "Raw NCERT scans stay local and gitignored (never committed to GitHub); "
+            "supply authorized diagram images verified against source_image_sha256 at app build time."
+        ),
         "graph_file": graph_filename,
         "graph_canonical_sha256": compute_graph_hash(graph),
         "graph_file_sha256": _file_sha256(graph_path),
         "graph_status": graph.structure_review.status,
         "source_image_sha256": graph.image.sha256,
         "overlapping_bbox_pairs": _count_overlapping_bboxes(graph),
-        "audio_status": "complete" if total_expected > 0 and total_recorded == total_expected else "pending_recording",
+        "audio_status": "complete" if audio_complete else "pending_recording",
         "recorded_audio_clips": total_recorded,
         "expected_audio_clips": total_expected,
         "language_packs": pack_entries,
@@ -142,11 +185,20 @@ def export_lesson_bundle(
 
 def write_handover_index(manifests: list[dict[str, Any]], output_root: Path) -> dict[str, Any]:
     """Write top-level dist/handover/index.json summarizing all exported lesson bundles."""
-    all_approved = bool(manifests) and all(not m["is_dev_draft_only"] for m in manifests)
+    content_approved = bool(manifests) and all(m["content_approved"] for m in manifests)
+    student_release_ready = bool(manifests) and all(m["student_release_ready"] for m in manifests)
+    if not content_approved:
+        release_mode = "dev_draft_only"
+    elif student_release_ready:
+        release_mode = "approved_student_ready"
+    else:
+        release_mode = "content_approved_missing_assets"
     index = {
         "handover_version": "phase3-v1",
-        "release_mode": "approved_student_ready" if all_approved else "dev_draft_only",
-        "is_dev_draft_only": not all_approved,
+        "release_mode": release_mode,
+        "content_approved": content_approved,
+        "student_release_ready": student_release_ready,
+        "is_dev_draft_only": not content_approved,
         "module_count": len(manifests),
         "total_recorded_audio_clips": sum(m["recorded_audio_clips"] for m in manifests),
         "total_expected_audio_clips": sum(m["expected_audio_clips"] for m in manifests),
@@ -155,7 +207,10 @@ def write_handover_index(manifests: list[dict[str, Any]], output_root: Path) -> 
                 "diagram_id": m["diagram_id"],
                 "content_kind": m["content_kind"],
                 "release_mode": m["release_mode"],
+                "content_approved": m["content_approved"],
+                "student_release_ready": m["student_release_ready"],
                 "is_dev_draft_only": m["is_dev_draft_only"],
+                "missing_assets": m["missing_assets"],
                 "audio_status": m["audio_status"],
                 "manifest": f"{m['diagram_id']}/manifest.json",
             }
