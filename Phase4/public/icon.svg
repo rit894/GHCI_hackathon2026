@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Diagram Walkthrough">
-  <rect width="128" height="128" rx="24" fill="#132033" />
-  <circle cx="34" cy="64" r="14" fill="#FAF7F0" />
-  <circle cx="94" cy="36" r="14" fill="#F4A324" />
-  <circle cx="94" cy="92" r="14" fill="#2A9D8F" />
-  <path d="M47 58 L80 42 M47 70 L80 86" stroke="#FAF7F0" stroke-width="7" stroke-linecap="round" />
-</svg>
