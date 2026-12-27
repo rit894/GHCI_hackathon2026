@@ -267,7 +267,45 @@ checks++;
   const closedCycleRes = await loadAndVerifyLessonPackage(closedCycleGraph, closedCyclePack, {
     allowDevDrafts: true,
   });
-  assert.equal(closedCycleRes.ok, true, 'Closing cycle repeat on is_cycle=true route must be accepted');
+  assert.equal(closedCycleRes.ok, true, 'Closing cycle repeat on is_cycle=true route must be accepted in dev preview');
+
+  // Strict student / production mode MUST reject legacy repeated closing-cycle node even if validly approved
+  const closedCycleApprovedGraph = structuredClone(closedCycleGraph);
+  for (const part of closedCycleApprovedGraph.parts) {
+    part.needs_attention = false;
+    part.uncertainty_note = null;
+  }
+  for (const link of closedCycleApprovedGraph.links) {
+    link.needs_attention = false;
+    link.uncertainty_note = null;
+  }
+  const closedCycleApprovedHash = await computeGraphHash(closedCycleApprovedGraph);
+  closedCycleApprovedGraph.structure_review = {
+    ...closedCycleApprovedGraph.structure_review,
+    status: 'approved',
+    reviewer_name: 'Test Teacher',
+    reviewed_at: '2026-12-27T10:00:00+05:30',
+    content_hash: closedCycleApprovedHash,
+  };
+  const closedCycleApprovedPack = structuredClone(closedCyclePack);
+  closedCycleApprovedPack.linked_graph_hash = closedCycleApprovedHash;
+  closedCycleApprovedPack.review = {
+    ...closedCycleApprovedPack.review,
+    status: 'approved',
+    is_dev_draft_only: false,
+    approved_by: 'Test Reviewer',
+    approved_at: '2026-12-27T10:00:00+05:30',
+    content_hash: await computeLanguagePackHash(closedCycleApprovedPack),
+  };
+  const closedCycleProdRes = await loadAndVerifyLessonPackage(
+    closedCycleApprovedGraph,
+    closedCycleApprovedPack,
+    { allowDevDrafts: false }
+  );
+  assert.equal(closedCycleProdRes.ok, false, 'Legacy closing cycle repeat must be rejected in strict student mode');
+  if (!closedCycleProdRes.ok) {
+    assert.equal(closedCycleProdRes.error.code, 'INVALID_JSON_STRUCTURE');
+  }
 
   // 6n. Invalid guided_route.link_ids reference rejected
   const badRouteLinkGraph = structuredClone(circGraph);

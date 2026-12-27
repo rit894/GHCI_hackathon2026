@@ -123,7 +123,8 @@ function fail(
 
 function validateStructuralShape(
   rawGraph: unknown,
-  rawPack: unknown
+  rawPack: unknown,
+  allowDevDrafts: boolean
 ): { ok: true; contentKind: ContentKind } | { ok: false; error: LessonLoadError } {
   if (!isPlainRecord(rawGraph) || !isPlainRecord(rawPack)) {
     return fail(
@@ -574,7 +575,11 @@ function validateStructuralShape(
       );
     }
     const isClosingCycleRepeat =
-      isCycle && i === routePartIds.length - 1 && routeId === routePartIds[0];
+      allowDevDrafts &&
+      isCycle &&
+      routePartIds.length > 1 &&
+      i === routePartIds.length - 1 &&
+      routeId === routePartIds[0];
     if (seenRouteIds.has(routeId) && !isClosingCycleRepeat) {
       return fail(
         'INVALID_JSON_STRUCTURE',
@@ -588,9 +593,11 @@ function validateStructuralShape(
   if (!Array.isArray(links) || typeof rawGraph.guided_route.is_cycle !== 'boolean') {
     return invalid('Missing guided route links or cycle flag.');
   }
-  // Accept the legacy explicit closing step in preview, but count the closing edge only once.
-  const steps = isCycle && routePartIds.length > 1 && routePartIds.at(-1) === routePartIds[0]
-    ? routePartIds.slice(0, -1) : routePartIds;
+  // Accept the legacy explicit closing step in dev preview ONLY; strict student mode rejects it to match Python schema.
+  const steps =
+    allowDevDrafts && isCycle && routePartIds.length > 1 && routePartIds.at(-1) === routePartIds[0]
+      ? routePartIds.slice(0, -1)
+      : routePartIds;
   let path = steps;
   if (contentKind === 'math_graph') {
     path = steps.filter(id => id !== 'x_axis' && id !== 'y_axis');
@@ -641,7 +648,7 @@ export async function loadAndVerifyLessonPackage(
   rawPack: unknown,
   options: { allowDevDrafts: boolean }
 ): Promise<LessonLoadResult> {
-  const shapeCheck = validateStructuralShape(rawGraph, rawPack);
+  const shapeCheck = validateStructuralShape(rawGraph, rawPack, options.allowDevDrafts);
   if ('error' in shapeCheck) {
     return shapeCheck;
   }
