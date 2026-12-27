@@ -1,0 +1,120 @@
+{
+  "cases": [
+    {
+      "name": "unsorted_keys_and_primitives",
+      "payload": {
+        "z": true,
+        "a": null,
+        "m": false,
+        "b": [
+          3,
+          2,
+          1
+        ],
+        "nested": {
+          "y": "hello",
+          "x": "line1\nline2 \"quoted\" \\\\"
+        }
+      },
+      "expected_canonical_json": "{\"a\":null,\"b\":[3,2,1],\"m\":false,\"nested\":{\"x\":\"line1\\nline2 \\\"quoted\\\" \\\\\\\\\",\"y\":\"hello\"},\"z\":true}",
+      "expected_sha256": "5f4d3380986193f98d6a94312c74c0272a4c693ce50ed1ddfef440544578e2f1"
+    },
+    {
+      "name": "float_and_int_normalization",
+      "payload": {
+        "zero_f": 0.0,
+        "neg_zero": -0.0,
+        "one_f": 1.0,
+        "hundred_f": 100.0,
+        "half": 0.5,
+        "small_sci": 1.5e-05,
+        "tiny_sci": 1e-07,
+        "big": 1340
+      },
+      "expected_canonical_json": "{\"big\":1340,\"half\":0.5,\"hundred_f\":100,\"neg_zero\":0,\"one_f\":1,\"small_sci\":0.000015,\"tiny_sci\":1e-7,\"zero_f\":0}",
+      "expected_sha256": "555116adad59ee18660fb8324f3e54552ce00dfcdaeae9b597d16307dc33ca97"
+    },
+    {
+      "name": "tamil_unicode_nfc_and_nfd",
+      "payload": {
+        "nfc": "உணர்வேற்பி — தண்டுவடம் (மைய நரம்பு மண்டலம்)",
+        "nfd": "உணர்வேற்பி — தண்டுவடம் (மைய நரம்பு மண்டலம்)",
+        "en": "Receptors = Heat/Pain Receptors in skin"
+      },
+      "expected_canonical_json": "{\"en\":\"Receptors = Heat/Pain Receptors in skin\",\"nfc\":\"உணர்வேற்பி — தண்டுவடம் (மைய நரம்பு மண்டலம்)\",\"nfd\":\"உணர்வேற்பி — தண்டுவடம் (மைய நரம்பு மண்டலம்)\"}",
+      "expected_sha256": "d21264118546e090a55e3c662a0da58ad5bde02171bf3d6bcff452e01728c138"
+    },
+    {
+      "name": "reflex_arc_graph_subset",
+      "payload": {
+        "diagram_id": "reflex_arc",
+        "parts": [
+          {
+            "id": "stimulus",
+            "x": 0.19,
+            "y": 0.86,
+            "bbox": [
+              0.125,
+              0.785,
+              0.315,
+              0.935
+            ]
+          }
+        ],
+        "links": [
+          {
+            "id": "l1",
+            "from_part_id": "stimulus",
+            "to_part_id": "receptor",
+            "relation_type": "triggers"
+          }
+        ]
+      },
+      "expected_canonical_json": "{\"diagram_id\":\"reflex_arc\",\"links\":[{\"from_part_id\":\"stimulus\",\"id\":\"l1\",\"relation_type\":\"triggers\",\"to_part_id\":\"receptor\"}],\"parts\":[{\"bbox\":[0.125,0.785,0.315,0.935],\"id\":\"stimulus\",\"x\":0.19,\"y\":0.86}]}",
+      "expected_sha256": "63b2b86c0d8b92d871e29452436069a700629512ae00de7f29e25d92b04d9068"
+    },
+    {
+      "name": "math_graph_negative_decimal_tamil",
+      "payload": {
+        "content_kind": "math_graph",
+        "title_ta": "நேரியல் வரைபடம் (X, Y அச்சுகள்)",
+        "axes": {
+          "x": {
+            "min": -4.0,
+            "max": 4,
+            "tick_values": [
+              -4,
+              -2,
+              -0.0,
+              2.0,
+              4
+            ]
+          },
+          "y": {
+            "min": -2.5,
+            "max": 3.75,
+            "unit": "மீ"
+          }
+        },
+        "points": [
+          {
+            "id": "p1",
+            "image_x": 0.25,
+            "image_y": 0.75,
+            "math_x": -2.5,
+            "math_y": -1.25
+          },
+          {
+            "id": "p2",
+            "image_x": 0.75,
+            "image_y": 0.25,
+            "math_x": 1.75,
+            "math_y": 3.0
+          }
+        ]
+      },
+      "expected_canonical_json": "{\"axes\":{\"x\":{\"max\":4,\"min\":-4,\"tick_values\":[-4,-2,0,2,4]},\"y\":{\"max\":3.75,\"min\":-2.5,\"unit\":\"மீ\"}},\"content_kind\":\"math_graph\",\"points\":[{\"id\":\"p1\",\"image_x\":0.25,\"image_y\":0.75,\"math_x\":-2.5,\"math_y\":-1.25},{\"id\":\"p2\",\"image_x\":0.75,\"image_y\":0.25,\"math_x\":1.75,\"math_y\":3}],\"title_ta\":\"நேரியல் வரைபடம் (X, Y அச்சுகள்)\"}",
+      "expected_sha256": "b94db704c17ff6361a9caafbd2fb95c939792d4cd420d71ffe785e02499baf1a"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "diagram_id": "reflex_arc",
+  "stage": "initial_ai_raw",
+  "model_name": "gemini-3.8-flash",
+  "prompt_version": "2.1",
+  "reference_graph_hash": "1bdbdedb1c1ddd75452012cca1d48c92a33e08b48c615bc7df7dbe416c1b4dbb",
+  "extracted_graph_hash": "f0ba24898c44ddcf63a3bdc08590fe753da26ac2cb337ff85d6c808b2cfab4f6",
+  "source_image_sha256": "92f4535326c740b80eda9fd748f34c4ad29956133870555a00999aef9c5f3925",
+  "matched_parts": [
+    "motor_neuron",
+    "relay_neuron",
+    "sensory_neuron",
+    "spinal_cord"
+  ],
+  "missed_parts": [
+    "effector",
+    "message_to_brain",
+    "receptor",
+    "stimulus"
+  ],
+  "invented_parts": [
+    "brain",
+    "effector_muscle",
+    "receptors_in_skin"
+  ],
+  "node_precision": 0.5714,
+  "node_recall": 0.5,
+  "node_f1": 0.5333,
+  "matched_links": [
+    [
+      "relay_neuron",
+      "motor_neuron"
+    ]
+  ],
+  "missed_links": [
+    [
+      "motor_neuron",
+      "effector"
+    ],
+    [
+      "receptor",
+      "sensory_neuron"
+    ],
+    [
+      "sensory_neuron",
+      "spinal_cord"
+    ],
+    [
+      "spinal_cord",
+      "message_to_brain"
+    ],
+    [
+      "spinal_cord",
+      "relay_neuron"
+    ],
+    [
+      "stimulus",
+      "receptor"
+    ]
+  ],
+  "invented_links": [
+    [
+      "motor_neuron",
+      "effector_muscle"
+    ],
+    [
+      "receptors_in_skin",
+      "sensory_neuron"
+    ],
+    [
+      "relay_neuron",
+      "brain"
+    ],
+    [
+      "sensory_neuron",
+      "relay_neuron"
+    ]
+  ],
+  "reversed_links": [],
+  "link_precision": 0.2,
+  "link_recall": 0.1429,
+  "link_f1": 0.1667,
+  "human_correction_count": 19,
+  "mean_center_distance_error": 0.0401,
+  "max_center_distance_error": 0.0873,
+  "per_part_center_error": {
+    "motor_neuron": 0.0632,
+    "relay_neuron": 0.01,
+    "sensory_neuron": 0.0873,
+    "spinal_cord": 0.0
+  },
+  "mean_iou": 0.3019,
+  "per_part_iou": {
+    "motor_neuron": 0.1298,
+    "relay_neuron": 0.4,
+    "sensory_neuron": 0.1881,
+    "spinal_cord": 0.4898
+  }
+}
