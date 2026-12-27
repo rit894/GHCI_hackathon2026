@@ -14,7 +14,12 @@ from PIL import Image, ImageDraw
 from pydantic import ValidationError
 
 from pipeline import run_phase2_eval
-from pipeline.evaluator import evaluate_math_extraction
+from pipeline.evaluator import (
+    count_human_corrections,
+    count_metadata_changes,
+    evaluate_math_extraction,
+    evaluate_science_extraction,
+)
 from pipeline.extractor import (
     ExtractionError,
     ScienceExtractionDraft,
@@ -290,3 +295,112 @@ def test_image_prep_size_before_read_and_crop_validation(tmp_path: Path) -> None
     empty.write_bytes(b"")
     with pytest.raises(ValueError, match="empty"):
         prepare_image(empty)
+
+
+# -------------------- EVAL-REL-01: relation-type-aware science evaluation --------------------
+
+
+def test_science_evaluator_reports_relation_type_mismatch_while_preserving_topology() -> None:
+    from pipeline.schemas import DiagramGraph
+
+    ref, _ = load_and_validate_graph_file(REF_DIR / "human_blood_circulation.graph.json")
+    assert ref is not None
+    raw_mod = ref.model_dump(mode="json")
+    # Change relation_type on heart_left_side -> aorta from pumps_to to returns_to
+    for link in raw_mod["links"]:
+        if link["id"] == "l3":
+            link["relation_type"] = "returns_to"
+    mod = DiagramGraph.model_validate(raw_mod)
+
+    ev = evaluate_science_extraction(mod, ref)
+    # Existing topology metrics remain preserved
+    assert ev.link_precision == 1.0
+    assert ev.link_recall == 1.0
+    assert ev.link_f1 == 1.0
+    # New relation-type-aware metrics catch the wrong relation_type
+    assert ev.typed_link_precision == 0.9
+    assert ev.typed_link_recall == 0.9
+    assert ev.typed_link_f1 == 0.9
+    assert len(ev.mismatched_relation_type_links) == 1
+    assert ev.mismatched_relation_type_links[0] == {
+        "from_part_id": "heart_left_side",
+        "to_part_id": "aorta",
+        "expected_relation_types": ["pumps_to"],
+        "extracted_relation_types": ["returns_to"],
+    }
+
+
+# -------------------- EVAL-EDIT-01: semantic corrections vs review metadata + calibration --------------------
+
+
+def test_evaluator_separates_semantic_corrections_from_review_metadata() -> None:
+    sci_ref, _ = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
+    assert sci_ref is not None
+
+    meta_only = sci_ref.model_copy(deep=True)
+    meta_only.parts[0].confidence = 0.99
+    meta_only.parts[0].needs_attention = True
+    meta_only.parts[0].uncertainty_note = "Reviewer note updated"
+    assert count_human_corrections(sci_ref, meta_only) == 0
+    assert count_metadata_changes(sci_ref, meta_only) == 1
+    ev_sci = evaluate_science_extraction(meta_only, sci_ref)
+    assert ev_sci.human_correction_count == 0
+    assert ev_sci.metadata_change_count == 1
+
+    math_ref, _ = load_and_validate_graph_file(REF_DIR / "position_time_graph.graph.json")
+    assert math_ref is not None and math_ref.math_spec is not None
+    math_meta_only = math_ref.model_copy(deep=True)
+    math_meta_only.math_spec.variable_relationship.needs_human_review = False
+    math_meta_only.math_spec.axes.x.uncertainty_note = None
+    assert count_human_corrections(math_ref, math_meta_only) == 0
+    assert count_metadata_changes(math_ref, math_meta_only) == 2
+
+    math_cal_edit = math_ref.model_copy(deep=True)
+    math_cal_edit.math_spec.calibration.x.tolerance = 0.04
+    assert count_human_corrections(math_ref, math_cal_edit) == 1
+    assert count_metadata_changes(math_ref, math_cal_edit) == 0
+
+
+# -------------------- MATH-FALLBACK-01: no fabricated y_min on undetected stroke --------------------
+
+
+def test_math_extractor_never_fabricates_y_min_for_missing_stroke(tmp_path: Path) -> None:
+    from pipeline.math_extractor import detect_cartesian_grid, sample_plotted_line_at_x_ticks
+
+    # Grayscale image has valid axes but zero blue-stroke contrast
+    gray = tmp_path / "gray.png"
+    _make_first_quadrant_png(gray)
+    with Image.open(gray) as im:
+        im.convert("L").convert("RGB").save(gray, format="PNG")
+    meta = MathMetadataDraft(
+        graph_title="Grayscale linear",
+        x_unit="s",
+        y_unit="m",
+        x_tick_values=[0, 1, 2, 3, 4, 5],
+        y_tick_values=[0, 2, 4, 6, 8, 10],
+    )
+    grid = detect_cartesian_grid(gray)
+    assert grid.detected is True
+    samples = sample_plotted_line_at_x_ticks(
+        gray, grid, [0, 1, 2, 3, 4, 5], x_min=0, x_max=5, y_min=0, y_max=10
+    )
+    assert all(not s.confident and s.image_y is None and s.math_y is None for s in samples)
+    with pytest.raises(ValueError, match="any X tick"):
+        extract_math_graph_draft(gray, diagram_id="gray_fail", metadata=meta)
+
+    # Partial gap: erase blue stroke around x=3 (px=180) so tick 3 is omitted rather than fabricated as 0
+    gapped = tmp_path / "gapped.png"
+    _make_first_quadrant_png(gapped)
+    with Image.open(gapped) as im:
+        draw = ImageDraw.Draw(im)
+        draw.rectangle([(165, 45), (195, 235)], fill=(255, 255, 255))
+        im.save(gapped, format="PNG")
+    g, rep, _ = extract_math_graph_draft(gapped, diagram_id="gap_test", metadata=meta, snap_y_step=1.0)
+    assert rep.valid is True and g.math_spec is not None
+    assert 3 not in [p.math_x for p in g.math_spec.points]
+    assert "Omitted undetected tick(s)" in g.structure_review.notes
+    bridging = next(
+        s for s in g.math_spec.segments if s.from_point_id == "p2" and s.to_point_id == "p3"
+    )
+    assert bridging.needs_attention is True
+    assert bridging.uncertainty_note is not None
