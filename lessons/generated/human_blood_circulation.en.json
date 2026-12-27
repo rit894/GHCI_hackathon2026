@@ -1,0 +1,249 @@
+{
+  "schema_version": "1.1",
+  "diagram_id": "human_blood_circulation",
+  "language": "en",
+  "linked_graph_hash": "d0e2b8167203261ec34947345c02cc624a0df48faff6c1944554e7a2b66ddd15",
+  "overview": {
+    "title": "Human Blood Circulation",
+    "summary": "This diagram illustrates the schematic loop of human blood circulation, detailing how oxygenated and deoxygenated blood flow between the heart, lungs, and body tissues.",
+    "part_count_text": "The diagram consists of 10 key anatomical parts and 10 connecting segments forming a continuous circulatory loop.",
+    "audio_file": null
+  },
+  "parts": {
+    "lung_capillaries": {
+      "label": "Lung Capillaries",
+      "english_term": "Lung Capillaries",
+      "explanation": "Network of tiny blood vessels in the lungs where blood picks up oxygen and releases carbon dioxide.",
+      "audio_file": null,
+      "spatial_description": "At the top centre of the diagram, forming the upper loop above the heart."
+    },
+    "pulmonary_vein": {
+      "label": "Pulmonary Vein",
+      "english_term": "Pulmonary Vein",
+      "explanation": "Oxygenated blood vessel returning from the lung capillaries into the heart.",
+      "audio_file": null,
+      "spatial_description": "Upper-right red vessel descending from the lung capillaries into the heart's anatomical left side (screen right)."
+    },
+    "heart_left_side": {
+      "label": "Heart Left Side",
+      "english_term": "Heart Left Side (Left Atrium and Ventricle)",
+      "explanation": "Receives oxygenated blood from the lungs and pumps it out to the body.",
+      "audio_file": null,
+      "spatial_description": "Right half of the central heart on screen, representing the body's anatomical left side."
+    },
+    "aorta": {
+      "label": "Aorta",
+      "english_term": "Aorta",
+      "explanation": "The main arterial trunk exiting the heart carrying oxygen-rich blood.",
+      "audio_file": null,
+      "spatial_description": "Red curved arch exiting upward from the heart's anatomical left side toward the right side of the figure."
+    },
+    "artery_to_body": {
+      "label": "Artery to Body",
+      "english_term": "Systemic Artery",
+      "explanation": "Transports oxygenated blood from the heart toward body organs and tissues.",
+      "audio_file": null,
+      "spatial_description": "Long red vessel running down the right side of the diagram toward the bottom capillary loop."
+    },
+    "body_capillaries": {
+      "label": "Body Capillaries",
+      "english_term": "Systemic Capillaries",
+      "explanation": "Site of oxygen and nutrient exchange between blood and body tissues.",
+      "audio_file": null,
+      "spatial_description": "At the bottom centre of the diagram, forming the lower loop below the heart."
+    },
+    "vein_from_body": {
+      "label": "Vein from Body",
+      "english_term": "Systemic Vein",
+      "explanation": "Collects deoxygenated blood from body capillaries and returns it upward.",
+      "audio_file": null,
+      "spatial_description": "Long blue vessel running up the left side of the diagram from the bottom capillary loop."
+    },
+    "vena_cava": {
+      "label": "Vena Cava",
+      "english_term": "Vena Cava",
+      "explanation": "Large vein delivering deoxygenated blood into the right side of the heart.",
+      "audio_file": null,
+      "spatial_description": "Blue curved vessel on the upper left entering the heart's anatomical right side (screen left)."
+    },
+    "heart_right_side": {
+      "label": "Heart Right Side",
+      "english_term": "Heart Right Side (Right Atrium and Ventricle)",
+      "explanation": "Receives deoxygenated blood from the body and pumps it toward the lungs.",
+      "audio_file": null,
+      "spatial_description": "Left half of the central heart on screen, representing the body's anatomical right side."
+    },
+    "pulmonary_artery": {
+      "label": "Pulmonary Artery",
+      "english_term": "Pulmonary Artery",
+      "explanation": "Carries deoxygenated blood from the heart's right side to the lung capillaries.",
+      "audio_file": null,
+      "spatial_description": "Upper-left blue vessel rising from the heart's anatomical right side up to the lung capillaries."
+    }
+  },
+  "links": {
+    "l1": {
+      "label": "Lung Capillaries to Pulmonary Vein",
+      "explanation": "Oxygenated blood flows from the lung capillaries into the pulmonary vein.",
+      "audio_file": null
+    },
+    "l2": {
+      "label": "Pulmonary Vein to Heart Left Side",
+      "explanation": "Blood flows from the pulmonary vein into the heart's anatomical left side.",
+      "audio_file": null
+    },
+    "l3": {
+      "label": "Heart Left Side to Aorta",
+      "explanation": "The heart pumps oxygenated blood into the aorta.",
+      "audio_file": null
+    },
+    "l4": {
+      "label": "Aorta to Artery to Body",
+      "explanation": "Blood travels from the aorta arch into the artery leading to body organs.",
+      "audio_file": null
+    },
+    "l5": {
+      "label": "Artery to Body to Body Capillaries",
+      "explanation": "Arterial blood flows into the body capillaries for tissue exchange.",
+      "audio_file": null
+    },
+    "l6": {
+      "label": "Body Capillaries to Vein from Body",
+      "explanation": "Deoxygenated blood enters the systemic veins from body capillaries.",
+      "audio_file": null
+    },
+    "l7": {
+      "label": "Vein from Body to Vena Cava",
+      "explanation": "Blood travels up through systemic veins into the vena cava.",
+      "audio_file": null
+    },
+    "l8": {
+      "label": "Vena Cava to Heart Right Side",
+      "explanation": "The vena cava empties deoxygenated blood into the heart's right side.",
+      "audio_file": null
+    },
+    "l9": {
+      "label": "Heart Right Side to Pulmonary Artery",
+      "explanation": "The heart pumps deoxygenated blood into the pulmonary artery.",
+      "audio_file": null
+    },
+    "l10": {
+      "label": "Pulmonary Artery to Lung Capillaries",
+      "explanation": "The pulmonary artery returns deoxygenated blood back to the lung capillaries to complete the cycle.",
+      "audio_file": null
+    }
+  },
+  "quiz": [
+    {
+      "id": "q_direct_lung_capillaries",
+      "question_type": "direct",
+      "prompt": "Where does blood pick up oxygen and release carbon dioxide in this circulatory pathway?",
+      "options": [
+        {
+          "id": "opt_a",
+          "text": "Lung capillaries"
+        },
+        {
+          "id": "opt_b",
+          "text": "Body capillaries"
+        },
+        {
+          "id": "opt_c",
+          "text": "Aorta"
+        }
+      ],
+      "correct_option_id": "opt_a",
+      "expected_order": [],
+      "feedback_correct": "Correct! Blood gets oxygenated at the upper lung capillary loop.",
+      "feedback_wrong": "Think about which capillary bed sits at the very top of the diagram near the respiratory organs.",
+      "revisit_link_id": null,
+      "revisit_part_id": "lung_capillaries",
+      "audio_file": null
+    },
+    {
+      "id": "q_twostep_heart_left",
+      "question_type": "two_step",
+      "prompt": "Blood arriving from the lungs via the pulmonary vein enters which region of the heart next?",
+      "options": [
+        {
+          "id": "opt_1",
+          "text": "Heart right side"
+        },
+        {
+          "id": "opt_2",
+          "text": "Heart left side"
+        },
+        {
+          "id": "opt_3",
+          "text": "Vena cava"
+        }
+      ],
+      "correct_option_id": "opt_2",
+      "expected_order": [],
+      "feedback_correct": "Correct! Oxygenated blood from the pulmonary vein enters the heart's anatomical left side.",
+      "feedback_wrong": "Recall that oxygenated blood coming from the pulmonary vein feeds into the heart's anatomical left chambers (screen right).",
+      "revisit_link_id": "l2",
+      "revisit_part_id": null,
+      "audio_file": null
+    },
+    {
+      "id": "q_reverse_vessel",
+      "question_type": "reverse",
+      "prompt": "Which blood vessel delivers deoxygenated blood from the lower body back into the heart's right side?",
+      "options": [
+        {
+          "id": "opt_x",
+          "text": "Pulmonary artery"
+        },
+        {
+          "id": "opt_y",
+          "text": "Vena cava"
+        },
+        {
+          "id": "opt_z",
+          "text": "Aorta"
+        }
+      ],
+      "correct_option_id": "opt_y",
+      "expected_order": [],
+      "feedback_correct": "Correct! The vena cava receives blood from systemic veins and enters the heart's right side.",
+      "feedback_wrong": "Look at the blue vessel on the upper left entering the heart's right side.",
+      "revisit_link_id": "l8",
+      "revisit_part_id": null,
+      "audio_file": null
+    },
+    {
+      "id": "q_order_circulation",
+      "question_type": "ordering",
+      "prompt": "Arrange the following parts in the correct sequential order of blood flow starting from the heart's left side.",
+      "options": [],
+      "correct_option_id": null,
+      "expected_order": [
+        "heart_left_side",
+        "aorta",
+        "artery_to_body",
+        "body_capillaries"
+      ],
+      "feedback_correct": "Correct! Blood flows from the heart's left side into the aorta, through the systemic artery, and into the body capillaries.",
+      "feedback_wrong": "Trace the upper-right path exiting the heart: heart left side leads to the aorta, then down to body arteries and capillaries.",
+      "revisit_link_id": "l3",
+      "revisit_part_id": null,
+      "audio_file": null
+    }
+  ],
+  "provenance": {
+    "drafted_by": "gemini_en_draft",
+    "model_name": "gemini-3.5-flash-lite",
+    "source_language": null,
+    "created_at": "2026-12-27T08:36:31.921283+00:00"
+  },
+  "review": {
+    "status": "draft",
+    "is_dev_draft_only": true,
+    "approved_by": null,
+    "approved_at": null,
+    "terminology_reference": null,
+    "notes": "DEV DRAFT ONLY (prompt v3.0): generated in --dev-draft mode from an UNAPPROVED graph. Do NOT ship to students.",
+    "content_hash": "5b6d9adf498113566131a38f2ff8e07ac8b0bcd8916127f67a846239dceabc41"
+  }
+}

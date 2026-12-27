@@ -4,7 +4,7 @@ Explore the relationships in **science diagrams and a linear mathematical graph*
 
 > Built for **GHCI 2026 (GHCI 27 Hackathon)** · Internal freeze target: **1 January 2027** *(proposed)* · Official submission deadline: **3 January 2027** *(exact time per official rules)*. See the full technical plan in [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md) and the consolidated Word document in [`docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`](docs/GHCI_Diagram_Walkthrough_Master_Plan.docx).
 >
-> **Status (26 December 2026):** **[PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3) is merged into `main` (`3e665502`) as an internal development baseline** — **Phases 1 and 2 are implemented, hardened (`60d5ff1e`), and tested, with ALL lessons remaining unapproved drafts (`status: "draft"`, `is_dev_draft_only: true`).** Includes backwards-compatible `v1.0`/`v1.1` schemas (`content_kind`, `MathSpec`, optional `spatial_description`, `image.sha256`), structural & mathematical validation (`AUDIT-01`–`AUDIT-12`, `NEW-01`–`NEW-10`), cross-language hashing (`shared/canonicalHash.ts`, **10/10** TS interop groups), Phase 2 pipeline (`image_prep.py`, `prompts.py` v2.3, `extractor.py`, `math_extractor.py`, `evaluator.py`, `review_app.py`, `run_phase2_eval.py`), **5 preserved live Gemini `initial_ai_raw` evaluation reports + 1 raw-vs-snapped metrics file** (`data/sample_eval/`), and **`89 passed, 1 skipped` Python tests** (`test_math_extractor_recovers_real_fig_4_11c_points` skipped on clean clones because raw NCERT scans are gitignored). **Not started yet:** teacher/bilingual approvals, audio recording (`0/130` clips), optional P2 DBpedia lookup, Divendraa's React/TS/Vite student PWA (Phases 4–6), and Vishanth's QA/learner testing & submission (Phases 7–9).
+> **Status (27 December 2026):** **[PR #3](https://github.com/rit894/GHCI_hackathon2026/pull/3) is merged into `main` (`3e665502`) as an internal development baseline.** On **`yashika/phases-1-3`**, **Phases 1–2 are hardened (`60d5ff1e`, `930d9e1` — typed link eval, separated `metadata_change_count`, removed `y_min` fallback, Pillow advisory note), and Phase 3 tooling (`approval.py`, `lesson_generator.py`, `export_handover.py`, `run_phase3.py`, `docs/handover-phase3.md`, `test_phase3_pipeline.py`) is implemented and live-tested in `--dev-draft` mode across all 3 modules (`lessons/generated/`).** **ALL reference triples, raw AI drafts, and generated EN/TA packs remain strictly unapproved (`status: "draft"`, `is_dev_draft_only: true`).** Verified: **`100 passed, 1 skipped` Python tests** (`99 passed, 1 skipped, 1 deselected` clean-clone) and **`10/10` TS interop groups**. **Pending:** human/teacher sign-off on reference graphs, bilingual EN/TA wording review, audio recording (`0/130` clips), optional P2 DBpedia lookup, Divendraa `v1.1` schema confirmation & PWA completion (Phases 4–6), and Vishanth's QA/learner testing & submission (Phases 7–9).
 
 ## Three Required Hackathon Modules
 
@@ -68,7 +68,7 @@ Work runs sequentially across 9 phases (**proposed internal milestones** between
 
 | Phases | Owner | Responsibilities | Current State |
 | --- | --- | --- | --- |
-| Phases 1–3 | Yashika (`@Yashika016`) | Select linear math graph; extend JSON/math validation & OCR/CV calibration; `reflex_arc` + `human_blood_circulation` + `position_time_graph`; optional P2 DBpedia; teacher review & TA/EN packs | Phases 1–2 merged into `main` (`3e665502`, `89 passed / 1 skipped` pytest, `10/10` TS interop, hardened `60d5ff1e`); Phase 3 approvals, `130` audio clips & optional DBpedia pending |
+| Phases 1–3 | Yashika (`@Yashika016`) | Select linear math graph; extend JSON/math validation & OCR/CV calibration; `reflex_arc` + `human_blood_circulation` + `position_time_graph`; optional P2 DBpedia; teacher review & TA/EN packs | Phases 1–2 merged (`3e665502`) & hardened (`60d5ff1e`, `930d9e1`); Phase 3 code + live `--dev-draft` EN/TA generation verified (`100 passed / 1 skipped` pytest, `10/10` TS interop) on `yashika/phases-1-3`; human approvals, `0/130` audio & optional DBpedia pending |
 | Phases 4–6 | Divendraa (`@divyendrhaa`) | React/TS/Vite HTTPS PWA for all 3 modules; responsive scaling; axes/points/tables/quiz/revision; P1 speeds; Focus Mode; offline SW; P2 haptics | Not started (`divendraa/phases-4-6` 11+ commits behind `main` — pull `main` and start now in dev-draft mode) |
 | Phases 7–9 | Vishanth (`@vishanth14`) | QA across all 3 modules (math accuracy, TalkBack, airplane mode, resize); counterbalanced learner evaluation vs. fair text/table baseline; demo, slides & submission | Not started (`vishanth/phases-7-9` 11+ commits behind `main` — pull `main` and prep baselines/consent now) |
 
@@ -103,7 +103,7 @@ Work runs sequentially across 9 phases (**proposed internal milestones** between
 - **Not yet built:** Phase 3 teacher approvals & `130` recorded audio clips (`65` EN + `65` TA), student PWA (Phases 4–6), QA/learner evaluation (Phases 7–9), and optional P2 DBpedia lookup.
 - **Skipped physical-image test:** `test_math_extractor_recovers_real_fig_4_11c_points` (`@pytest.mark.local_scan`) is skipped on clean clones because raw NCERT scans (`data/raw_scans/`) remain local and gitignored (integrity checked via `image.sha256` when present locally).
 - **Structural validity ≠ scientific accuracy:** `valid=True` can still miss nodes/links (`gemini-3.8-flash` skipped `spinal_cord`), and self-reported Gemini confidence (e.g., `0.99` on `IoU = 0.0` boxes) cannot replace human review.
-- **Evaluator limitations:** `count_human_corrections()` diffs full `model_dump()` dicts (including `confidence`, `uncertainty_note`, `spatial_description`), so counts reflect metadata changes as well as structural edits; `evaluate_science_extraction()` matches directed links by `(from, to)` ignoring `relation_type`; `sample_plotted_line_at_x_ticks()` assigns `math_y = y_min` when `confident=False` (properly flagged `needs_attention=True`).
+- **Evaluator & CV updates (`930d9e1`):** `evaluate_science_extraction()` now reports both topology-only and relation-type-aware (`typed_link_*`) metrics; `metadata_change_count` is separated from semantic `human_correction_count`; undetected math graph strokes no longer fall back to `y_min` (ticks are omitted, spanning segments flagged `needs_attention=True`, and zero detections raise `ValueError`). Pillow `<= 13.0.0` advisory `GHSA-rr9w-vmjp-9cg9` is documented in `requirements.txt` (mitigated: `PIL.ImageMath` is never imported).
 - **CV math extractor scope:** Pure-Pillow grid detection supports clean straight-on **first-quadrant** (`x_min >= 0, y_min >= 0`) blue-stroke graph-paper plots only; negative-axis 4-quadrant plots raise `ValueError` and require manual annotation.
 - **Integrity vs. identity:** Canonical SHA-256 hashes prove **tamper detection**, not cryptographic teacher identity (no authentication/signing system exists). `review_app.py` binds strictly to `127.0.0.1` with CSRF/Host/Origin/CSP/atomic-write hardening (`60d5ff1e`).
 - **Platform limits:** DBpedia coverage/licenses vary; Vibration API varies by device; `HTMLMediaElement.playbackRate` does not affect TalkBack speech rate; `human_blood_circulation` AI draft has an empty `guided_route` requiring human correction.
@@ -127,15 +127,17 @@ Work runs sequentially across 9 phases (**proposed internal milestones** between
 │   ├── content-scope.md
 │   ├── design-and-build-plan.md
 │   ├── format-notes.md
+│   ├── handover-phase3.md       # Phase 3 -> Divendraa offline bundle guide
 │   └── GHCI_Diagram_Walkthrough_Master_Plan.docx
-├── pipeline/                    # Phase 1–2 Python pipeline, CV calibration, evaluator & review UI
+├── pipeline/                    # Phase 1–3 Python pipeline, CV, evaluator, review UI, generator & export
 ├── shared/
 │   └── canonicalHash.ts         # Browser/Node canonical SHA-256 + approval/flag enforcement
 ├── lessons/
 │   ├── glossary/ta_terms.json
 │   ├── reference/               # 3 draft module triples ({graph,en,ta}.json — unapproved)
-│   └── drafts/                  # 5 preserved raw AI draft graphs (unapproved)
+│   ├── drafts/                  # 5 preserved raw AI draft graphs (unapproved)
+│   └── generated/               # 6 live Phase 3 --dev-draft EN/TA packs (unapproved)
 ├── data/
 │   └── sample_eval/             # 5 live initial_ai_raw evals + 1 raw-vs-snapped metrics file
-└── tests/                       # 90 pytest tests (89 passed, 1 local_scan skipped) + 10 TS interop groups
+└── tests/                       # 101 pytest tests (100 passed, 1 skipped) + 10 TS interop groups
 ```
