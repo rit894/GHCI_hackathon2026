@@ -11,6 +11,7 @@ interface AccessibilityToolbarProps {
   onContrastChange: (theme: ContrastTheme) => void;
   fontScale: FontScale;
   onFontScaleChange: (scale: FontScale) => void;
+  isDevBuild: boolean;
   allowDevDrafts: boolean;
   onAllowDevDraftsChange: (allow: boolean) => void;
   ui: UiStrings;
@@ -23,6 +24,7 @@ export function AccessibilityToolbar({
   onContrastChange,
   fontScale,
   onFontScaleChange,
+  isDevBuild,
   allowDevDrafts,
   onAllowDevDraftsChange,
   ui,
@@ -101,27 +103,33 @@ export function AccessibilityToolbar({
             ))}
           </div>
 
-          <div className="control-group" role="group" aria-label={ui.gateModeLabel}>
-            <span className="control-group-label">{ui.gateModeLabel}</span>
-            <button
-              id="btn-gate-dev"
-              type="button"
-              className="btn-chip"
-              aria-pressed={allowDevDrafts}
-              onClick={() => onAllowDevDraftsChange(true)}
-            >
-              {ui.gateDevDraft}
-            </button>
-            <button
-              id="btn-gate-strict"
-              type="button"
-              className="btn-chip"
-              aria-pressed={!allowDevDrafts}
-              onClick={() => onAllowDevDraftsChange(false)}
-            >
-              {ui.gateStrictStudent}
-            </button>
-          </div>
+          {import.meta.env.DEV && isDevBuild ? (
+            <div className="control-group" role="group" aria-label={ui.gateModeLabel}>
+              <span className="control-group-label">{ui.gateModeLabel}</span>
+              <button
+                id="btn-gate-dev"
+                type="button"
+                className="btn-chip"
+                aria-pressed={allowDevDrafts}
+                onClick={() => onAllowDevDraftsChange(true)}
+              >
+                {ui.gateDevDraft}
+              </button>
+              <button
+                id="btn-gate-strict"
+                type="button"
+                className="btn-chip"
+                aria-pressed={!allowDevDrafts}
+                onClick={() => onAllowDevDraftsChange(false)}
+              >
+                {ui.gateStrictStudent}
+              </button>
+            </div>
+          ) : (
+            <div className="control-group" role="status" aria-label={ui.gateModeLabel}>
+              <span className="control-group-label">{ui.gateStrictStudent}</span>
+            </div>
+          )}
         </nav>
       </div>
     </header>

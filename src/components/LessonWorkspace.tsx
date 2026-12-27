@@ -35,6 +35,11 @@ export function LessonWorkspace({
   const [englishTermBanner, setEnglishTermBanner] = useState<string | null>(null);
   const [showMathTable, setShowMathTable] = useState(true);
 
+  // Clear English term banner if lesson language switches
+  useEffect(() => {
+    setEnglishTermBanner(null);
+  }, [lesson.language]);
+
   // Reset state if module changes; preserve active item if only language changes
   const prevDiagramIdRef = useRef(lesson.diagramId);
   useEffect(() => {

@@ -46,11 +46,14 @@ export function DiagramCanvas({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const maskId = useId();
+  const arrowDefaultId = useId();
+  const arrowActiveId = useId();
 
   const localDiagramUrl = resolveLocalDiagramUrl(lesson.graph.image.filename);
 
   const [stageSize, setStageSize] = useState({ width: 520, height: 390 });
   const [hasRealImage, setHasRealImage] = useState(Boolean(localDiagramUrl));
+  const [imgLoadTick, setImgLoadTick] = useState(0);
   const [measuredImgRect, setMeasuredImgRect] = useState<RenderedImageViewport | null>(
     null
   );
@@ -95,7 +98,7 @@ export function DiagramCanvas({
       observer.disconnect();
       window.removeEventListener('resize', updateSizes);
     };
-  }, [hasRealImage, lesson.diagramId]);
+  }, [hasRealImage, imgLoadTick, lesson.diagramId]);
 
   const viewport = useMemo<RenderedImageViewport>(() => {
     if (hasRealImage && measuredImgRect) {
@@ -326,7 +329,10 @@ export function DiagramCanvas({
             src={localDiagramUrl}
             alt=""
             aria-hidden="true"
-            onLoad={() => setHasRealImage(true)}
+            onLoad={() => {
+              setHasRealImage(true);
+              setImgLoadTick((t) => t + 1);
+            }}
             onError={() => setHasRealImage(false)}
             style={{
               display: hasRealImage ? 'block' : 'none',
@@ -353,7 +359,7 @@ export function DiagramCanvas({
         >
           <defs>
             <marker
-              id="arrow-default"
+              id={arrowDefaultId}
               viewBox="0 0 10 10"
               refX="8"
               refY="5"
@@ -364,7 +370,7 @@ export function DiagramCanvas({
               <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
             </marker>
             <marker
-              id="arrow-active"
+              id={arrowActiveId}
               viewBox="0 0 10 10"
               refX="8"
               refY="5"
@@ -434,7 +440,7 @@ export function DiagramCanvas({
                     y2={p2.renderedY}
                     stroke={isRelated ? '#E07A00' : 'currentColor'}
                     strokeWidth={isRelated ? 3.5 : 2}
-                    markerEnd={isRelated ? 'url(#arrow-active)' : 'url(#arrow-default)'}
+                    markerEnd={isRelated ? `url(#${arrowActiveId})` : `url(#${arrowDefaultId})`}
                   />
                 );
               })}
@@ -541,6 +547,16 @@ export function DiagramCanvas({
               const ySpanVal =
                 spec.calibration.y.anchor_2.math_value -
                 spec.calibration.y.anchor_1.math_value;
+              if (
+                xSpanVal === 0 ||
+                ySpanVal === 0 ||
+                !Number.isFinite(xSpanPx) ||
+                !Number.isFinite(ySpanPx) ||
+                spec.axes.x.tick_values.length === 0 ||
+                spec.axes.y.tick_values.length === 0
+              ) {
+                return null;
+              }
 
               const mapMathX = (val: number) =>
                 originPt.renderedX + ((val - spec.calibration.x.anchor_1.math_value) / xSpanVal) * xSpanPx;
@@ -667,6 +683,16 @@ export function DiagramCanvas({
               const ySpanVal =
                 spec.calibration.y.anchor_2.math_value -
                 spec.calibration.y.anchor_1.math_value;
+              if (
+                xSpanVal === 0 ||
+                ySpanVal === 0 ||
+                !Number.isFinite(xSpanPx) ||
+                !Number.isFinite(ySpanPx) ||
+                spec.axes.x.tick_values.length === 0 ||
+                spec.axes.y.tick_values.length === 0
+              ) {
+                return null;
+              }
 
               const mapMathX = (val: number) =>
                 originPt.renderedX + ((val - spec.calibration.x.anchor_1.math_value) / xSpanVal) * xSpanPx;
@@ -796,7 +822,7 @@ export function DiagramCanvas({
             })()}
         </svg>
 
-        {/* Interactive Low-Vision Bounding-Box Overlays (tabIndex=-1 & aria-hidden so TalkBack uses clean semantic list buttons without duplicate focus clutter) */}
+        {/* Interactive Low-Vision Bounding-Box Overlays (non-focusable visual hitboxes inside aria-hidden so TalkBack uses clean semantic list buttons without aria-hidden-focus violations) */}
         <div aria-hidden="true">
           {sortedBoxes.map((box, index) => {
             const label = lesson.pack.parts[box.id]?.label ?? box.id;
@@ -804,10 +830,8 @@ export function DiagramCanvas({
             const isConnected = connectedIds.has(box.id);
 
             return (
-              <button
+              <div
                 key={box.id}
-                type="button"
-                tabIndex={-1}
                 title={label}
                 className="canvas-overlay-box"
                 data-selected={isSelected ? 'true' : 'false'}

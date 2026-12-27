@@ -110,8 +110,8 @@ export interface MathCalibration {
 
 export interface MathPoint {
   id: string;
-  image_x: number;
-  image_y: number;
+  image_x: number | null;
+  image_y: number | null;
   bbox: [number, number, number, number] | null;
   math_x: number;
   math_y: number;

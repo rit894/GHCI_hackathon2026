@@ -104,7 +104,7 @@ export function resolveSpatialDescription(
   if (typeof localized === 'string' && localized.trim()) {
     return localized.trim();
   }
-  if (lesson.contentKind === 'science_diagram') {
+  if (lesson.contentKind === 'science_diagram' && lesson.language === 'en') {
     const graphPart = lesson.graph.parts.find((p) => p.id === itemId);
     if (
       graphPart &&

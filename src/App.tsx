@@ -16,16 +16,16 @@ interface CatalogEntry {
 }
 
 export function App() {
+  const isDevBuild = Boolean(import.meta.env.DEV);
   // Tamil ('ta') is the primary demonstration language per project spec
   const [language, setLanguage] = useState<LanguageCode>('ta');
   const [contrast, setContrast] = useState<ContrastTheme>('day');
   const [fontScale, setFontScale] = useState<FontScale>('100');
   const [focusDim, setFocusDim] = useState<FocusDimLevel>('off');
 
-  // Allow development drafts only in dev preview by default; can toggle Strict Student Gate anytime
-  const [allowDevDrafts, setAllowDevDrafts] = useState<boolean>(() =>
-    Boolean(import.meta.env.DEV)
-  );
+  // Draft previews are hard-locked off in production builds (P4-SEC-01)
+  const [devDraftPreference, setDevDraftPreference] = useState<boolean>(isDevBuild);
+  const allowDevDrafts = isDevBuild ? devDraftPreference : false;
 
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [selectedModuleId, setSelectedModuleId] = useState<BuiltInModuleId | null>(
@@ -46,11 +46,17 @@ export function App() {
 
   useEffect(() => {
     let cancelled = false;
-    loadBuiltInCatalog(language, { allowDevDrafts }).then((entries) => {
-      if (!cancelled) {
-        setCatalog(entries);
-      }
-    });
+    loadBuiltInCatalog(language, { allowDevDrafts })
+      .then((entries) => {
+        if (!cancelled) {
+          setCatalog(entries);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCatalog([]);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -81,8 +87,11 @@ export function App() {
         onContrastChange={setContrast}
         fontScale={fontScale}
         onFontScaleChange={setFontScale}
+        isDevBuild={isDevBuild}
         allowDevDrafts={allowDevDrafts}
-        onAllowDevDraftsChange={setAllowDevDrafts}
+        onAllowDevDraftsChange={(allow) => {
+          if (isDevBuild) setDevDraftPreference(allow);
+        }}
         ui={ui}
       />
 

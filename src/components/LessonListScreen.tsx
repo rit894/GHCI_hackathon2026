@@ -156,7 +156,7 @@ export function LessonListScreen({
                 <div className="badge-row">
                   <span className="badge badge-err">{result.error.code}</span>
                 </div>
-                <h2 id={`mod-err-${id}`} className="mono">
+                <h2 id={`mod-err-${id}`} className="mono" lang="en">
                   {id}
                 </h2>
                 <p style={{ fontWeight: 700, margin: '0.4rem 0 0.25rem' }}>

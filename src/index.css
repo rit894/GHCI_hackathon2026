@@ -264,8 +264,8 @@ button {
 }
 
 .btn-chip {
-  min-height: 40px;
-  padding: 0.35rem 0.7rem;
+  min-height: 44px;
+  padding: 0.4rem 0.75rem;
   border-radius: 6px;
   border: 1.5px solid transparent;
   background: transparent;

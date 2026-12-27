@@ -25,6 +25,39 @@ const ALLOWED_AUDIO_EXTENSIONS = new Set([
   '.aac',
 ]);
 const SUPPORTED_VERSIONS = new Set(['1.0', '1.1']);
+const SUPPORTED_LANGUAGES = new Set<string>(['ta', 'en']);
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isValidCalibrationAxis(axis: unknown, axisName: 'x' | 'y'): boolean {
+  if (!isPlainRecord(axis)) return false;
+  const a1 = axis.anchor_1;
+  const a2 = axis.anchor_2;
+  if (!isPlainRecord(a1) || !isPlainRecord(a2)) return false;
+  if (
+    !isFiniteNumber(a1.image_x) ||
+    !isFiniteNumber(a1.image_y) ||
+    !isFiniteNumber(a1.math_value) ||
+    !isFiniteNumber(a2.image_x) ||
+    !isFiniteNumber(a2.image_y) ||
+    !isFiniteNumber(a2.math_value)
+  ) {
+    return false;
+  }
+  if (a1.math_value === a2.math_value) return false;
+  if (axisName === 'x' ? a1.image_x === a2.image_x : a1.image_y === a2.image_y) {
+    return false;
+  }
+  if (
+    axis.tolerance !== undefined &&
+    (!isFiniteNumber(axis.tolerance) || axis.tolerance < 0)
+  ) {
+    return false;
+  }
+  return true;
+}
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -134,6 +167,17 @@ function validateStructuralShape(
   }
 
   if (
+    typeof rawPack.language !== 'string' ||
+    !SUPPORTED_LANGUAGES.has(rawPack.language)
+  ) {
+    return fail(
+      'INVALID_JSON_STRUCTURE',
+      'Unsupported lesson language',
+      `Language pack declares unsupported language "${String(rawPack.language)}" (expected "ta" or "en").`
+    );
+  }
+
+  if (
     !isPlainRecord(rawGraph.structure_review) ||
     !isPlainRecord(rawPack.review) ||
     !isPlainRecord(rawPack.overview) ||
@@ -158,6 +202,17 @@ function validateStructuralShape(
         'INVALID_JSON_STRUCTURE',
         'Malformed localized part entry',
         'Every localized part entry must contain string label and explanation fields.'
+      );
+    }
+    if (
+      part.english_term !== undefined &&
+      part.english_term !== null &&
+      typeof part.english_term !== 'string'
+    ) {
+      return fail(
+        'INVALID_JSON_STRUCTURE',
+        'Malformed english_term field',
+        'Localized english_term must be a string or null when provided.'
       );
     }
     audioCandidates.push(part.audio_file);
@@ -201,12 +256,57 @@ function validateStructuralShape(
         'Science diagrams must declare a non-empty parts array and a links array.'
       );
     }
-    expectedPartIds = rawGraph.parts
-      .map((p) => (isPlainRecord(p) && typeof p.id === 'string' ? p.id : ''))
-      .filter(Boolean);
-    expectedLinkIds = rawGraph.links
-      .map((l) => (isPlainRecord(l) && typeof l.id === 'string' ? l.id : ''))
-      .filter(Boolean);
+    const partIdSet = new Set<string>();
+    for (const p of rawGraph.parts) {
+      if (!isPlainRecord(p) || typeof p.id !== 'string' || !p.id.trim()) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Invalid diagram part entry',
+          'Every science diagram part must be an object with a non-empty string id.'
+        );
+      }
+      if (partIdSet.has(p.id)) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Duplicate diagram part ID',
+          `Duplicate part id "${p.id}" detected in science diagram.`
+        );
+      }
+      partIdSet.add(p.id);
+      expectedPartIds.push(p.id);
+    }
+    const linkIdSet = new Set<string>();
+    for (const l of rawGraph.links) {
+      if (
+        !isPlainRecord(l) ||
+        typeof l.id !== 'string' ||
+        !l.id.trim() ||
+        typeof l.from_part_id !== 'string' ||
+        typeof l.to_part_id !== 'string'
+      ) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Invalid diagram link entry',
+          'Every science diagram link must declare string id, from_part_id, and to_part_id.'
+        );
+      }
+      if (linkIdSet.has(l.id)) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Duplicate diagram link ID',
+          `Duplicate link id "${l.id}" detected in science diagram.`
+        );
+      }
+      if (!partIdSet.has(l.from_part_id) || !partIdSet.has(l.to_part_id)) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Broken diagram link endpoint',
+          `Link "${l.id}" references unknown part endpoint ("${l.from_part_id}" -> "${l.to_part_id}").`
+        );
+      }
+      linkIdSet.add(l.id);
+      expectedLinkIds.push(l.id);
+    }
   } else {
     if (!isPlainRecord(rawGraph.math_spec)) {
       return fail(
@@ -230,13 +330,107 @@ function validateStructuralShape(
         'math_spec must define x/y axes, at least one plotted point, and segments.'
       );
     }
-    const pointIds = spec.points
-      .map((pt) => (isPlainRecord(pt) && typeof pt.id === 'string' ? pt.id : ''))
-      .filter(Boolean);
+    if (
+      !Array.isArray(spec.axes.x.tick_values) ||
+      spec.axes.x.tick_values.length < 2 ||
+      !spec.axes.x.tick_values.every(isFiniteNumber) ||
+      !Array.isArray(spec.axes.y.tick_values) ||
+      spec.axes.y.tick_values.length < 2 ||
+      !spec.axes.y.tick_values.every(isFiniteNumber)
+    ) {
+      return fail(
+        'INVALID_JSON_STRUCTURE',
+        'Invalid axis tick values',
+        'Both x and y axes must provide at least two finite numeric tick_values.'
+      );
+    }
+    if (
+      !isPlainRecord(spec.calibration) ||
+      !isValidCalibrationAxis(spec.calibration.x, 'x') ||
+      !isValidCalibrationAxis(spec.calibration.y, 'y')
+    ) {
+      return fail(
+        'INVALID_JSON_STRUCTURE',
+        'Invalid math calibration',
+        'math_spec.calibration must provide valid x and y anchors with finite non-zero math and image spans.'
+      );
+    }
+    const pointIdSet = new Set<string>();
+    const pointIds: string[] = [];
+    for (const pt of spec.points) {
+      if (!isPlainRecord(pt) || typeof pt.id !== 'string' || !pt.id.trim()) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Invalid math point entry',
+          'Every math point must be an object with a non-empty string id.'
+        );
+      }
+      if (pointIdSet.has(pt.id)) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Duplicate math point ID',
+          `Duplicate point id "${pt.id}" detected in math_spec.points.`
+        );
+      }
+      if (!isFiniteNumber(pt.math_x) || !isFiniteNumber(pt.math_y)) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Invalid math point coordinates',
+          `Point "${pt.id}" must define finite numeric math_x and math_y values.`
+        );
+      }
+      const hasImgX = pt.image_x !== undefined && pt.image_x !== null;
+      const hasImgY = pt.image_y !== undefined && pt.image_y !== null;
+      if (hasImgX !== hasImgY) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Unpaired point image coordinates',
+          `Point "${pt.id}" must provide both image_x and image_y together, or leave both null.`
+        );
+      }
+      if (hasImgX && (!isFiniteNumber(pt.image_x) || !isFiniteNumber(pt.image_y))) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Non-finite point image coordinates',
+          `Point "${pt.id}" image coordinates must be finite numbers when provided.`
+        );
+      }
+      pointIdSet.add(pt.id);
+      pointIds.push(pt.id);
+    }
+    const segmentIdSet = new Set<string>();
+    for (const seg of spec.segments) {
+      if (
+        !isPlainRecord(seg) ||
+        typeof seg.id !== 'string' ||
+        !seg.id.trim() ||
+        typeof seg.from_point_id !== 'string' ||
+        typeof seg.to_point_id !== 'string'
+      ) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Invalid math segment entry',
+          'Every math segment must declare string id, from_point_id, and to_point_id.'
+        );
+      }
+      if (segmentIdSet.has(seg.id)) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Duplicate math segment ID',
+          `Duplicate segment id "${seg.id}" detected in math_spec.segments.`
+        );
+      }
+      if (!pointIdSet.has(seg.from_point_id) || !pointIdSet.has(seg.to_point_id)) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Broken math segment endpoint',
+          `Segment "${seg.id}" references unknown point endpoint ("${seg.from_point_id}" -> "${seg.to_point_id}").`
+        );
+      }
+      segmentIdSet.add(seg.id);
+      expectedLinkIds.push(seg.id);
+    }
     expectedPartIds = ['x_axis', 'y_axis', ...pointIds];
-    expectedLinkIds = spec.segments
-      .map((seg) => (isPlainRecord(seg) && typeof seg.id === 'string' ? seg.id : ''))
-      .filter(Boolean);
   }
 
   for (const pid of expectedPartIds) {
@@ -258,13 +452,45 @@ function validateStructuralShape(
     }
   }
 
-  for (const routeId of rawGraph.guided_route.part_ids) {
+  const seenRouteIds = new Set<string>();
+  const isCycle = rawGraph.guided_route.is_cycle === true;
+  const routePartIds = rawGraph.guided_route.part_ids;
+  for (let i = 0; i < routePartIds.length; i++) {
+    const routeId = routePartIds[i];
     if (typeof routeId !== 'string' || !expectedPartIds.includes(routeId)) {
       return fail(
         'INVALID_JSON_STRUCTURE',
         'Invalid guided_route reference',
         `guided_route references unknown part/point ID "${String(routeId)}".`
       );
+    }
+    const isClosingCycleRepeat =
+      isCycle && i === routePartIds.length - 1 && routeId === routePartIds[0];
+    if (seenRouteIds.has(routeId) && !isClosingCycleRepeat) {
+      return fail(
+        'INVALID_JSON_STRUCTURE',
+        'Duplicate guided_route entry',
+        `guided_route contains duplicate part/point ID "${routeId}".`
+      );
+    }
+    seenRouteIds.add(routeId);
+  }
+  if (rawGraph.guided_route.link_ids !== undefined) {
+    if (!Array.isArray(rawGraph.guided_route.link_ids)) {
+      return fail(
+        'INVALID_JSON_STRUCTURE',
+        'Invalid guided_route link_ids',
+        'guided_route.link_ids must be an array when provided.'
+      );
+    }
+    for (const routeLinkId of rawGraph.guided_route.link_ids) {
+      if (typeof routeLinkId !== 'string' || !expectedLinkIds.includes(routeLinkId)) {
+        return fail(
+          'INVALID_JSON_STRUCTURE',
+          'Invalid guided_route link reference',
+          `guided_route references unknown link/segment ID "${String(routeLinkId)}".`
+        );
+      }
     }
   }
 
