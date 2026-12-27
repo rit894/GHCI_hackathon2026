@@ -149,9 +149,12 @@ export function evaluateQuizSubmission(
   submission: QuizSubmissionInput
 ): QuizEvaluationResult {
   if (question.question_type === 'ordering') {
+    const expectedSet = new Set(question.expected_order);
     if (
       submission.kind !== 'ordering' ||
-      submission.selectedOrder.length !== question.expected_order.length
+      submission.selectedOrder.length !== question.expected_order.length ||
+      new Set(submission.selectedOrder).size !== question.expected_order.length ||
+      submission.selectedOrder.some((id) => !expectedSet.has(id))
     ) {
       return {
         isValidSubmission: false,
@@ -178,7 +181,11 @@ export function evaluateQuizSubmission(
     };
   }
 
-  if (submission.kind !== 'mcq' || !submission.selectedOptionId) {
+  if (
+    submission.kind !== 'mcq' ||
+    !submission.selectedOptionId ||
+    !question.options.some((opt) => opt.id === submission.selectedOptionId)
+  ) {
     return {
       isValidSubmission: false,
       isCorrect: false,
@@ -270,7 +277,7 @@ export function resolveQuizRevisionTarget(
 export function buildVerifiedMathPointNarration(
   lesson: LoadedLessonPackage,
   pointId: string,
-  ui: UiStrings
+  _ui?: UiStrings
 ): string | null {
   if (lesson.contentKind !== 'math_graph' || !lesson.graph.math_spec) {
     return null;
@@ -308,7 +315,7 @@ export function buildVerifiedMathPointNarration(
 
   const base = `${ptLabel}: ${xLabel} is ${xVal} and ${yLabel} is ${yVal}.`;
   if (!nextSeg || !nextPt) {
-    return `${base} This is the final plotted point on the graph (${ui.trendLabels.increasing.toLowerCase()} line ends here).`;
+    return `${base} This is the final plotted point on the graph.`;
   }
   const nextYVal = `${nextPt.math_y}${spec.axes.y.unit ? ` ${spec.axes.y.unit}` : ''}`;
   const trendPhrase =

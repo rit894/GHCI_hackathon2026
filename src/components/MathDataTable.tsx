@@ -44,9 +44,19 @@ export function MathDataTable({
             const isSelected = activeItemId === pt.id;
 
             return (
-              <tr key={pt.id} data-active={isSelected ? 'true' : 'false'}>
+              <tr
+                key={pt.id}
+                data-active={isSelected ? 'true' : 'false'}
+                aria-current={isSelected ? 'true' : undefined}
+              >
                 <th scope="row">
-                  {localizedPoint?.label ?? pt.id.toUpperCase()}
+                  <span>{localizedPoint?.label ?? pt.id.toUpperCase()}</span>
+                  {isSelected && (
+                    <>
+                      {' '}
+                      <span className="badge badge-warn">{ui.tableSelectedBadge}</span>
+                    </>
+                  )}
                 </th>
                 <td className="mono">
                   {pt.math_x}

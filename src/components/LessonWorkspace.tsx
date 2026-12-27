@@ -2,13 +2,30 @@ import { useEffect, useRef, useState } from 'react';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import {
   getAllNavigableIds,
+  getGuidedOutgoingStepConnection,
   getMathPointConnections,
+  getNormalizedGuidedRouteIds,
+  getOrderedMathPointIds,
   getScienceConnections,
-  resolveSpatialDescription,
 } from '../lib/lessonCatalog.ts';
-import type { FocusDimLevel, LoadedLessonPackage } from '../types/lesson.ts';
+import {
+  buildVerifiedMathPointNarration,
+  buildWhereAmISummary,
+  type ResolvedRevisionTarget,
+  resolveQuizRevisionTarget,
+} from '../lib/quizEngine.ts';
+import type {
+  FocusDimLevel,
+  LoadedLessonPackage,
+  QuizQuestion,
+} from '../types/lesson.ts';
 import { DiagramCanvas } from './DiagramCanvas.tsx';
 import { MathDataTable } from './MathDataTable.tsx';
+import {
+  createInitialQuizSession,
+  QuizPanel,
+  type QuizSessionState,
+} from './QuizPanel.tsx';
 
 interface LessonWorkspaceProps {
   lesson: LoadedLessonPackage;
@@ -16,6 +33,13 @@ interface LessonWorkspaceProps {
   focusDim: FocusDimLevel;
   onFocusDimChange: (level: FocusDimLevel) => void;
   ui: UiStrings;
+}
+
+interface ActiveRevisionContext {
+  questionIndex: number;
+  questionId: string;
+  targetPartId: string;
+  targetLinkId: string | null;
 }
 
 export function LessonWorkspace({
@@ -27,47 +51,92 @@ export function LessonWorkspace({
 }: LessonWorkspaceProps) {
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
+  const [workspaceView, setWorkspaceView] = useState<'explore' | 'quiz'>('explore');
   // null = Lesson Overview screen; string = active part / axis / point ID
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [historyStack, setHistoryStack] = useState<string[]>([]);
+  const [lastGuidedRouteId, setLastGuidedRouteId] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [showWhereAmI, setShowWhereAmI] = useState(false);
+  const [showSpatialNote, setShowSpatialNote] = useState(false);
   const [englishTermBanner, setEnglishTermBanner] = useState<string | null>(null);
   const [showMathTable, setShowMathTable] = useState(true);
+
+  const [quizSession, setQuizSession] = useState<QuizSessionState>(() =>
+    createInitialQuizSession(lesson)
+  );
+  const [revisionContext, setRevisionContext] =
+    useState<ActiveRevisionContext | null>(null);
+
+  const routeIds = getNormalizedGuidedRouteIds(lesson.graph);
+  const isCycleRoute = lesson.graph.guided_route.is_cycle;
+  const orderedMathPointIds = getOrderedMathPointIds(lesson.graph);
 
   // Clear English term banner if lesson language switches
   useEffect(() => {
     setEnglishTermBanner(null);
   }, [lesson.language]);
 
-  // Reset state if module changes; preserve active item if only language changes
+  // Reset state if module changes; preserve active item & quiz progress if only language changes
   const prevDiagramIdRef = useRef(lesson.diagramId);
   useEffect(() => {
     if (prevDiagramIdRef.current !== lesson.diagramId) {
       prevDiagramIdRef.current = lesson.diagramId;
+      setWorkspaceView('explore');
       setActiveItemId(null);
       setHistoryStack([]);
+      setLastGuidedRouteId(null);
       setShowWhereAmI(false);
+      setShowSpatialNote(false);
       setEnglishTermBanner(null);
       setShowMathTable(true);
+      setQuizSession(createInitialQuizSession(lesson));
+      setRevisionContext(null);
     }
-  }, [lesson.diagramId]);
+  }, [lesson]);
 
-  // Move focus cleanly to main heading whenever screen or item changes for TalkBack
+  // Remember latest visited guided-route step so off-route branch learners can resume cleanly
   useEffect(() => {
-    headingRef.current?.focus();
-  }, [activeItemId, lesson.diagramId]);
+    if (activeItemId && routeIds.includes(activeItemId)) {
+      setLastGuidedRouteId(activeItemId);
+    }
+  }, [activeItemId, routeIds]);
+
+  // Move focus cleanly to main heading whenever explore screen or item changes for TalkBack
+  useEffect(() => {
+    if (workspaceView === 'explore') {
+      headingRef.current?.focus();
+    }
+  }, [activeItemId, lesson.diagramId, workspaceView]);
 
   const navigateToItem = (targetId: string, customAnnouncement?: string) => {
     if (!(targetId in lesson.pack.parts)) return;
+    setWorkspaceView('explore');
     setHistoryStack((prev) =>
       activeItemId && activeItemId !== targetId ? [...prev, activeItemId] : prev
     );
     setActiveItemId(targetId);
     setEnglishTermBanner(null);
 
+    if (customAnnouncement) {
+      setLiveAnnouncement(customAnnouncement);
+      return;
+    }
+
+    if (
+      lesson.contentKind === 'math_graph' &&
+      targetId !== 'x_axis' &&
+      targetId !== 'y_axis'
+    ) {
+      const mathNarration = buildVerifiedMathPointNarration(lesson, targetId, ui);
+      if (mathNarration) {
+        setLiveAnnouncement(mathNarration);
+        return;
+      }
+    }
+
     const targetLabel = lesson.pack.parts[targetId]?.label ?? targetId;
-    setLiveAnnouncement(customAnnouncement ?? targetLabel);
+    setLiveAnnouncement(targetLabel);
   };
 
   const handleBack = () => {
@@ -85,24 +154,44 @@ export function LessonWorkspace({
   };
 
   const handleReturnToOverview = () => {
+    setWorkspaceView('explore');
     setActiveItemId(null);
     setHistoryStack([]);
     setEnglishTermBanner(null);
     setLiveAnnouncement(ui.overviewHeading);
   };
 
-  const { part_ids: steps, is_cycle: isCycleRoute } = lesson.graph.guided_route;
-  const routeIds = isCycleRoute && steps.length > 1 && steps.at(-1) === steps[0]
-    ? steps.slice(0, -1) : steps;
   const currentRouteIndex = activeItemId ? routeIds.indexOf(activeItemId) : -1;
 
   const handleGuidedNext = () => {
     if (currentRouteIndex < 0) {
-      if (routeIds.length > 0) navigateToItem(routeIds[0]);
+      const resumeId =
+        lastGuidedRouteId && routeIds.includes(lastGuidedRouteId)
+          ? lastGuidedRouteId
+          : routeIds[0];
+      if (resumeId) {
+        const idx = routeIds.indexOf(resumeId);
+        const label = lesson.pack.parts[resumeId]?.label ?? resumeId;
+        navigateToItem(
+          resumeId,
+          `${ui.guidedStepHeading}: ${idx + 1} / ${routeIds.length}. ${label}`
+        );
+      }
       return;
     }
     if (currentRouteIndex < routeIds.length - 1) {
-      navigateToItem(routeIds[currentRouteIndex + 1]);
+      const nextId = routeIds[currentRouteIndex + 1];
+      const nextLabel = lesson.pack.parts[nextId]?.label ?? nextId;
+      const mathNarration =
+        lesson.contentKind === 'math_graph'
+          ? buildVerifiedMathPointNarration(lesson, nextId, ui)
+          : null;
+      navigateToItem(
+        nextId,
+        `${ui.guidedStepHeading}: ${currentRouteIndex + 2} / ${routeIds.length}. ${
+          mathNarration ?? nextLabel
+        }`
+      );
       return;
     }
     if (isCycleRoute && routeIds.length > 0) {
@@ -114,18 +203,96 @@ export function LessonWorkspace({
 
   const handleGuidedPrev = () => {
     if (currentRouteIndex > 0) {
-      navigateToItem(routeIds[currentRouteIndex - 1]);
+      const prevId = routeIds[currentRouteIndex - 1];
+      const prevLabel = lesson.pack.parts[prevId]?.label ?? prevId;
+      const mathNarration =
+        lesson.contentKind === 'math_graph'
+          ? buildVerifiedMathPointNarration(lesson, prevId, ui)
+          : null;
+      navigateToItem(
+        prevId,
+        `${ui.guidedStepHeading}: ${currentRouteIndex} / ${routeIds.length}. ${
+          mathNarration ?? prevLabel
+        }`
+      );
     }
+  };
+
+  const handleOpenQuiz = () => {
+    setWorkspaceView('quiz');
+    const qCount = lesson.pack.quiz.length;
+    if (qCount > 0) {
+      const idx = quizSession.showSummary
+        ? ui.quizSummaryHeading
+        : `${ui.quizProgressLabel} ${quizSession.currentIndex + 1} / ${qCount}`;
+      setLiveAnnouncement(idx);
+    }
+  };
+
+  const handleReviseFromQuiz = (
+    questionIndex: number,
+    question: QuizQuestion,
+    target: ResolvedRevisionTarget
+  ) => {
+    setRevisionContext({
+      questionIndex,
+      questionId: question.id,
+      targetPartId: target.targetItemId,
+      targetLinkId: target.targetLinkId,
+    });
+    setHistoryStack((prev) =>
+      activeItemId && activeItemId !== target.targetItemId
+        ? [...prev, activeItemId]
+        : prev
+    );
+    setActiveItemId(target.targetItemId);
+    setWorkspaceView('explore');
+    setEnglishTermBanner(null);
+
+    const spotLink = target.targetLinkLabel ? ` (${target.targetLinkLabel})` : '';
+    setLiveAnnouncement(
+      `${ui.revisionBannerHeading}: ${target.targetItemLabel}${spotLink}`
+    );
+  };
+
+  const handleReturnToQuizFromRevision = () => {
+    if (!revisionContext) {
+      setWorkspaceView('quiz');
+      return;
+    }
+    const qIdx = revisionContext.questionIndex;
+    setQuizSession((prev) => ({
+      ...prev,
+      currentIndex: qIdx,
+      showSummary: false,
+    }));
+    setRevisionContext(null);
+    setWorkspaceView('quiz');
+    setLiveAnnouncement(
+      `${ui.returnedToQuizAnnouncement} ${qIdx + 1} / ${lesson.pack.quiz.length}`
+    );
   };
 
   const previousVisitedId =
     historyStack.length > 0 ? historyStack[historyStack.length - 1] : null;
-  const previousVisitedLabel = previousVisitedId
-    ? lesson.pack.parts[previousVisitedId]?.label ?? previousVisitedId
-    : null;
 
   const allIds = getAllNavigableIds(lesson.graph, lesson.pack);
   const lang = lesson.language;
+  const quizCount = lesson.pack.quiz.length;
+  const hasStartedQuiz = Object.values(quizSession.attempts).some(
+    (a) => a.attemptCount > 0 || a.selectedOptionId !== null || a.selectedOrder.length > 0
+  );
+
+  // Dynamically resolve localized revision question & target so TA/EN switching updates live
+  const activeRevisionQuestion = revisionContext
+    ? lesson.pack.quiz.find((q) => q.id === revisionContext.questionId) ??
+      lesson.pack.quiz[revisionContext.questionIndex] ??
+      null
+    : null;
+  const activeRevisionTarget =
+    activeRevisionQuestion
+      ? resolveQuizRevisionTarget(lesson, activeRevisionQuestion)
+      : null;
 
   return (
     <div>
@@ -134,7 +301,7 @@ export function LessonWorkspace({
         {liveAnnouncement}
       </div>
 
-      {/* Persistent Safe Navigation Bar: All Modules, Overview, Back */}
+      {/* Persistent Safe Navigation Bar: All Modules, Back, Overview, Quiz */}
       <nav
         className="workspace-nav-bar"
         aria-label={lang === 'ta' ? 'பாட வழிசெலுத்தல்' : 'Lesson navigation'}
@@ -148,7 +315,7 @@ export function LessonWorkspace({
           ← {ui.allLessonsBtn}
         </button>
 
-        {activeItemId !== null && (
+        {workspaceView === 'explore' && activeItemId !== null && (
           <>
             <button
               id="btn-safe-back"
@@ -169,6 +336,34 @@ export function LessonWorkspace({
           </>
         )}
 
+        {workspaceView === 'quiz' && (
+          <button
+            id="btn-safe-overview"
+            type="button"
+            className="btn"
+            onClick={handleReturnToOverview}
+          >
+            ⌂ {ui.overviewBtn}
+          </button>
+        )}
+
+        {quizCount > 0 && workspaceView === 'explore' && (
+          <button
+            id="btn-nav-quiz"
+            type="button"
+            className={revisionContext ? 'btn btn-primary' : 'btn'}
+            onClick={
+              revisionContext ? handleReturnToQuizFromRevision : handleOpenQuiz
+            }
+          >
+            {revisionContext
+              ? `↩ ${ui.returnToQuizBtn} (${revisionContext.questionIndex + 1}/${quizCount})`
+              : hasStartedQuiz
+                ? `${ui.resumeQuizNavBtn} (${quizSession.currentIndex + 1}/${quizCount})`
+                : `${ui.navQuizBtn} (${quizCount})`}
+          </button>
+        )}
+
         <div className="badge-row" style={{ marginLeft: 'auto' }}>
           <span className="badge badge-ok">{ui.shaVerifiedBadge}</span>
           <span
@@ -186,7 +381,96 @@ export function LessonWorkspace({
       <div className="workspace-grid">
         {/* Primary Semantic TalkBack Column */}
         <div>
-          {activeItemId === null ? (
+          {/* Pinned Targeted Revision Spotlight Banner */}
+          {workspaceView === 'explore' &&
+            revisionContext &&
+            activeRevisionQuestion &&
+            activeRevisionTarget && (
+              <section
+                id="targeted-revision-banner"
+                className="revision-spotlight-banner"
+                aria-labelledby="revision-spotlight-heading"
+              >
+                <div className="badge-row">
+                  <span className="badge badge-warn" id="revision-spotlight-heading">
+                    {ui.revisionBannerHeading}
+                  </span>
+                  <span className="badge">
+                    {ui.quizProgressLabel} {revisionContext.questionIndex + 1} /{' '}
+                    {quizCount}
+                  </span>
+                </div>
+
+                <p style={{ margin: 0, fontWeight: 700 }} lang={lang}>
+                  {ui.revisionQuestionLabel} {activeRevisionQuestion.prompt}
+                </p>
+
+                {activeRevisionTarget.targetLinkLabel && (
+                  <p className="notice-body" lang={lang}>
+                    <strong>{ui.revisionSpotlightLinkLabel}</strong>{' '}
+                    {activeRevisionTarget.fromItemLabel &&
+                    activeRevisionTarget.toItemLabel
+                      ? `${activeRevisionTarget.fromItemLabel} → ${activeRevisionTarget.toItemLabel} · `
+                      : ''}
+                    <strong>{activeRevisionTarget.targetLinkLabel}</strong>
+                    {activeRevisionTarget.targetLinkExplanation
+                      ? ` — ${activeRevisionTarget.targetLinkExplanation}`
+                      : ''}
+                  </p>
+                )}
+
+                {lang === 'en' && activeRevisionTarget.interceptNote && (
+                  <p className="notice-body" lang="en">
+                    <strong>{ui.mathInterceptLabel}</strong>{' '}
+                    {activeRevisionTarget.interceptNote}
+                  </p>
+                )}
+
+                <div className="action-row" style={{ marginTop: '0.2rem' }}>
+                  <button
+                    id="btn-return-to-quiz"
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleReturnToQuizFromRevision}
+                  >
+                    ↩ {ui.returnToQuizBtn} ({revisionContext.questionIndex + 1} /{' '}
+                    {quizCount})
+                  </button>
+                  {activeItemId !== activeRevisionTarget.targetItemId && (
+                    <button
+                      id="btn-jump-revision-target"
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        navigateToItem(activeRevisionTarget.targetItemId)
+                      }
+                    >
+                      {activeRevisionTarget.targetItemLabel}
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
+
+          {workspaceView === 'quiz' ? (
+            /* ================= PHASE 5 ONE-AT-A-TIME QUIZ SCREEN ================= */
+            <QuizPanel
+              lesson={lesson}
+              session={quizSession}
+              onSessionChange={setQuizSession}
+              onReviseTarget={handleReviseFromQuiz}
+              onExitQuiz={() => {
+                setWorkspaceView('explore');
+                setLiveAnnouncement(
+                  activeItemId
+                    ? lesson.pack.parts[activeItemId]?.label ?? activeItemId
+                    : ui.overviewHeading
+                );
+              }}
+              onAnnounce={setLiveAnnouncement}
+              ui={ui}
+            />
+          ) : activeItemId === null ? (
             /* ================= OVERVIEW SCREEN ================= */
             <section className="panel-card" aria-labelledby="lesson-overview-heading">
               <p className="badge" style={{ marginBottom: '0.5rem' }}>
@@ -219,10 +503,29 @@ export function LessonWorkspace({
                     id="btn-start-guided-route"
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => navigateToItem(routeIds[0])}
+                    onClick={() => {
+                      const firstId = routeIds[0];
+                      const firstLabel =
+                        lesson.pack.parts[firstId]?.label ?? firstId;
+                      navigateToItem(
+                        firstId,
+                        `${ui.guidedStepHeading}: 1 / ${routeIds.length}. ${firstLabel}`
+                      );
+                    }}
                   >
                     {ui.startGuidedBtn}:{' '}
                     {lesson.pack.parts[routeIds[0]]?.label ?? routeIds[0]}
+                  </button>
+                )}
+
+                {quizCount > 0 && (
+                  <button
+                    id="btn-start-quiz"
+                    type="button"
+                    className="btn"
+                    onClick={handleOpenQuiz}
+                  >
+                    {hasStartedQuiz ? ui.resumeQuizNavBtn : ui.startQuizBtn} ({quizCount})
                   </button>
                 )}
               </div>
@@ -275,16 +578,16 @@ export function LessonWorkspace({
 
                     <h2 className="section-heading">{ui.jumpToPointsHeading}</h2>
                     <div className="action-row" style={{ marginBottom: '1.35rem' }}>
-                      {lesson.graph.math_spec.points.map((pt) => (
+                      {orderedMathPointIds.map((ptId) => (
                         <button
-                          key={pt.id}
-                          id={`btn-overview-point-${pt.id}`}
+                          key={ptId}
+                          id={`btn-overview-point-${ptId}`}
                           type="button"
                           className="btn"
                           lang={lang}
-                          onClick={() => navigateToItem(pt.id)}
+                          onClick={() => navigateToItem(ptId)}
                         >
-                          {lesson.pack.parts[pt.id]?.label ?? pt.id}
+                          {lesson.pack.parts[ptId]?.label ?? ptId}
                         </button>
                       ))}
                     </div>
@@ -304,7 +607,6 @@ export function LessonWorkspace({
             /* ================= ACTIVE PART / AXIS / POINT SCREEN ================= */
             (() => {
               const itemText = lesson.pack.parts[activeItemId];
-              const spatialDescription = resolveSpatialDescription(lesson, activeItemId);
               const isMath = lesson.contentKind === 'math_graph';
               const mathSpec = lesson.graph.math_spec;
               const isAxis =
@@ -318,6 +620,27 @@ export function LessonWorkspace({
                   ? getMathPointConnections(lesson.graph, activeItemId)
                   : { point: null, outgoing: [], incoming: [] };
 
+              const mathPointOrderIndex =
+                isMath && !isAxis ? orderedMathPointIds.indexOf(activeItemId) : -1;
+              const guidedOutgoingInfo = getGuidedOutgoingStepConnection(
+                lesson,
+                currentRouteIndex
+              );
+              const whereSummary = buildWhereAmISummary(
+                lesson,
+                activeItemId,
+                previousVisitedId,
+                routeIds,
+                showSpatialNote,
+                ui
+              );
+              const mathInterceptNote =
+                lang === 'en' && !isAxis
+                  ? mathConnections.outgoing.find((s) => s.intercept_note)?.intercept_note ??
+                    mathConnections.incoming.find((s) => s.intercept_note)?.intercept_note ??
+                    null
+                  : null;
+
               const handleAnnounceEnglishTerm = () => {
                 const term = itemText.english_term;
                 setEnglishTermBanner(term);
@@ -328,24 +651,52 @@ export function LessonWorkspace({
                 const nextOpen = !showWhereAmI;
                 setShowWhereAmI(nextOpen);
                 if (nextOpen) {
-                  const fromMsg = previousVisitedLabel
-                    ? `${ui.arrivedFromLabel} ${previousVisitedLabel}.`
-                    : `${ui.arrivedStartLabel}.`;
-                  const spaceMsg = spatialDescription
-                    ? ` ${ui.spatialNoteLabel} ${spatialDescription}`
-                    : '';
-                  setLiveAnnouncement(`${itemText.label}. ${fromMsg}${spaceMsg}`);
+                  setLiveAnnouncement(whereSummary.spokenAnnouncement);
+                }
+              };
+
+              const handleToggleSpatialNote = () => {
+                const nextSpatial = !showSpatialNote;
+                setShowSpatialNote(nextSpatial);
+                if (nextSpatial) {
+                  const text = whereSummary.spatialDescription
+                    ? `${ui.spatialNoteLabel} ${whereSummary.spatialDescription}`
+                    : ui.noSpatialFallbackText;
+                  setLiveAnnouncement(text);
+                }
+              };
+
+              const handleSpeakMathCoords = () => {
+                const narration = buildVerifiedMathPointNarration(
+                  lesson,
+                  activeItemId,
+                  ui
+                );
+                if (narration) {
+                  setLiveAnnouncement(narration);
                 }
               };
 
               return (
                 <>
                   <section className="panel-card" aria-labelledby="active-item-heading">
-                    {currentRouteIndex >= 0 && (
-                      <p className="badge" style={{ marginBottom: '0.5rem' }}>
-                        {ui.guidedStepHeading}: {currentRouteIndex + 1} / {routeIds.length}
-                      </p>
-                    )}
+                    <div className="badge-row" style={{ marginBottom: '0.5rem' }}>
+                      {currentRouteIndex >= 0 ? (
+                        <span className="badge">
+                          {ui.guidedStepHeading}: {currentRouteIndex + 1} /{' '}
+                          {routeIds.length}
+                        </span>
+                      ) : (
+                        <span className="badge badge-warn">{ui.offRouteBadge}</span>
+                      )}
+
+                      {mathPointOrderIndex >= 0 && (
+                        <span className="badge">
+                          {ui.pointStepBadge}: {mathPointOrderIndex + 1} /{' '}
+                          {orderedMathPointIds.length}
+                        </span>
+                      )}
+                    </div>
 
                     <h1
                       id="active-item-heading"
@@ -367,9 +718,31 @@ export function LessonWorkspace({
                           background: 'var(--bg-subtle)',
                         }}
                       >
-                        <h2 className="section-heading" style={{ fontSize: '1rem', marginBottom: '0.4rem' }}>
-                          {ui.mathCoordsCardHeading}
-                        </h2>
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.5rem',
+                          }}
+                        >
+                          <h2
+                            className="section-heading"
+                            style={{ fontSize: '1rem', marginBottom: '0.2rem' }}
+                          >
+                            {ui.mathCoordsCardHeading}
+                          </h2>
+                          <button
+                            id="btn-speak-math-coords"
+                            type="button"
+                            className="btn btn-compact"
+                            onClick={handleSpeakMathCoords}
+                          >
+                            {ui.speakCoordsBtn}
+                          </button>
+                        </div>
+
                         <div className="math-coord-grid">
                           <div className="math-coord-item">
                             <span className="math-coord-label">
@@ -390,9 +763,65 @@ export function LessonWorkspace({
                             </span>
                           </div>
                         </div>
+
+                        {mathInterceptNote && (
+                          <p
+                            className="module-meta"
+                            style={{ margin: '0 0 0.35rem', fontWeight: 700 }}
+                          >
+                            {ui.mathInterceptLabel} {mathInterceptNote}
+                          </p>
+                        )}
+
                         <p className="module-meta" style={{ margin: 0 }}>
                           {ui.mathInvarianceNote}
                         </p>
+
+                        {/* Ordered Plotted-Point Traversal Strip (p0 -> p6) */}
+                        {mathPointOrderIndex >= 0 && orderedMathPointIds.length > 1 && (
+                          <div className="ordered-points-bar">
+                            <p
+                              style={{
+                                margin: '0 0 0.45rem',
+                                fontWeight: 700,
+                                fontSize: '0.9rem',
+                              }}
+                            >
+                              {ui.orderedPointsHeading} ({mathPointOrderIndex + 1} /{' '}
+                              {orderedMathPointIds.length})
+                            </p>
+                            <div className="action-row" style={{ marginTop: 0 }}>
+                              <button
+                                id="btn-prev-math-point"
+                                type="button"
+                                className="btn btn-compact"
+                                disabled={mathPointOrderIndex <= 0}
+                                onClick={() =>
+                                  navigateToItem(
+                                    orderedMathPointIds[mathPointOrderIndex - 1]
+                                  )
+                                }
+                              >
+                                ← {ui.prevPointBtn}
+                              </button>
+                              <button
+                                id="btn-next-math-point"
+                                type="button"
+                                className="btn btn-primary btn-compact"
+                                disabled={
+                                  mathPointOrderIndex >= orderedMathPointIds.length - 1
+                                }
+                                onClick={() =>
+                                  navigateToItem(
+                                    orderedMathPointIds[mathPointOrderIndex + 1]
+                                  )
+                                }
+                              >
+                                {ui.nextPointBtn} →
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -416,28 +845,50 @@ export function LessonWorkspace({
                               style={{
                                 margin: 0,
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                                gridTemplateColumns:
+                                  'repeat(auto-fit, minmax(170px, 1fr))',
                                 gap: '0.6rem',
                               }}
                             >
                               <div>
-                                <dt style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                                <dt
+                                  style={{
+                                    fontSize: '0.82rem',
+                                    color: 'var(--text-secondary)',
+                                  }}
+                                >
                                   {ui.axisRangeLabel}
                                 </dt>
-                                <dd className="mono" style={{ margin: 0, fontWeight: 700 }}>
+                                <dd
+                                  className="mono"
+                                  style={{ margin: 0, fontWeight: 700 }}
+                                >
                                   {axis.min} → {axis.max} {axis.unit ?? ''}
                                 </dd>
                               </div>
                               <div>
-                                <dt style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                                <dt
+                                  style={{
+                                    fontSize: '0.82rem',
+                                    color: 'var(--text-secondary)',
+                                  }}
+                                >
                                   {ui.axisUnitLabel}
                                 </dt>
-                                <dd className="mono" style={{ margin: 0, fontWeight: 700 }}>
+                                <dd
+                                  className="mono"
+                                  style={{ margin: 0, fontWeight: 700 }}
+                                >
                                   {axis.unit ?? ui.unitlessLabel}
                                 </dd>
                               </div>
                               <div>
-                                <dt style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                                <dt
+                                  style={{
+                                    fontSize: '0.82rem',
+                                    color: 'var(--text-secondary)',
+                                  }}
+                                >
                                   {ui.axisDirectionLabel}
                                 </dt>
                                 <dd style={{ margin: 0, fontWeight: 700 }}>
@@ -445,10 +896,18 @@ export function LessonWorkspace({
                                 </dd>
                               </div>
                               <div>
-                                <dt style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                                <dt
+                                  style={{
+                                    fontSize: '0.82rem',
+                                    color: 'var(--text-secondary)',
+                                  }}
+                                >
                                   {ui.axisTicksLabel}
                                 </dt>
-                                <dd className="mono" style={{ margin: 0, fontWeight: 700 }}>
+                                <dd
+                                  className="mono"
+                                  style={{ margin: 0, fontWeight: 700 }}
+                                >
                                   {axis.tick_values.join(', ')}
                                   {axis.tick_spacing ? ` (Δ = ${axis.tick_spacing})` : ''}
                                 </dd>
@@ -498,8 +957,10 @@ export function LessonWorkspace({
                       </div>
                     )}
 
+                    {/* Phase 5.2: Where am I? with Connections / Axis / Point Context + On-Demand P1 Spatial Description */}
                     {showWhereAmI && (
                       <div
+                        id="where-am-i-panel"
                         className="notice-banner"
                         style={{
                           marginTop: '0.85rem',
@@ -509,20 +970,43 @@ export function LessonWorkspace({
                       >
                         <p className="notice-title">{ui.whereAmIHeading}</p>
                         <p className="notice-body">
-                          <strong>{itemText.label}</strong> ·{' '}
-                          {previousVisitedLabel
-                            ? `${ui.arrivedFromLabel} ${previousVisitedLabel}`
-                            : ui.arrivedStartLabel}
+                          <strong>{whereSummary.currentLabel}</strong> ·{' '}
+                          {whereSummary.routePositionText}{' '}
+                          {whereSummary.arrivedFromText}
                         </p>
-                        {spatialDescription && (
-                          <p className="notice-body">
-                            <strong>{ui.spatialNoteLabel}</strong> {spatialDescription}
+                        <p className="notice-body">
+                          <strong>{whereSummary.contextHeading}</strong>{' '}
+                          {whereSummary.contextBody}
+                        </p>
+
+                        <div className="action-row" style={{ marginTop: '0.35rem' }}>
+                          <button
+                            id="btn-toggle-spatial-note"
+                            type="button"
+                            className="btn btn-compact"
+                            aria-expanded={showSpatialNote}
+                            onClick={handleToggleSpatialNote}
+                          >
+                            {showSpatialNote ? ui.hideSpatialBtn : ui.showSpatialBtn}
+                          </button>
+                        </div>
+
+                        {showSpatialNote && (
+                          <p className="notice-body" style={{ marginTop: '0.25rem' }}>
+                            {whereSummary.spatialDescription ? (
+                              <>
+                                <strong>{ui.spatialNoteLabel}</strong>{' '}
+                                {whereSummary.spatialDescription}
+                              </>
+                            ) : (
+                              ui.noSpatialFallbackText
+                            )}
                           </p>
                         )}
                       </div>
                     )}
 
-                    {/* Guided Route Step Controls */}
+                    {/* Guided Route Step Controls + Off-Route Resume Support */}
                     {routeIds.length > 0 && (
                       <div
                         style={{
@@ -531,28 +1015,64 @@ export function LessonWorkspace({
                           borderTop: '1.5px solid var(--border-subtle)',
                         }}
                       >
-                        <div className="action-row" style={{ marginTop: 0 }}>
-                          <button
-                            id="btn-guided-prev"
-                            type="button"
-                            className="btn"
-                            disabled={currentRouteIndex <= 0}
-                            onClick={handleGuidedPrev}
+                        {currentRouteIndex >= 0 && guidedOutgoingInfo && (
+                          <p
+                            className="module-meta"
+                            style={{ margin: '0 0 0.65rem' }}
+                            lang={lang}
                           >
-                            ← {ui.prevGuidedBtn}
-                          </button>
+                            <strong>{ui.guidedNextLinkLabel}</strong>{' '}
+                            {guidedOutgoingInfo.label} →{' '}
+                            {lesson.pack.parts[guidedOutgoingInfo.toId]?.label ??
+                              guidedOutgoingInfo.toId}
+                          </p>
+                        )}
 
-                          {(currentRouteIndex < routeIds.length - 1 || isCycleRoute) && (
+                        <div className="action-row" style={{ marginTop: 0 }}>
+                          {currentRouteIndex < 0 ? (
                             <button
-                              id="btn-guided-next"
+                              id="btn-resume-guided-route"
                               type="button"
                               className="btn btn-primary"
                               onClick={handleGuidedNext}
                             >
-                              {currentRouteIndex === routeIds.length - 1 && isCycleRoute
-                                ? `↻ ${ui.completeCycleBtn}`
-                                : `${ui.nextGuidedBtn} →`}
+                              {lastGuidedRouteId
+                                ? `${ui.resumeGuidedBtn}: ${
+                                    lesson.pack.parts[lastGuidedRouteId]?.label ??
+                                    lastGuidedRouteId
+                                  }`
+                                : `${ui.startGuidedBtn}: ${
+                                    lesson.pack.parts[routeIds[0]]?.label ??
+                                    routeIds[0]
+                                  }`}
                             </button>
+                          ) : (
+                            <>
+                              <button
+                                id="btn-guided-prev"
+                                type="button"
+                                className="btn"
+                                disabled={currentRouteIndex <= 0}
+                                onClick={handleGuidedPrev}
+                              >
+                                ← {ui.prevGuidedBtn}
+                              </button>
+
+                              {(currentRouteIndex < routeIds.length - 1 ||
+                                isCycleRoute) && (
+                                <button
+                                  id="btn-guided-next"
+                                  type="button"
+                                  className="btn btn-primary"
+                                  onClick={handleGuidedNext}
+                                >
+                                  {currentRouteIndex === routeIds.length - 1 &&
+                                  isCycleRoute
+                                    ? `↻ ${ui.completeCycleBtn}`
+                                    : `${ui.nextGuidedBtn} →`}
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
@@ -562,7 +1082,10 @@ export function LessonWorkspace({
                   {/* ================= SCIENCE CONNECTIONS ================= */}
                   {!isMath && (
                     <>
-                      <section className="panel-card" aria-labelledby="outgoing-links-heading">
+                      <section
+                        className="panel-card"
+                        aria-labelledby="outgoing-links-heading"
+                      >
                         <h2 id="outgoing-links-heading" className="section-heading">
                           {ui.outgoingHeading} ({scienceLinks.outgoing.length})
                         </h2>
@@ -573,12 +1096,17 @@ export function LessonWorkspace({
                             {scienceLinks.outgoing.map((link) => {
                               const linkText = lesson.pack.links[link.id];
                               const targetPart = lesson.pack.parts[link.to_part_id];
+                              const isRevisionMatch =
+                                activeRevisionTarget?.targetLinkId === link.id;
                               return (
                                 <li key={link.id}>
                                   <button
                                     id={`btn-outgoing-${link.id}`}
                                     type="button"
                                     className="connection-btn connection-btn-outgoing"
+                                    data-revision-target={
+                                      isRevisionMatch ? 'true' : 'false'
+                                    }
                                     lang={lang}
                                     onClick={() => navigateToItem(link.to_part_id)}
                                   >
@@ -597,7 +1125,10 @@ export function LessonWorkspace({
                         )}
                       </section>
 
-                      <section className="panel-card" aria-labelledby="incoming-links-heading">
+                      <section
+                        className="panel-card"
+                        aria-labelledby="incoming-links-heading"
+                      >
                         <h2 id="incoming-links-heading" className="section-heading">
                           {ui.incomingHeading} ({scienceLinks.incoming.length})
                         </h2>
@@ -608,18 +1139,24 @@ export function LessonWorkspace({
                             {scienceLinks.incoming.map((link) => {
                               const linkText = lesson.pack.links[link.id];
                               const sourcePart = lesson.pack.parts[link.from_part_id];
+                              const isRevisionMatch =
+                                activeRevisionTarget?.targetLinkId === link.id;
                               return (
                                 <li key={link.id}>
                                   <button
                                     id={`btn-incoming-${link.id}`}
                                     type="button"
                                     className="connection-btn connection-btn-incoming"
+                                    data-revision-target={
+                                      isRevisionMatch ? 'true' : 'false'
+                                    }
                                     lang={lang}
                                     onClick={() => navigateToItem(link.from_part_id)}
                                   >
                                     <span className="connection-title">
                                       {ui.followIncomingPrefix}{' '}
-                                      {sourcePart?.label ?? link.from_part_id} ({linkText?.label})
+                                      {sourcePart?.label ?? link.from_part_id} (
+                                      {linkText?.label})
                                     </span>
                                     <span className="connection-desc">
                                       {linkText?.explanation}
@@ -639,7 +1176,10 @@ export function LessonWorkspace({
                     <>
                       {!isAxis && (
                         <>
-                          <section className="panel-card" aria-labelledby="math-out-seg-heading">
+                          <section
+                            className="panel-card"
+                            aria-labelledby="math-out-seg-heading"
+                          >
                             <h2 id="math-out-seg-heading" className="section-heading">
                               {ui.outgoingHeading} ({mathConnections.outgoing.length})
                             </h2>
@@ -650,12 +1190,17 @@ export function LessonWorkspace({
                                 {mathConnections.outgoing.map((seg) => {
                                   const segText = lesson.pack.links[seg.id];
                                   const nextPt = lesson.pack.parts[seg.to_point_id];
+                                  const isRevisionMatch =
+                                    activeRevisionTarget?.targetLinkId === seg.id;
                                   return (
                                     <li key={seg.id}>
                                       <button
                                         id={`btn-seg-out-${seg.id}`}
                                         type="button"
                                         className="connection-btn connection-btn-outgoing"
+                                        data-revision-target={
+                                          isRevisionMatch ? 'true' : 'false'
+                                        }
                                         lang={lang}
                                         onClick={() => navigateToItem(seg.to_point_id)}
                                       >
@@ -675,7 +1220,10 @@ export function LessonWorkspace({
                             )}
                           </section>
 
-                          <section className="panel-card" aria-labelledby="math-in-seg-heading">
+                          <section
+                            className="panel-card"
+                            aria-labelledby="math-in-seg-heading"
+                          >
                             <h2 id="math-in-seg-heading" className="section-heading">
                               {ui.incomingHeading} ({mathConnections.incoming.length})
                             </h2>
@@ -686,14 +1234,21 @@ export function LessonWorkspace({
                                 {mathConnections.incoming.map((seg) => {
                                   const segText = lesson.pack.links[seg.id];
                                   const prevPt = lesson.pack.parts[seg.from_point_id];
+                                  const isRevisionMatch =
+                                    activeRevisionTarget?.targetLinkId === seg.id;
                                   return (
                                     <li key={seg.id}>
                                       <button
                                         id={`btn-seg-in-${seg.id}`}
                                         type="button"
                                         className="connection-btn connection-btn-incoming"
+                                        data-revision-target={
+                                          isRevisionMatch ? 'true' : 'false'
+                                        }
                                         lang={lang}
-                                        onClick={() => navigateToItem(seg.from_point_id)}
+                                        onClick={() =>
+                                          navigateToItem(seg.from_point_id)
+                                        }
                                       >
                                         <span className="connection-title">
                                           {ui.followIncomingPrefix}{' '}
@@ -714,11 +1269,20 @@ export function LessonWorkspace({
                       )}
 
                       {/* Quick Axis & Point Switcher + Accessible Data Table */}
-                      <section className="panel-card" aria-labelledby="math-axes-table-heading">
-                        <h2 id="math-axes-table-heading" className="section-heading">
+                      <section
+                        className="panel-card"
+                        aria-labelledby="math-axes-table-heading"
+                      >
+                        <h2
+                          id="math-axes-table-heading"
+                          className="section-heading"
+                        >
                           {ui.jumpToAxesHeading} & {ui.dataTableHeading}
                         </h2>
-                        <div className="action-row" style={{ marginTop: 0, marginBottom: '0.85rem' }}>
+                        <div
+                          className="action-row"
+                          style={{ marginTop: 0, marginBottom: '0.85rem' }}
+                        >
                           <button
                             id="btn-jump-x-axis"
                             type="button"
@@ -742,7 +1306,9 @@ export function LessonWorkspace({
                             aria-expanded={showMathTable}
                             onClick={() => setShowMathTable((v) => !v)}
                           >
-                            {showMathTable ? ui.hideDataTableBtn : ui.showDataTableBtn}
+                            {showMathTable
+                              ? ui.hideDataTableBtn
+                              : ui.showDataTableBtn}
                           </button>
                         </div>
 
@@ -767,6 +1333,11 @@ export function LessonWorkspace({
         <DiagramCanvas
           lesson={lesson}
           activeItemId={activeItemId}
+          highlightedLinkId={
+            workspaceView === 'explore'
+              ? activeRevisionTarget?.targetLinkId ?? null
+              : null
+          }
           onSelectItem={(id) => navigateToItem(id)}
           focusDim={focusDim}
           onFocusDimChange={onFocusDimChange}

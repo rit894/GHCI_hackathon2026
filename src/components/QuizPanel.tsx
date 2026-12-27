@@ -77,13 +77,34 @@ export function QuizPanel({
 }: QuizPanelProps) {
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const feedbackRef = useRef<HTMLDivElement | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingFocusIdRef = useRef<string | null>(null);
 
   const questions = lesson.pack.quiz;
   const lang = lesson.language;
 
+  const clearFeedbackFocusTimer = () => {
+    if (feedbackTimerRef.current !== null) {
+      clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+  };
+
   useEffect(() => {
+    clearFeedbackFocusTimer();
     headingRef.current?.focus();
+    return clearFeedbackFocusTimer;
   }, [session.currentIndex, session.showSummary, lesson.diagramId]);
+
+  useEffect(() => {
+    const targetId = pendingFocusIdRef.current;
+    if (!targetId) return;
+    pendingFocusIdRef.current = null;
+    const el = document.getElementById(targetId);
+    if (el instanceof HTMLElement && !el.hasAttribute('disabled')) {
+      el.focus();
+    }
+  }, [session]);
 
   if (questions.length === 0) {
     return (
@@ -187,7 +208,22 @@ export function QuizPanel({
                       id={`btn-summary-revise-${q.id}`}
                       type="button"
                       className="btn btn-compact"
-                      onClick={() => onReviseTarget(idx, q, revTarget)}
+                      onClick={() => {
+                        if (att && !att.isCorrect && att.submitted) {
+                          onSessionChange({
+                            ...session,
+                            attempts: {
+                              ...session.attempts,
+                              [q.id]: {
+                                ...att,
+                                submitted: false,
+                                firstMismatchPosition: null,
+                              },
+                            },
+                          });
+                        }
+                        onReviseTarget(idx, q, revTarget);
+                      }}
                     >
                       {att?.isCorrect ? ui.quizInspectRelatedBtn : ui.quizReviseTargetBtn}:{' '}
                       {revTarget.targetItemLabel}
@@ -290,12 +326,15 @@ export function QuizPanel({
 
     const prefix = evalRes.isCorrect ? ui.quizCorrectHeading : ui.quizWrongHeading;
     onAnnounce(`${prefix} ${evalRes.feedbackText}`);
-    setTimeout(() => {
+    clearFeedbackFocusTimer();
+    feedbackTimerRef.current = setTimeout(() => {
+      feedbackTimerRef.current = null;
       feedbackRef.current?.focus();
     }, 30);
   };
 
   const handleTryAgain = () => {
+    clearFeedbackFocusTimer();
     updateAttempt({
       submitted: false,
       firstMismatchPosition: null,
@@ -305,6 +344,10 @@ export function QuizPanel({
 
   const handleAddOrderItem = (partId: string) => {
     const next = addOrderingStep(attempt.availablePool, attempt.selectedOrder, partId);
+    pendingFocusIdRef.current =
+      next.availablePool.length > 0
+        ? `btn-order-add-${next.availablePool[0]}`
+        : 'btn-quiz-submit';
     updateAttempt(next);
     const label = lesson.pack.parts[partId]?.label ?? partId;
     onAnnounce(
@@ -314,7 +357,13 @@ export function QuizPanel({
 
   const handleMoveOrderItem = (idx: number, direction: -1 | 1) => {
     const partId = attempt.selectedOrder[idx];
+    const nextIdx = idx + direction;
     const nextOrder = moveOrderingStep(attempt.selectedOrder, idx, direction);
+    if (direction === -1 && nextIdx === 0) {
+      pendingFocusIdRef.current = `btn-order-down-${partId}`;
+    } else if (direction === 1 && nextIdx === nextOrder.length - 1) {
+      pendingFocusIdRef.current = `btn-order-up-${partId}`;
+    }
     updateAttempt({ selectedOrder: nextOrder });
     const label = lesson.pack.parts[partId]?.label ?? partId;
     onAnnounce(`${ui.quizMovedAnnouncement} ${idx + direction + 1} (${label})`);
@@ -323,12 +372,14 @@ export function QuizPanel({
   const handleRemoveOrderItem = (idx: number) => {
     const partId = attempt.selectedOrder[idx];
     const next = removeOrderingStep(attempt.availablePool, attempt.selectedOrder, idx);
+    pendingFocusIdRef.current = `btn-order-add-${partId}`;
     updateAttempt(next);
     const label = lesson.pack.parts[partId]?.label ?? partId;
     onAnnounce(`${ui.quizRemovedAnnouncement} ${label}`);
   };
 
   const handleClearOrder = () => {
+    pendingFocusIdRef.current = 'quiz-pool-heading';
     updateAttempt({
       availablePool: createInitialOrderingPool(
         question.expected_order,
@@ -411,8 +462,13 @@ export function QuizPanel({
           </p>
 
           {/* Zone 1: Scrambled Pool of Available Items */}
-          <div className="quiz-order-box" aria-labelledby="quiz-pool-heading">
-            <h2 id="quiz-pool-heading" className="section-heading" style={{ marginBottom: 0 }}>
+          <div className="quiz-order-box" role="group" aria-labelledby="quiz-pool-heading">
+            <h2
+              id="quiz-pool-heading"
+              tabIndex={-1}
+              className="section-heading"
+              style={{ marginBottom: 0 }}
+            >
               {ui.quizPoolHeading} ({attempt.availablePool.length})
             </h2>
             {attempt.availablePool.length === 0 ? (
@@ -442,7 +498,7 @@ export function QuizPanel({
           </div>
 
           {/* Zone 2: Learner's Assembled Ordered Sequence */}
-          <div className="quiz-order-box" aria-labelledby="quiz-sequence-heading">
+          <div className="quiz-order-box" role="group" aria-labelledby="quiz-sequence-heading">
             <div
               style={{
                 display: 'flex',
@@ -579,6 +635,7 @@ export function QuizPanel({
                 type="button"
                 className="btn btn-primary"
                 onClick={() => {
+                  clearFeedbackFocusTimer();
                   // Unlock current question so learner can immediately answer on return
                   onSessionChange({
                     ...session,

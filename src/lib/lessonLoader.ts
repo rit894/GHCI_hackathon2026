@@ -269,12 +269,14 @@ function validateStructuralShape(
     }
     audioCandidates.push(link.audio_file);
   }
-  if (Array.isArray(rawPack.quiz)) {
-    for (const q of rawPack.quiz) {
-      if (isPlainRecord(q)) {
-        audioCandidates.push(q.audio_file);
-      }
+  if (!Array.isArray(rawPack.quiz)) {
+    return invalid('Language pack quiz must be an array.');
+  }
+  for (const q of rawPack.quiz) {
+    if (!isPlainRecord(q)) {
+      return invalid('Every quiz entry must be a JSON object.');
     }
+    audioCandidates.push(q.audio_file);
   }
   for (const candidate of audioCandidates) {
     if (!isSafeRelativeAudioPath(candidate)) {
@@ -559,6 +561,106 @@ function validateStructuralShape(
   for (const lid of Object.keys(rawPack.links)) {
     if (!expectedLinkSet.has(lid)) {
       return invalid(`Language pack "${String(rawPack.language)}" contains unknown entry links["${lid}"].`);
+    }
+  }
+
+  // Validate quiz items against QuizItem schema and graph IDs (AUDIT-05 / Phase 5)
+  const validQuestionTypes = new Set(['direct', 'two_step', 'reverse', 'ordering']);
+  const seenQuizIds = new Set<string>();
+  for (const q of rawPack.quiz) {
+    if (!isPlainRecord(q)) {
+      return invalid('Every quiz entry must be a JSON object.');
+    }
+    if (typeof q.id !== 'string' || !/^[a-z0-9_]{1,64}$/.test(q.id)) {
+      return invalid(`Invalid quiz item id "${String(q.id)}".`);
+    }
+    if (seenQuizIds.has(q.id)) {
+      return invalid(`Duplicate quiz item id "${q.id}".`);
+    }
+    seenQuizIds.add(q.id);
+
+    if (typeof q.question_type !== 'string' || !validQuestionTypes.has(q.question_type)) {
+      return invalid(`Unsupported quiz question_type "${String(q.question_type)}" on "${q.id}".`);
+    }
+    if (!nonempty(q.prompt) || !nonempty(q.feedback_correct) || !nonempty(q.feedback_wrong)) {
+      return invalid(`Quiz item "${q.id}" must provide non-empty prompt, feedback_correct, and feedback_wrong.`);
+    }
+
+    const hasRevisitLink = q.revisit_link_id !== null && q.revisit_link_id !== undefined;
+    const hasRevisitPart = q.revisit_part_id !== null && q.revisit_part_id !== undefined;
+    if (!hasRevisitLink && !hasRevisitPart) {
+      return invalid(`Quiz item "${q.id}" must specify revisit_link_id or revisit_part_id.`);
+    }
+    if (
+      hasRevisitLink &&
+      (typeof q.revisit_link_id !== 'string' || !expectedLinkSet.has(q.revisit_link_id))
+    ) {
+      return invalid(
+        `Quiz item "${q.id}" references unknown revisit_link_id "${String(q.revisit_link_id)}".`
+      );
+    }
+    if (
+      hasRevisitPart &&
+      (typeof q.revisit_part_id !== 'string' || !expectedPartSet.has(q.revisit_part_id))
+    ) {
+      return invalid(
+        `Quiz item "${q.id}" references unknown revisit_part_id "${String(q.revisit_part_id)}".`
+      );
+    }
+
+    if (q.question_type === 'ordering') {
+      if (!Array.isArray(q.expected_order) || q.expected_order.length < 2) {
+        return invalid(`Ordering quiz item "${q.id}" requires at least 2 items in expected_order.`);
+      }
+      if (q.options !== undefined && (!Array.isArray(q.options) || q.options.length > 0)) {
+        return invalid(`Ordering quiz item "${q.id}" must leave options empty.`);
+      }
+      if (q.correct_option_id !== undefined && q.correct_option_id !== null) {
+        return invalid(`Ordering quiz item "${q.id}" must leave correct_option_id as null.`);
+      }
+      const seenOrderParts = new Set<string>();
+      for (const pid of q.expected_order) {
+        if (typeof pid !== 'string' || seenOrderParts.has(pid)) {
+          return invalid(`Ordering quiz item "${q.id}" contains invalid or duplicate expected_order ID.`);
+        }
+        if (contentKind === 'math_graph' && (pid === 'x_axis' || pid === 'y_axis')) {
+          return invalid(`Ordering quiz item "${q.id}" cannot order axis ID "${pid}".`);
+        }
+        if (!expectedPartSet.has(pid)) {
+          return invalid(`Ordering quiz item "${q.id}" references unknown part/point "${pid}".`);
+        }
+        seenOrderParts.add(pid);
+      }
+    } else {
+      if (
+        q.expected_order !== undefined &&
+        (!Array.isArray(q.expected_order) || q.expected_order.length > 0)
+      ) {
+        return invalid(`Non-ordering quiz item "${q.id}" must not populate expected_order.`);
+      }
+      if (!Array.isArray(q.options) || q.options.length < 2) {
+        return invalid(`Quiz item "${q.id}" requires at least 2 options.`);
+      }
+      const optionIds = new Set<string>();
+      for (const opt of q.options) {
+        if (
+          !isPlainRecord(opt) ||
+          typeof opt.id !== 'string' ||
+          opt.id.trim().length === 0 ||
+          opt.id !== opt.id.trim() ||
+          opt.id.length > 16 ||
+          !nonempty(opt.text)
+        ) {
+          return invalid(`Quiz item "${q.id}" contains a malformed option entry.`);
+        }
+        if (optionIds.has(opt.id)) {
+          return invalid(`Quiz item "${q.id}" contains duplicate option id "${opt.id}".`);
+        }
+        optionIds.add(opt.id);
+      }
+      if (typeof q.correct_option_id !== 'string' || !optionIds.has(q.correct_option_id)) {
+        return invalid(`Quiz item "${q.id}" correct_option_id is missing from options.`);
+      }
     }
   }
 

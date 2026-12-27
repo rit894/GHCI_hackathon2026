@@ -107,6 +107,7 @@ export function App() {
         ) : (
           <LessonListScreen
             language={language}
+            onLanguageChange={setLanguage}
             allowDevDrafts={allowDevDrafts}
             catalog={catalog}
             onOpenLesson={(id) => setSelectedModuleId(id)}

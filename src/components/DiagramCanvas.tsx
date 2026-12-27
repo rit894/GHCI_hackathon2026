@@ -12,6 +12,7 @@ import type { FocusDimLevel, LoadedLessonPackage } from '../types/lesson.ts';
 interface DiagramCanvasProps {
   lesson: LoadedLessonPackage;
   activeItemId: string | null;
+  highlightedLinkId?: string | null;
   onSelectItem: (itemId: string) => void;
   focusDim: FocusDimLevel;
   onFocusDimChange: (level: FocusDimLevel) => void;
@@ -38,6 +39,7 @@ const DIM_OPACITY: Record<FocusDimLevel, number> = {
 export function DiagramCanvas({
   lesson,
   activeItemId,
+  highlightedLinkId = null,
   onSelectItem,
   focusDim,
   onFocusDimChange,
@@ -112,23 +114,30 @@ export function DiagramCanvas({
     );
   }, [hasRealImage, measuredImgRect, stageSize.width, stageSize.height, srcWidth, srcHeight]);
 
-  // Determine connected IDs for visual secondary highlighting
+  // Determine connected IDs for visual secondary highlighting (including targeted revision link endpoints)
   const connectedIds = useMemo(() => {
     const ids = new Set<string>();
-    if (!activeItemId) return ids;
     if (lesson.contentKind === 'science_diagram') {
       for (const link of lesson.graph.links) {
-        if (link.from_part_id === activeItemId) ids.add(link.to_part_id);
-        if (link.to_part_id === activeItemId) ids.add(link.from_part_id);
+        if (activeItemId && link.from_part_id === activeItemId) ids.add(link.to_part_id);
+        if (activeItemId && link.to_part_id === activeItemId) ids.add(link.from_part_id);
+        if (highlightedLinkId && link.id === highlightedLinkId) {
+          ids.add(link.from_part_id);
+          ids.add(link.to_part_id);
+        }
       }
     } else if (lesson.graph.math_spec) {
       for (const seg of lesson.graph.math_spec.segments) {
-        if (seg.from_point_id === activeItemId) ids.add(seg.to_point_id);
-        if (seg.to_point_id === activeItemId) ids.add(seg.from_point_id);
+        if (activeItemId && seg.from_point_id === activeItemId) ids.add(seg.to_point_id);
+        if (activeItemId && seg.to_point_id === activeItemId) ids.add(seg.from_point_id);
+        if (highlightedLinkId && seg.id === highlightedLinkId) {
+          ids.add(seg.from_point_id);
+          ids.add(seg.to_point_id);
+        }
       }
     }
     return ids;
-  }, [activeItemId, lesson]);
+  }, [activeItemId, highlightedLinkId, lesson]);
 
   // Scale science boxes or math point boxes and sort largest -> smallest (NEW-09 nested box z-order)
   const sortedBoxes = useMemo(() => {
@@ -429,8 +438,11 @@ export function DiagramCanvas({
                     )
                   : null;
                 if (!p1 || !p2) return null;
+                const isRevisionLink = highlightedLinkId === link.id;
                 const isRelated =
-                  activeItemId === link.from_part_id || activeItemId === link.to_part_id;
+                  isRevisionLink ||
+                  activeItemId === link.from_part_id ||
+                  activeItemId === link.to_part_id;
                 return (
                   <line
                     key={link.id}
@@ -439,7 +451,8 @@ export function DiagramCanvas({
                     x2={p2.renderedX}
                     y2={p2.renderedY}
                     stroke={isRelated ? '#E07A00' : 'currentColor'}
-                    strokeWidth={isRelated ? 3.5 : 2}
+                    strokeWidth={isRevisionLink ? 4.8 : isRelated ? 3.5 : 2}
+                    strokeDasharray={isRevisionLink ? '7 4' : undefined}
                     markerEnd={isRelated ? `url(#${arrowActiveId})` : `url(#${arrowDefaultId})`}
                   />
                 );
@@ -614,8 +627,11 @@ export function DiagramCanvas({
                         )
                       : null;
                     if (!s1 || !s2) return null;
+                    const isRevisionSeg = highlightedLinkId === seg.id;
                     const isSegActive =
-                      activeItemId === seg.from_point_id || activeItemId === seg.to_point_id;
+                      isRevisionSeg ||
+                      activeItemId === seg.from_point_id ||
+                      activeItemId === seg.to_point_id;
                     return (
                       <line
                         key={seg.id}
@@ -624,7 +640,8 @@ export function DiagramCanvas({
                         x2={s2.renderedX}
                         y2={s2.renderedY}
                         stroke={isSegActive ? '#E07A00' : 'var(--brand-primary)'}
-                        strokeWidth={isSegActive ? 4.5 : 2.8}
+                        strokeWidth={isRevisionSeg ? 5.2 : isSegActive ? 4.5 : 2.8}
+                        strokeDasharray={isRevisionSeg ? '8 4' : undefined}
                       />
                     );
                   })}

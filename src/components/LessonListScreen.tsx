@@ -11,6 +11,7 @@ interface CatalogItem {
 
 interface LessonListScreenProps {
   language: LanguageCode;
+  onLanguageChange: (lang: LanguageCode) => void;
   allowDevDrafts: boolean;
   catalog: CatalogItem[];
   onOpenLesson: (id: BuiltInModuleId) => void;
@@ -19,6 +20,7 @@ interface LessonListScreenProps {
 
 export function LessonListScreen({
   language,
+  onLanguageChange,
   allowDevDrafts,
   catalog,
   onOpenLesson,
@@ -85,6 +87,49 @@ export function LessonListScreen({
         {ui.homeHeading}
       </h1>
       <p className="page-lead">{ui.homeIntro}</p>
+
+      {/* Phase 5.3: Explicit Pre-Lesson Offline Language Pack Selector */}
+      <div
+        className="prelesson-lang-card"
+        role="region"
+        aria-labelledby="prelesson-lang-heading"
+      >
+        <div>
+          <h2
+            id="prelesson-lang-heading"
+            className="section-heading"
+            style={{ marginBottom: '0.2rem' }}
+          >
+            {ui.preLessonLangHeading}
+          </h2>
+          <p className="module-meta" style={{ margin: 0 }}>
+            {ui.preLessonLangNote}
+          </p>
+        </div>
+
+        <div className="control-group" role="group" aria-label={ui.preLessonLangHeading}>
+          <button
+            id="btn-prelesson-lang-ta"
+            type="button"
+            className="btn-chip"
+            lang="ta"
+            aria-pressed={language === 'ta'}
+            onClick={() => onLanguageChange('ta')}
+          >
+            {ui.tamilName}
+          </button>
+          <button
+            id="btn-prelesson-lang-en"
+            type="button"
+            className="btn-chip"
+            lang="en"
+            aria-pressed={language === 'en'}
+            onClick={() => onLanguageChange('en')}
+          >
+            {ui.englishName}
+          </button>
+        </div>
+      </div>
 
       {/* Mode banner */}
       <div

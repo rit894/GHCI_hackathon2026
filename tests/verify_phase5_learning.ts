@@ -305,4 +305,51 @@ let groups = 0;
   groups++;
 }
 
+// 7. Regression tests: non-hardcoded terminal trend, malformed quiz submissions, & bilingual quiz ID parity
+{
+  const mathEn = loaded.get('position_time_graph.en')!;
+  const p6En = buildVerifiedMathPointNarration(mathEn, 'p6', UI_STRINGS.en);
+  assert.ok(
+    p6En && p6En.includes('final plotted point') && !p6En.toLowerCase().includes('increasing'),
+    'Terminal math point narration must not hardcode "increasing"'
+  );
+
+  // Unknown MCQ option ID must be rejected as invalid submission
+  const mcq = mathEn.pack.quiz.find((q) => q.question_type !== 'ordering')!;
+  const badMcq = evaluateQuizSubmission(mcq, { kind: 'mcq', selectedOptionId: 'nonexistent_opt' });
+  assert.equal(badMcq.isValidSubmission, false);
+  assert.equal(badMcq.isCorrect, false);
+
+  // Ordering submission of matching length containing duplicate or unknown IDs must be rejected
+  const ord = mathEn.pack.quiz.find((q) => q.question_type === 'ordering')!;
+  const dupOrd = evaluateQuizSubmission(ord, {
+    kind: 'ordering',
+    selectedOrder: Array(ord.expected_order.length).fill(ord.expected_order[0]),
+  });
+  assert.equal(dupOrd.isValidSubmission, false);
+  const foreignOrd = evaluateQuizSubmission(ord, {
+    kind: 'ordering',
+    selectedOrder: ['ghost_node', ...ord.expected_order.slice(1)],
+  });
+  assert.equal(foreignOrd.isValidSubmission, false);
+
+  // Bilingual TA <-> EN quiz IDs and revision targets must remain 1:1 across all 3 modules
+  for (const id of moduleIds) {
+    const taLesson = loaded.get(`${id}.ta`)!;
+    const enLesson = loaded.get(`${id}.en`)!;
+    assert.deepEqual(
+      taLesson.pack.quiz.map((q) => q.id),
+      enLesson.pack.quiz.map((q) => q.id),
+      `${id} TA and EN quiz IDs must match 1:1 for live language switching`
+    );
+    for (let i = 0; i < taLesson.pack.quiz.length; i++) {
+      const taRev = resolveQuizRevisionTarget(taLesson, taLesson.pack.quiz[i]);
+      const enRev = resolveQuizRevisionTarget(enLesson, enLesson.pack.quiz[i]);
+      assert.equal(taRev?.targetItemId, enRev?.targetItemId);
+      assert.equal(taRev?.targetLinkId, enRev?.targetLinkId);
+    }
+  }
+  groups++;
+}
+
 console.log(`Phase 5 learning, quiz, ordering & targeted revision checks passed: ${groups} group(s)`);

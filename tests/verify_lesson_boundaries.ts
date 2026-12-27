@@ -11,9 +11,14 @@ for (const id of ['reflex_arc', 'human_blood_circulation', 'position_time_graph'
   const cases = ['missing image', 'missing source', 'bad summary', 'bad box', 'partial coordinate',
     'outside image', 'swapped steps', 'missing links', 'bad flag', 'bad cycle', 'invalid ID',
     'unapproved dev flag false', 'extra pack part', 'extra pack link', 'wrong diagram_type',
+    'quiz not array', 'duplicate quiz id', 'missing revisit targets', 'bad revisit link',
+    'bad revisit part', 'bad mcq correct_option_id', 'padded option id',
+    'mcq with expected_order', 'ordering with options', 'ordering with correct_option_id',
+    'ordering with duplicate step',
     ...(math
       ? ['axis range', 'repeated tick', 'invalid anchor', 'split points', 'outside axes', 'duplicate coordinates',
-         'math parts non-empty', 'bad axis label_key', 'reversed calibration direction', 'segment trend mismatch']
+         'math parts non-empty', 'bad axis label_key', 'reversed calibration direction', 'segment trend mismatch',
+         'axis in ordering quiz']
       : ['science math_spec present'])];
   for (const name of cases) {
     const graph = structuredClone(original);
@@ -36,6 +41,37 @@ for (const id of ['reflex_arc', 'human_blood_circulation', 'position_time_graph'
       case 'extra pack part': pack.parts.ghost_part = { label: 'x', explanation: 'y', english_term: 'x' }; break;
       case 'extra pack link': pack.links.ghost_link = { label: 'x', explanation: 'y' }; break;
       case 'wrong diagram_type': graph.diagram_type = math ? 'loop' : 'linear_cartesian'; break;
+      case 'quiz not array': pack.quiz = null; break;
+      case 'duplicate quiz id': pack.quiz[1].id = pack.quiz[0].id; break;
+      case 'missing revisit targets':
+        pack.quiz[0].revisit_link_id = null;
+        pack.quiz[0].revisit_part_id = null;
+        break;
+      case 'bad revisit link': pack.quiz[0].revisit_link_id = 'unknown_link'; break;
+      case 'bad revisit part': pack.quiz[0].revisit_part_id = 'unknown_part'; break;
+      case 'bad mcq correct_option_id': pack.quiz[0].correct_option_id = 'z'; break;
+      case 'padded option id': pack.quiz[0].options[0].id = ' ' + pack.quiz[0].options[0].id + ' '; break;
+      case 'mcq with expected_order': pack.quiz[0].expected_order = [math ? 'p0' : graph.parts[0].id]; break;
+      case 'ordering with options': {
+        const ord = pack.quiz.find((q: any) => q.question_type === 'ordering');
+        ord.options = [{ id: 'a', text: 'extra' }];
+        break;
+      }
+      case 'ordering with correct_option_id': {
+        const ord = pack.quiz.find((q: any) => q.question_type === 'ordering');
+        ord.correct_option_id = 'a';
+        break;
+      }
+      case 'ordering with duplicate step': {
+        const ord = pack.quiz.find((q: any) => q.question_type === 'ordering');
+        ord.expected_order[1] = ord.expected_order[0];
+        break;
+      }
+      case 'axis in ordering quiz': {
+        const ord = pack.quiz.find((q: any) => q.question_type === 'ordering');
+        ord.expected_order[0] = 'x_axis';
+        break;
+      }
       case 'science math_spec present': graph.math_spec = {}; break;
       case 'axis range': graph.math_spec.axes.x.max = 0; break;
       case 'repeated tick': graph.math_spec.axes.y.tick_values[1] = 0; break;
