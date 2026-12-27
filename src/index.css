@@ -151,6 +151,7 @@ h1:focus {
 }
 
 .app-shell {
+  overflow-wrap: anywhere;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -193,6 +194,7 @@ h1:focus {
 }
 
 .toolbar-controls {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -201,6 +203,8 @@ h1:focus {
 
 .control-group {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: 0.3rem;
   background: var(--bg-subtle);
@@ -388,7 +392,7 @@ button {
 
 .module-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
   gap: 1.15rem;
   margin-bottom: 2rem;
 }
@@ -437,7 +441,7 @@ button {
 
 @media (max-width: 920px) {
   .workspace-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -521,7 +525,7 @@ button {
 /* Math coordinate box */
 .math-coord-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   gap: 0.75rem;
   margin: 0.75rem 0;
 }
@@ -547,6 +551,7 @@ button {
 
 /* Accessible HTML Data Table */
 .table-scroll {
+  overflow-wrap: normal;
   overflow-x: auto;
   margin-top: 0.65rem;
 }

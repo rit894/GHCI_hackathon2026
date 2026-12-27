@@ -178,7 +178,7 @@ export function LessonListScreen({
       </div>
 
       {/* Phase 4.2 Invalid / Tampered JSON Verification Drawer */}
-      <details className="validator-details" id="json-integrity-tester">
+      {import.meta.env.DEV && <details className="validator-details" id="json-integrity-tester">
         <summary>{ui.validatorHeading}</summary>
         <p className="module-meta" style={{ marginBottom: '0.75rem' }}>
           {ui.validatorIntro}
@@ -261,7 +261,7 @@ export function LessonListScreen({
             />
           </div>
         </div>
-      </details>
+      </details>}
     </section>
   );
 }

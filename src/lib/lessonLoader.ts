@@ -31,6 +31,23 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function validAxis(axis: Record<string, unknown>): boolean {
+  const { min, max, tick_values: ticks, tick_spacing: step } = axis;
+  if (!isFiniteNumber(min) || !isFiniteNumber(max) || max <= min ||
+      !Array.isArray(ticks) || ticks.length < 2 ||
+      (step != null && (!isFiniteNumber(step) || step <= 0)) ||
+      (axis.origin_visible === true && (min > 0 || max < 0))) return false;
+  return ticks.every((v, i) => isFiniteNumber(v) && v >= min && v <= max &&
+    (i === 0 || (v > ticks[i - 1] &&
+      (step == null || Math.abs(v - ticks[i - 1] - step) <= 1e-6 * Math.max(1, step)))));
+}
+
+function validItem(item: Record<string, unknown>): boolean {
+  return typeof item.id === 'string' && /^[a-z0-9_]{1,64}$/.test(item.id) &&
+    (item.needs_attention === undefined || typeof item.needs_attention === 'boolean') &&
+    (item.confidence == null || (isFiniteNumber(item.confidence) && item.confidence >= 0 && item.confidence <= 1));
+}
+
 function isValidCalibrationAxis(axis: unknown, axisName: 'x' | 'y'): boolean {
   if (!isPlainRecord(axis)) return false;
   const a1 = axis.anchor_1;
@@ -194,6 +211,30 @@ function validateStructuralShape(
     );
   }
 
+  const image = rawGraph.image;
+  const invalid = (detail: string) => fail('INVALID_JSON_STRUCTURE', 'Invalid lesson', detail);
+  const nonempty = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
+  if (!isPlainRecord(rawGraph.source) || !nonempty(rawGraph.source.attribution) ||
+      !isPlainRecord(image) || !nonempty(image.filename) ||
+      ![rawPack.overview.title, rawPack.overview.summary, rawPack.overview.part_count_text].every(nonempty)) {
+    return invalid('Missing source, image or overview text.');
+  }
+  const pixels = image.coordinate_mode === 'pixel';
+  const sizeOk = (v: unknown) => isFiniteNumber(v) && Number.isSafeInteger(v) && v > 0;
+  if ((!pixels && image.coordinate_mode !== 'normalized') ||
+      [image.width, image.height].some(v => (pixels || v != null) && !sizeOk(v))) {
+    return invalid('Invalid image dimensions or coordinate mode.');
+  }
+  const inside = (x: unknown, y: unknown) =>
+    isFiniteNumber(x) && isFiniteNumber(y) && x >= 0 && y >= 0 &&
+    x <= (pixels ? Number(image.width) : 1) && y <= (pixels ? Number(image.height) : 1);
+  function validGeometry(x: unknown, y: unknown, box: unknown) {
+    if ((x != null || y != null) && !inside(x, y)) return false;
+    return box == null || (Array.isArray(box) && box.length === 4 &&
+      inside(box[0], box[1]) && inside(box[2], box[3]) && box[0] < box[2] && box[1] < box[3]);
+  }
+  const endpoints = new Map<string, [string, string]>();
+
   // Validate safe relative audio paths across overview, parts, links, and quiz
   const audioCandidates: unknown[] = [rawPack.overview.audio_file];
   for (const part of Object.values(rawPack.parts)) {
@@ -258,7 +299,7 @@ function validateStructuralShape(
     }
     const partIdSet = new Set<string>();
     for (const p of rawGraph.parts) {
-      if (!isPlainRecord(p) || typeof p.id !== 'string' || !p.id.trim()) {
+      if (!isPlainRecord(p) || !validItem(p) || typeof p.id !== 'string' || !validGeometry(p.x, p.y, p.bbox)) {
         return fail(
           'INVALID_JSON_STRUCTURE',
           'Invalid diagram part entry',
@@ -280,7 +321,7 @@ function validateStructuralShape(
       if (
         !isPlainRecord(l) ||
         typeof l.id !== 'string' ||
-        !l.id.trim() ||
+        !validItem(l) ||
         typeof l.from_part_id !== 'string' ||
         typeof l.to_part_id !== 'string'
       ) {
@@ -304,6 +345,7 @@ function validateStructuralShape(
           `Link "${l.id}" references unknown part endpoint ("${l.from_part_id}" -> "${l.to_part_id}").`
         );
       }
+      endpoints.set(l.id, [l.from_part_id, l.to_part_id]);
       linkIdSet.add(l.id);
       expectedLinkIds.push(l.id);
     }
@@ -331,12 +373,7 @@ function validateStructuralShape(
       );
     }
     if (
-      !Array.isArray(spec.axes.x.tick_values) ||
-      spec.axes.x.tick_values.length < 2 ||
-      !spec.axes.x.tick_values.every(isFiniteNumber) ||
-      !Array.isArray(spec.axes.y.tick_values) ||
-      spec.axes.y.tick_values.length < 2 ||
-      !spec.axes.y.tick_values.every(isFiniteNumber)
+      !validAxis(spec.axes.x) || !validAxis(spec.axes.y)
     ) {
       return fail(
         'INVALID_JSON_STRUCTURE',
@@ -355,10 +392,16 @@ function validateStructuralShape(
         'math_spec.calibration must provide valid x and y anchors with finite non-zero math and image spans.'
       );
     }
+    for (const axis of [spec.calibration.x, spec.calibration.y]) {
+      if (!isPlainRecord(axis) || ![axis.anchor_1, axis.anchor_2].every(a =>
+        isPlainRecord(a) && inside(a.image_x, a.image_y))) return invalid('Invalid calibration anchor.');
+    }
+    const coordinates = new Set<string>();
     const pointIdSet = new Set<string>();
     const pointIds: string[] = [];
     for (const pt of spec.points) {
-      if (!isPlainRecord(pt) || typeof pt.id !== 'string' || !pt.id.trim()) {
+      if (!isPlainRecord(pt) || typeof pt.id !== 'string' || !validItem(pt) ||
+          pt.id === 'x_axis' || pt.id === 'y_axis' || !validGeometry(pt.image_x, pt.image_y, pt.bbox)) {
         return fail(
           'INVALID_JSON_STRUCTURE',
           'Invalid math point entry',
@@ -379,22 +422,13 @@ function validateStructuralShape(
           `Point "${pt.id}" must define finite numeric math_x and math_y values.`
         );
       }
-      const hasImgX = pt.image_x !== undefined && pt.image_x !== null;
-      const hasImgY = pt.image_y !== undefined && pt.image_y !== null;
-      if (hasImgX !== hasImgY) {
-        return fail(
-          'INVALID_JSON_STRUCTURE',
-          'Unpaired point image coordinates',
-          `Point "${pt.id}" must provide both image_x and image_y together, or leave both null.`
-        );
+      const pair = JSON.stringify([pt.math_x, pt.math_y]);
+      if (coordinates.has(pair) || pt.math_x < Number(spec.axes.x.min) ||
+          pt.math_x > Number(spec.axes.x.max) || pt.math_y < Number(spec.axes.y.min) ||
+          pt.math_y > Number(spec.axes.y.max)) {
+        return invalid('Duplicate or out-of-range mathematical coordinates.');
       }
-      if (hasImgX && (!isFiniteNumber(pt.image_x) || !isFiniteNumber(pt.image_y))) {
-        return fail(
-          'INVALID_JSON_STRUCTURE',
-          'Non-finite point image coordinates',
-          `Point "${pt.id}" image coordinates must be finite numbers when provided.`
-        );
-      }
+      coordinates.add(pair);
       pointIdSet.add(pt.id);
       pointIds.push(pt.id);
     }
@@ -403,7 +437,7 @@ function validateStructuralShape(
       if (
         !isPlainRecord(seg) ||
         typeof seg.id !== 'string' ||
-        !seg.id.trim() ||
+        !validItem(seg) ||
         typeof seg.from_point_id !== 'string' ||
         typeof seg.to_point_id !== 'string'
       ) {
@@ -427,6 +461,7 @@ function validateStructuralShape(
           `Segment "${seg.id}" references unknown point endpoint ("${seg.from_point_id}" -> "${seg.to_point_id}").`
         );
       }
+      endpoints.set(seg.id, [seg.from_point_id, seg.to_point_id]);
       segmentIdSet.add(seg.id);
       expectedLinkIds.push(seg.id);
     }
@@ -434,7 +469,7 @@ function validateStructuralShape(
   }
 
   for (const pid of expectedPartIds) {
-    if (!(pid in rawPack.parts)) {
+    if (!Object.hasOwn(rawPack.parts, pid)) {
       return fail(
         'MISSING_LOCALIZED_KEYS',
         'Missing localized text for part or axis',
@@ -443,7 +478,7 @@ function validateStructuralShape(
     }
   }
   for (const lid of expectedLinkIds) {
-    if (!(lid in rawPack.links)) {
+    if (!Object.hasOwn(rawPack.links, lid)) {
       return fail(
         'MISSING_LOCALIZED_KEYS',
         'Missing localized text for link or segment',
@@ -475,23 +510,27 @@ function validateStructuralShape(
     }
     seenRouteIds.add(routeId);
   }
-  if (rawGraph.guided_route.link_ids !== undefined) {
-    if (!Array.isArray(rawGraph.guided_route.link_ids)) {
-      return fail(
-        'INVALID_JSON_STRUCTURE',
-        'Invalid guided_route link_ids',
-        'guided_route.link_ids must be an array when provided.'
-      );
+  const links = rawGraph.guided_route.link_ids;
+  if (!Array.isArray(links) || typeof rawGraph.guided_route.is_cycle !== 'boolean') {
+    return invalid('Missing guided route links or cycle flag.');
+  }
+  // Accept the legacy explicit closing step in preview, but count the closing edge only once.
+  const steps = isCycle && routePartIds.length > 1 && routePartIds.at(-1) === routePartIds[0]
+    ? routePartIds.slice(0, -1) : routePartIds;
+  let path = steps;
+  if (contentKind === 'math_graph') {
+    path = steps.filter(id => id !== 'x_axis' && id !== 'y_axis');
+    const start = steps.indexOf(path[0]);
+    if (isCycle || path.length !== expectedPartIds.length - 2 ||
+        path.some((id, i) => steps[start + i] !== id)) {
+      return invalid('Math routes must visit all points consecutively without cycling.');
     }
-    for (const routeLinkId of rawGraph.guided_route.link_ids) {
-      if (typeof routeLinkId !== 'string' || !expectedLinkIds.includes(routeLinkId)) {
-        return fail(
-          'INVALID_JSON_STRUCTURE',
-          'Invalid guided_route link reference',
-          `guided_route references unknown link/segment ID "${String(routeLinkId)}".`
-        );
-      }
-    }
+  }
+  if (links.length !== path.length - (isCycle ? 0 : 1) || links.some((id, i) => {
+    const edge = endpoints.get(id);
+    return !edge || edge[0] !== path[i] || edge[1] !== path[(i + 1) % path.length];
+  })) {
+    return invalid('Guided links must connect each consecutive pair in order.');
   }
 
   return { ok: true, contentKind };
