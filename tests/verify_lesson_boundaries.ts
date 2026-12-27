@@ -10,7 +10,11 @@ for (const id of ['reflex_arc', 'human_blood_circulation', 'position_time_graph'
   const math = id === 'position_time_graph';
   const cases = ['missing image', 'missing source', 'bad summary', 'bad box', 'partial coordinate',
     'outside image', 'swapped steps', 'missing links', 'bad flag', 'bad cycle', 'invalid ID',
-    ...(math ? ['axis range', 'repeated tick', 'invalid anchor', 'split points', 'outside axes', 'duplicate coordinates'] : [])];
+    'unapproved dev flag false', 'extra pack part', 'extra pack link', 'wrong diagram_type',
+    ...(math
+      ? ['axis range', 'repeated tick', 'invalid anchor', 'split points', 'outside axes', 'duplicate coordinates',
+         'math parts non-empty', 'bad axis label_key', 'reversed calibration direction', 'segment trend mismatch']
+      : ['science math_spec present'])];
   for (const name of cases) {
     const graph = structuredClone(original);
     const pack = read('en');
@@ -28,12 +32,21 @@ for (const id of ['reflex_arc', 'human_blood_circulation', 'position_time_graph'
       case 'bad flag': item.needs_attention = 'true'; break;
       case 'bad cycle': route.is_cycle = !route.is_cycle; break;
       case 'invalid ID': item.id = 'bad id'; break;
+      case 'unapproved dev flag false': pack.review.is_dev_draft_only = false; break;
+      case 'extra pack part': pack.parts.ghost_part = { label: 'x', explanation: 'y', english_term: 'x' }; break;
+      case 'extra pack link': pack.links.ghost_link = { label: 'x', explanation: 'y' }; break;
+      case 'wrong diagram_type': graph.diagram_type = math ? 'loop' : 'linear_cartesian'; break;
+      case 'science math_spec present': graph.math_spec = {}; break;
       case 'axis range': graph.math_spec.axes.x.max = 0; break;
       case 'repeated tick': graph.math_spec.axes.y.tick_values[1] = 0; break;
       case 'invalid anchor': graph.math_spec.calibration.x.anchor_1.image_x = -1; break;
       case 'outside axes': item.math_x = -1; break;
       case 'duplicate coordinates': item.math_x = 1; item.math_y = 20; break;
       case 'split points': route.part_ids.splice(4, 0, route.part_ids.shift()); break;
+      case 'math parts non-empty': graph.parts = [{ id: 'p0', x: 0.2, y: 0.2 }]; break;
+      case 'bad axis label_key': graph.math_spec.axes.x.label_key = 'time'; break;
+      case 'reversed calibration direction': graph.math_spec.axes.x.direction = 'right_to_left'; break;
+      case 'segment trend mismatch': graph.math_spec.segments[0].trend = 'decreasing'; break;
     }
     graph.structure_review.content_hash = await computeGraphHash(graph);
     pack.linked_graph_hash = graph.structure_review.content_hash;

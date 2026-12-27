@@ -285,11 +285,24 @@ function validateStructuralShape(
     }
   }
 
+  if (
+    rawPack.review.status !== 'approved' &&
+    rawPack.review.is_dev_draft_only !== true
+  ) {
+    return invalid('Unapproved language packs must keep is_dev_draft_only=true.');
+  }
+
   // Verify graph IDs match localized pack keys
   let expectedPartIds: string[] = [];
   let expectedLinkIds: string[] = [];
 
   if (contentKind === 'science_diagram') {
+    if (rawGraph.diagram_type === 'linear_cartesian') {
+      return invalid('diagram_type "linear_cartesian" requires content_kind="math_graph".');
+    }
+    if (rawGraph.math_spec !== undefined && rawGraph.math_spec !== null) {
+      return invalid('science_diagram must not define math_spec.');
+    }
     if (!Array.isArray(rawGraph.parts) || rawGraph.parts.length === 0 || !Array.isArray(rawGraph.links)) {
       return fail(
         'INVALID_JSON_STRUCTURE',
@@ -350,6 +363,15 @@ function validateStructuralShape(
       expectedLinkIds.push(l.id);
     }
   } else {
+    if (rawGraph.diagram_type !== 'linear_cartesian') {
+      return invalid('content_kind="math_graph" requires diagram_type="linear_cartesian".');
+    }
+    if (
+      (rawGraph.parts !== undefined && (!Array.isArray(rawGraph.parts) || rawGraph.parts.length > 0)) ||
+      (rawGraph.links !== undefined && (!Array.isArray(rawGraph.links) || rawGraph.links.length > 0))
+    ) {
+      return invalid('math_graph must store structure in math_spec and leave parts/links empty.');
+    }
     if (!isPlainRecord(rawGraph.math_spec)) {
       return fail(
         'INVALID_JSON_STRUCTURE',
@@ -381,6 +403,16 @@ function validateStructuralShape(
         'Both x and y axes must provide at least two finite numeric tick_values.'
       );
     }
+    const xDir = spec.axes.x.direction;
+    const yDir = spec.axes.y.direction;
+    if (
+      spec.axes.x.label_key !== 'x_axis' ||
+      spec.axes.y.label_key !== 'y_axis' ||
+      (xDir !== 'left_to_right' && xDir !== 'right_to_left') ||
+      (yDir !== 'bottom_to_top' && yDir !== 'top_to_bottom')
+    ) {
+      return invalid('Math axes must use canonical label_keys (x_axis/y_axis) and valid Cartesian directions.');
+    }
     if (
       !isPlainRecord(spec.calibration) ||
       !isValidCalibrationAxis(spec.calibration.x, 'x') ||
@@ -396,6 +428,19 @@ function validateStructuralShape(
       if (!isPlainRecord(axis) || ![axis.anchor_1, axis.anchor_2].every(a =>
         isPlainRecord(a) && inside(a.image_x, a.image_y))) return invalid('Invalid calibration anchor.');
     }
+    const calX = spec.calibration.x as { anchor_1: Record<string, number>; anchor_2: Record<string, number> };
+    const calY = spec.calibration.y as { anchor_1: Record<string, number>; anchor_2: Record<string, number> };
+    const xProd = (calX.anchor_2.image_x - calX.anchor_1.image_x) * (calX.anchor_2.math_value - calX.anchor_1.math_value);
+    const yProd = (calY.anchor_2.image_y - calY.anchor_1.image_y) * (calY.anchor_2.math_value - calY.anchor_1.math_value);
+    if (
+      (xDir === 'left_to_right' && xProd <= 0) ||
+      (xDir === 'right_to_left' && xProd >= 0) ||
+      (yDir === 'bottom_to_top' && yProd >= 0) ||
+      (yDir === 'top_to_bottom' && yProd <= 0)
+    ) {
+      return invalid('Calibration anchors contradict declared axis direction.');
+    }
+    const pointMap = new Map<string, { math_x: number; math_y: number }>();
     const coordinates = new Set<string>();
     const pointIdSet = new Set<string>();
     const pointIds: string[] = [];
@@ -429,6 +474,7 @@ function validateStructuralShape(
         return invalid('Duplicate or out-of-range mathematical coordinates.');
       }
       coordinates.add(pair);
+      pointMap.set(pt.id, { math_x: pt.math_x, math_y: pt.math_y });
       pointIdSet.add(pt.id);
       pointIds.push(pt.id);
     }
@@ -461,6 +507,22 @@ function validateStructuralShape(
           `Segment "${seg.id}" references unknown point endpoint ("${seg.from_point_id}" -> "${seg.to_point_id}").`
         );
       }
+      if (seg.from_point_id !== seg.to_point_id) {
+        const p1 = pointMap.get(seg.from_point_id)!;
+        const p2 = pointMap.get(seg.to_point_id)!;
+        const dx = p2.math_x - p1.math_x;
+        const dy = p2.math_y - p1.math_y;
+        const eps = 1e-9;
+        if (Math.abs(dx) > eps) {
+          const slope = dy / dx;
+          const expectedTrend = slope > eps ? 'increasing' : slope < -eps ? 'decreasing' : 'constant';
+          if (seg.trend !== expectedTrend) {
+            return invalid(
+              `Segment "${seg.id}" trend "${String(seg.trend)}" contradicts points (expected "${expectedTrend}").`
+            );
+          }
+        }
+      }
       endpoints.set(seg.id, [seg.from_point_id, seg.to_point_id]);
       segmentIdSet.add(seg.id);
       expectedLinkIds.push(seg.id);
@@ -468,6 +530,8 @@ function validateStructuralShape(
     expectedPartIds = ['x_axis', 'y_axis', ...pointIds];
   }
 
+  const expectedPartSet = new Set(expectedPartIds);
+  const expectedLinkSet = new Set(expectedLinkIds);
   for (const pid of expectedPartIds) {
     if (!Object.hasOwn(rawPack.parts, pid)) {
       return fail(
@@ -477,6 +541,11 @@ function validateStructuralShape(
       );
     }
   }
+  for (const pid of Object.keys(rawPack.parts)) {
+    if (!expectedPartSet.has(pid)) {
+      return invalid(`Language pack "${String(rawPack.language)}" contains unknown entry parts["${pid}"].`);
+    }
+  }
   for (const lid of expectedLinkIds) {
     if (!Object.hasOwn(rawPack.links, lid)) {
       return fail(
@@ -484,6 +553,11 @@ function validateStructuralShape(
         'Missing localized text for link or segment',
         `Language pack "${String(rawPack.language)}" is missing required entry links["${lid}"].`
       );
+    }
+  }
+  for (const lid of Object.keys(rawPack.links)) {
+    if (!expectedLinkSet.has(lid)) {
+      return invalid(`Language pack "${String(rawPack.language)}" contains unknown entry links["${lid}"].`);
     }
   }
 
