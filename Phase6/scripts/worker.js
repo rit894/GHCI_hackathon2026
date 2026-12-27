@@ -1,0 +1,85 @@
+const digest = '__DIGEST__',
+  prefix = 'diagram-walkthrough-',
+  name = prefix + digest;
+const manifest = '/offline-manifest.json';
+async function checked(response, expected) {
+  if (!response || response.status !== 200) throw Error('Missing asset');
+  const bytes = await response.clone().arrayBuffer();
+  const actual = Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+    (x) => x.toString(16).padStart(2, '0'),
+  ).join('');
+  if (actual !== expected) throw Error('Asset mismatch');
+  return response;
+}
+async function verify(install) {
+  const cache = await caches.open(name);
+  async function load(url, sha) {
+    const r = await checked(
+      install
+        ? await fetch(url, { cache: 'no-store' })
+        : await cache.match(url),
+      sha,
+    );
+    if (install) await cache.put(url, r.clone());
+    return r;
+  }
+  const data = await (await load(manifest, digest)).json();
+  for (const f of data.files) await load(f.url, f.sha256);
+  return data.complete ? 'ready' : 'partial';
+}
+self.addEventListener('install', (event) => event.waitUntil(verify(true)));
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys())
+        if (key.startsWith(prefix) && key !== name) await caches.delete(key);
+      await self.clients.claim();
+    })(),
+  ),
+);
+self.addEventListener('message', (e) => {
+  if (e.data === 'verify' && e.ports[0])
+    e.waitUntil(
+      verify(false)
+        .catch(() => 'failed')
+        .then((s) => e.ports[0].postMessage(s)),
+    );
+});
+async function serve(req, url) {
+  const cache = await caches.open(name);
+  const r = await cache.match(
+    url.pathname === '/' ? '/index.html' : url.pathname,
+  );
+  if (!r) return fetch(req);
+  const range = req.headers.get('range');
+  if (!range || !url.pathname.startsWith('/clips/')) return r;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  const data = await r.arrayBuffer(),
+    size = data.byteLength;
+  const start = match?.[1]
+    ? Number(match[1])
+    : Math.max(0, size - Number(match?.[2]));
+  const end =
+    match?.[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
+  if (!match || !(start <= end))
+    return new Response(null, {
+      status: 416,
+      headers: { 'Content-Range': 'bytes */' + size },
+    });
+  return new Response(data.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type':
+        r.headers.get('Content-Type') || 'application/octet-stream',
+      'Content-Range': 'bytes ' + start + '-' + end + '/' + size,
+      'Content-Length': String(end - start + 1),
+      'Accept-Ranges': 'bytes',
+    },
+  });
+}
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (url.origin === location.origin && e.request.method === 'GET')
+    e.respondWith(serve(e.request, url));
+});

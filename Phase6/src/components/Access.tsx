@@ -1,0 +1,256 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { rate, speeds, vibrator } from '../lib/access.ts';
+import { isSafeRelativeAudioPath } from '../lib/lessonLoader.ts';
+
+let current: HTMLAudioElement | null = null;
+let speed = 1;
+try {
+  speed = rate(localStorage.getItem('dw-speed'));
+} catch {
+  /* storage optional */
+}
+const pulse = vibrator();
+let enabled = false;
+const listeners = new Set<() => void>();
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+function notify() {
+  listeners.forEach((fn) => fn());
+}
+function stop() {
+  current?.pause();
+  current = null;
+  notify();
+}
+function playing() {
+  return current;
+}
+export function Clip({
+  file,
+  label,
+  lang,
+}: {
+  file?: string | null;
+  label: string;
+  lang: string;
+}) {
+  const ref = useRef<HTMLAudioElement>(null);
+  const [error, setError] = useState(false);
+  const active = useSyncExternalStore(subscribe, playing);
+  const ta = lang === 'ta';
+  useEffect(() => {
+    const audio = ref.current;
+    setError(false);
+    return () => {
+      if (audio && current === audio) stop();
+    };
+  }, [file, label]);
+  if (!file || !isSafeRelativeAudioPath(file)) return null;
+  function play(reset: boolean) {
+    const a = ref.current!;
+    if (current !== a) stop();
+    current = a;
+    setError(false);
+    if (reset) a.currentTime = 0;
+    a.playbackRate = speed;
+    notify();
+    a.play().catch((e) => {
+      if (e.name !== 'AbortError' && current === a) {
+        stop();
+        setError(true);
+      }
+    });
+  }
+  const running = !!active && active === ref.current;
+  return (
+    <div className="action-row" role="group" aria-label={label}>
+      <audio
+        key={file}
+        ref={ref}
+        preload="none"
+        src={'/clips/' + file}
+        onEnded={(e) => {
+          if (current === e.currentTarget) stop();
+        }}
+        onError={(e) => {
+          if (current === e.currentTarget) {
+            stop();
+            setError(true);
+          }
+        }}
+      />
+      <button
+        type="button"
+        className="btn"
+        onClick={() => (running ? stop() : play(false))}
+      >
+        {running ? (ta ? 'இடைநிறுத்து' : 'Pause') : ta ? 'கேள்' : 'Play'}
+        <span className="sr-only"> {label}</span>
+      </button>
+      <button type="button" className="btn" onClick={() => play(true)}>
+        {ta ? 'மீண்டும் கேள்' : 'Replay'}
+        <span className="sr-only"> {label}</span>
+      </button>
+      {error && (
+        <span role="status">
+          {ta ? 'ஒலி கிடைக்கவில்லை' : 'Recording unavailable'}
+        </span>
+      )}
+    </div>
+  );
+}
+const states = {
+  dev: [
+    'Development preview · offline saving disabled',
+    'சோதனைப் பதிப்பு · ஆஃப்லைன் சேமிப்பு இல்லை',
+  ],
+  checking: ['Checking offline files…', 'கோப்புகள் சரிபார்க்கப்படுகின்றன…'],
+  partial: [
+    'App saved. Lessons or recordings are incomplete.',
+    'செயலி சேமிக்கப்பட்டது. பாடங்கள் அல்லது ஒலிப்பதிவுகள் முழுமையாக இல்லை.',
+  ],
+  ready: [
+    'All lessons and recordings saved offline',
+    'அனைத்துப் பாடங்களும் ஒலிப்பதிவுகளும் சேமிக்கப்பட்டன',
+  ],
+  failed: [
+    'Offline files could not be verified',
+    'சேமித்த கோப்புகளைச் சரிபார்க்க முடியவில்லை',
+  ],
+};
+export function Access({ lang }: { lang: string }) {
+  const ta = lang === 'ta';
+  const [value, setValue] = useState(speed);
+  const [state, setState] = useState<keyof typeof states>(
+    import.meta.env.DEV ? 'dev' : 'checking',
+  );
+  const [haptic, setHaptic] = useState(false);
+  const [message, setMessage] = useState('');
+  const gate = import.meta.env.VITE_HAPTICS === 'true';
+  useEffect(() => {
+    if (import.meta.env.DEV) return;
+    let live = true;
+    const channel = new MessageChannel();
+    const timeout = setTimeout(() => {
+      if (live) setState('failed');
+    }, 60000);
+    channel.port1.onmessage = (e) => {
+      clearTimeout(timeout);
+      if (live) setState(e.data);
+    };
+    async function verify() {
+      await navigator.serviceWorker.register('/sw.js');
+      const reg = await navigator.serviceWorker.ready;
+      if (live)
+        (navigator.serviceWorker.controller ?? reg.active!).postMessage(
+          'verify',
+          [channel.port2],
+        );
+    }
+    verify().catch(() => {
+      if (live) setState('failed');
+    });
+    return () => {
+      live = false;
+      clearTimeout(timeout);
+      channel.port1.close();
+    };
+  }, []);
+  useEffect(() => {
+    setMessage('');
+    return () => stop();
+  }, [lang]);
+  useEffect(() => {
+    if (!gate || !haptic) return;
+    function activate(e: MouseEvent) {
+      if (
+        e.isTrusted &&
+        e.target instanceof Element &&
+        e.target.closest('[data-feedback]')
+      )
+        pulse(enabled, Date.now(), (ms) => navigator.vibrate(ms));
+    }
+    document.addEventListener('click', activate, true);
+    return () => document.removeEventListener('click', activate, true);
+  }, [gate, haptic]);
+  return (
+    <section
+      className="dw-access"
+      aria-label={ta ? 'ஒலி மற்றும் சேமிப்பு' : 'Audio and offline access'}
+    >
+      <label>
+        {ta ? 'ஒலிப்பதிவு வேகம்' : 'Recording speed'}{' '}
+        <select
+          className="btn"
+          value={value}
+          onChange={(e) => {
+            speed = rate(e.target.value);
+            setValue(speed);
+            if (current) current.playbackRate = speed;
+            setMessage(
+              (ta ? 'ஒலிப்பதிவு வேகம் ' : 'Recording speed ') + speed + '×',
+            );
+            try {
+              localStorage.setItem('dw-speed', String(speed));
+            } catch {
+              setMessage(
+                ta
+                  ? 'வேகத்தைச் சேமிக்க முடியவில்லை'
+                  : 'Speed changed for this visit only',
+              );
+            }
+          }}
+        >
+          {speeds.map((s) => (
+            <option key={s} value={s}>
+              {s}×
+            </option>
+          ))}
+        </select>
+      </label>
+      <span role="status">{states[state][ta ? 1 : 0]}</span>
+      {gate &&
+        ('vibrate' in navigator ? (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={haptic}
+                onChange={(e) => {
+                  enabled = e.target.checked;
+                  setHaptic(enabled);
+                  setMessage('');
+                }}
+              />{' '}
+              {ta ? 'அதிர்வு' : 'Vibration'}
+            </label>
+            <button
+              type="button"
+              className="btn"
+              disabled={!haptic}
+              onClick={() => {
+                setMessage(
+                  pulse(haptic, Date.now(), (ms) => navigator.vibrate(ms))
+                    ? ta
+                      ? 'அதிர்வு கோரப்பட்டது'
+                      : 'Vibration requested'
+                    : ta
+                      ? 'சிறிது நேரம் கழித்து முயலவும்'
+                      : 'Unavailable or cooling down',
+                );
+              }}
+            >
+              {ta ? 'அதிர்வைச் சோதிக்கவும்' : 'Preview vibration'}
+            </button>
+          </>
+        ) : (
+          <span>{ta ? 'அதிர்வு கிடைக்கவில்லை' : 'Vibration unavailable'}</span>
+        ))}
+      <span role="status">{message}</span>
+    </section>
+  );
+}

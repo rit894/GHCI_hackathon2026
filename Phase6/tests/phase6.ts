@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { rate, speak, zoomOrigin, vibrator } from '../src/lib/access.ts';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+for (const x of [0.75, 1, 1.25, 1.5]) assert.equal(rate(String(x)), x);
+for (const x of [null, 'bad', 2, -1]) assert.equal(rate(x), 1);
+assert.equal(
+  speak('3 s, 60 m, 20 m/s', 'en'),
+  '3 seconds, 60 metres, 20 metres per second',
+);
+assert.equal(speak('3 s, 60 m', 'ta'), '3 வினாடி, 60 மீட்டர்');
+assert.equal(
+  zoomOrigin({ left: 10, top: 40, width: 16, height: 24 }),
+  '18px 52px',
+);
+let calls = 0;
+const send = () => {
+  calls++;
+  return true;
+};
+const pulse = vibrator();
+assert.equal(pulse(false, 0, send), false);
+assert.equal(pulse(true, 1, send), true);
+assert.equal(pulse(true, 100, send), false);
+assert.equal(pulse(true, 1300, send), true);
+assert.equal(calls, 2);
+const hash = (p: string) =>
+  createHash('sha256').update(readFileSync(p)).digest('hex');
+const path = 'dist/offline-manifest.json';
+const m = JSON.parse(readFileSync(path, 'utf8'));
+assert.equal(
+  m.complete,
+  m.packs === 6 && m.expected > 0 && m.expected === m.found,
+);
+assert.ok(readFileSync('dist/sw.js', 'utf8').includes(hash(path)));
+assert.ok(m.files.some((f: { url: string }) => f.url === '/index.html'));
+for (const f of m.files) assert.equal(hash('dist' + f.url), f.sha256);
+console.log('Phase 6 checks passed');
