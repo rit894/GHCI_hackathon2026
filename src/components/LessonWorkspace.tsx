@@ -35,6 +35,11 @@ export function LessonWorkspace({
   const [englishTermBanner, setEnglishTermBanner] = useState<string | null>(null);
   const [showMathTable, setShowMathTable] = useState(true);
 
+  // Clear English term banner if lesson language switches
+  useEffect(() => {
+    setEnglishTermBanner(null);
+  }, [lesson.language]);
+
   // Reset state if module changes; preserve active item if only language changes
   const prevDiagramIdRef = useRef(lesson.diagramId);
   useEffect(() => {
@@ -86,8 +91,9 @@ export function LessonWorkspace({
     setLiveAnnouncement(ui.overviewHeading);
   };
 
-  const routeIds = lesson.graph.guided_route.part_ids;
-  const isCycleRoute = lesson.graph.guided_route.is_cycle;
+  const { part_ids: steps, is_cycle: isCycleRoute } = lesson.graph.guided_route;
+  const routeIds = isCycleRoute && steps.length > 1 && steps.at(-1) === steps[0]
+    ? steps.slice(0, -1) : steps;
   const currentRouteIndex = activeItemId ? routeIds.indexOf(activeItemId) : -1;
 
   const handleGuidedNext = () => {

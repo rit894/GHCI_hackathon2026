@@ -1,0 +1,306 @@
+{
+  "schema_version": "1.1",
+  "content_kind": "math_graph",
+  "diagram_id": "position_time_graph",
+  "diagram_type": "linear_cartesian",
+  "source": {
+    "textbook": "NCERT - Exploration: Textbook of Science for Grade 9 (English medium)",
+    "edition": "First Edition, April 2026",
+    "chapter": "Chapter 4: Describing Motion Around Us",
+    "figure_number": "Fig. 4.11(c)",
+    "page_number": "58",
+    "attribution": "NCERT Exploration: Textbook of Science for Grade 9 (English medium), First Edition April 2026, Ch. 4, Fig. 4.11(c), p. 58. Raw scan kept local and gitignored."
+  },
+  "image": {
+    "filename": "position_time_fig_4_11c.jpg",
+    "width": 346,
+    "height": 340,
+    "coordinate_mode": "normalized",
+    "sha256": "2c68566beaa74da3e5b4c14e56e5666a709de98484c1bc11de81e12d2a4b30d1"
+  },
+  "parts": [],
+  "links": [],
+  "math_spec": {
+    "graph_type": "linear_cartesian",
+    "graph_title": "Fig. 4.11(c): Making a graph",
+    "axes": {
+      "x": {
+        "label_key": "x_axis",
+        "min": 0.0,
+        "max": 7.0,
+        "unit": "s",
+        "direction": "left_to_right",
+        "origin_visible": true,
+        "tick_values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        "scale_type": "linear",
+        "tick_spacing": 1.0,
+        "uncertainty_note": null
+      },
+      "y": {
+        "label_key": "y_axis",
+        "min": 0.0,
+        "max": 140.0,
+        "unit": "m",
+        "direction": "bottom_to_top",
+        "origin_visible": true,
+        "tick_values": [
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0,
+          120.0
+        ],
+        "scale_type": "linear",
+        "tick_spacing": 20.0,
+        "uncertainty_note": null
+      }
+    },
+    "calibration": {
+      "x": {
+        "anchor_1": {
+          "image_x": 0.2399,
+          "image_y": 0.7529,
+          "math_value": 0.0
+        },
+        "anchor_2": {
+          "image_x": 0.9509,
+          "image_y": 0.7529,
+          "math_value": 7.0
+        },
+        "tolerance": 0.05
+      },
+      "y": {
+        "anchor_1": {
+          "image_x": 0.2399,
+          "image_y": 0.7529,
+          "math_value": 0.0
+        },
+        "anchor_2": {
+          "image_x": 0.2399,
+          "image_y": 0.0294,
+          "math_value": 140.0
+        },
+        "tolerance": 2.0
+      }
+    },
+    "points": [
+      {
+        "id": "p0",
+        "image_x": 0.2399,
+        "image_y": 0.7441,
+        "bbox": [
+          0.2149,
+          0.7191,
+          0.2649,
+          0.7691
+        ],
+        "math_x": 0.0,
+        "math_y": 0.0,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "p1",
+        "image_x": 0.3415,
+        "image_y": 0.6412,
+        "bbox": [
+          0.3165,
+          0.6162,
+          0.3665,
+          0.6662
+        ],
+        "math_x": 1.0,
+        "math_y": 20.0,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "p2",
+        "image_x": 0.443,
+        "image_y": 0.5412,
+        "bbox": [
+          0.418,
+          0.5162,
+          0.468,
+          0.5662
+        ],
+        "math_x": 2.0,
+        "math_y": 40.0,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "p3",
+        "image_x": 0.5446,
+        "image_y": 0.4382,
+        "bbox": [
+          0.5196,
+          0.4132,
+          0.5696,
+          0.4632
+        ],
+        "math_x": 3.0,
+        "math_y": 60.0,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "p4",
+        "image_x": 0.6462,
+        "image_y": 0.3324,
+        "bbox": [
+          0.6212,
+          0.3074,
+          0.6712,
+          0.3574
+        ],
+        "math_x": 4.0,
+        "math_y": 80.0,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "p5",
+        "image_x": 0.7477,
+        "image_y": 0.2294,
+        "bbox": [
+          0.7227,
+          0.2044,
+          0.7727,
+          0.2544
+        ],
+        "math_x": 5.0,
+        "math_y": 100.0,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "p6",
+        "image_x": 0.8493,
+        "image_y": 0.1265,
+        "bbox": [
+          0.8243,
+          0.1015,
+          0.8743,
+          0.1515
+        ],
+        "math_x": 6.0,
+        "math_y": 120.0,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      }
+    ],
+    "segments": [
+      {
+        "id": "s1",
+        "from_point_id": "p0",
+        "to_point_id": "p1",
+        "trend": "increasing",
+        "intercept_note": "Passes through origin (0, 0).",
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "s2",
+        "from_point_id": "p1",
+        "to_point_id": "p2",
+        "trend": "increasing",
+        "intercept_note": null,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "s3",
+        "from_point_id": "p2",
+        "to_point_id": "p3",
+        "trend": "increasing",
+        "intercept_note": null,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "s4",
+        "from_point_id": "p3",
+        "to_point_id": "p4",
+        "trend": "increasing",
+        "intercept_note": null,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "s5",
+        "from_point_id": "p4",
+        "to_point_id": "p5",
+        "trend": "increasing",
+        "intercept_note": null,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      },
+      {
+        "id": "s6",
+        "from_point_id": "p5",
+        "to_point_id": "p6",
+        "trend": "increasing",
+        "intercept_note": null,
+        "confidence": 0.955,
+        "needs_attention": false,
+        "uncertainty_note": null
+      }
+    ],
+    "variable_relationship": {
+      "description_key": "pending_human_relationship_label",
+      "needs_human_review": true
+    }
+  },
+  "guided_route": {
+    "part_ids": [
+      "x_axis",
+      "y_axis",
+      "p0",
+      "p1",
+      "p2",
+      "p3",
+      "p4",
+      "p5",
+      "p6"
+    ],
+    "link_ids": [
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+      "s5",
+      "s6"
+    ],
+    "is_cycle": false
+  },
+  "structure_review": {
+    "status": "draft",
+    "reviewer_name": null,
+    "reviewed_at": null,
+    "notes": "CV + deterministic linear calibration draft awaiting mandatory human verification.",
+    "content_hash": "80893ee6ad376e643c48f85a4521dffcb5c49a41002cf5b2c69bb1dbab5c1b27"
+  }
+}

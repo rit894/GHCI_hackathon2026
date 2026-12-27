@@ -1,0 +1,241 @@
+{
+  "schema_version": "1.0",
+  "diagram_id": "reflex_arc",
+  "diagram_type": "chain",
+  "source": {
+    "textbook": "NCERT Class 10 Science (English medium)",
+    "edition": "Reprint 2026-2027 edition",
+    "chapter": "Chapter 6: Control and Coordination",
+    "figure_number": "Figure 6.2",
+    "page_number": "103",
+    "attribution": "NCERT Class 10 Science (English medium), Reprint 2026-2027, Ch. 6, Fig. 6.2, p. 103. Raw scan kept local and gitignored."
+  },
+  "image": {
+    "filename": "reflex_arc_fig_6_2.jpg",
+    "width": 1340,
+    "height": 920,
+    "coordinate_mode": "normalized",
+    "sha256": "92f4535326c740b80eda9fd748f34c4ad29956133870555a00999aef9c5f3925"
+  },
+  "parts": [
+    {
+      "id": "stimulus",
+      "x": 0.19,
+      "y": 0.86,
+      "bbox": [
+        0.125,
+        0.785,
+        0.315,
+        0.935
+      ],
+      "role": "input",
+      "confidence": null,
+      "needs_attention": true,
+      "uncertainty_note": "Hot vessel with steam is depicted visually in Fig. 6.2 without a separate printed text label. Teacher should confirm keeping it as a distinct node."
+    },
+    {
+      "id": "receptor",
+      "x": 0.18,
+      "y": 0.76,
+      "bbox": [
+        0.14,
+        0.7,
+        0.25,
+        0.81
+      ],
+      "role": "sensor",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "sensory_neuron",
+      "x": 0.365,
+      "y": 0.45,
+      "bbox": [
+        0.35,
+        0.415,
+        0.49,
+        0.585
+      ],
+      "role": "pathway",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "spinal_cord",
+      "x": 0.72,
+      "y": 0.43,
+      "bbox": [
+        0.595,
+        0.31,
+        0.845,
+        0.56
+      ],
+      "role": "processor",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "relay_neuron",
+      "x": 0.68,
+      "y": 0.43,
+      "bbox": [
+        0.665,
+        0.38,
+        0.695,
+        0.48
+      ],
+      "role": "interneuron",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "message_to_brain",
+      "x": 0.83,
+      "y": 0.255,
+      "bbox": [
+        0.805,
+        0.23,
+        0.855,
+        0.28
+      ],
+      "role": "branch_output",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "motor_neuron",
+      "x": 0.39,
+      "y": 0.5,
+      "bbox": [
+        0.37,
+        0.44,
+        0.415,
+        0.585
+      ],
+      "role": "pathway",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "effector",
+      "x": 0.355,
+      "y": 0.675,
+      "bbox": [
+        0.3,
+        0.635,
+        0.405,
+        0.72
+      ],
+      "role": "output",
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    }
+  ],
+  "links": [
+    {
+      "id": "l1",
+      "from_part_id": "stimulus",
+      "to_part_id": "receptor",
+      "relation_type": "triggers",
+      "sequence_hint": 1,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l2",
+      "from_part_id": "receptor",
+      "to_part_id": "sensory_neuron",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 2,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l3",
+      "from_part_id": "sensory_neuron",
+      "to_part_id": "spinal_cord",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 3,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l4",
+      "from_part_id": "spinal_cord",
+      "to_part_id": "relay_neuron",
+      "relation_type": "contains",
+      "sequence_hint": 4,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l5",
+      "from_part_id": "relay_neuron",
+      "to_part_id": "motor_neuron",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 5,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l6",
+      "from_part_id": "motor_neuron",
+      "to_part_id": "effector",
+      "relation_type": "activates",
+      "sequence_hint": 6,
+      "confidence": null,
+      "needs_attention": false,
+      "uncertainty_note": null
+    },
+    {
+      "id": "l7",
+      "from_part_id": "spinal_cord",
+      "to_part_id": "message_to_brain",
+      "relation_type": "sends_signal_to",
+      "sequence_hint": 7,
+      "confidence": null,
+      "needs_attention": true,
+      "uncertainty_note": "Teacher should confirm linking the brain arrow from spinal_cord vs. directly from relay_neuron."
+    }
+  ],
+  "guided_route": {
+    "part_ids": [
+      "stimulus",
+      "receptor",
+      "sensory_neuron",
+      "spinal_cord",
+      "relay_neuron",
+      "motor_neuron",
+      "effector"
+    ],
+    "link_ids": [
+      "l1",
+      "l2",
+      "l3",
+      "l4",
+      "l5",
+      "l6"
+    ],
+    "is_cycle": false
+  },
+  "structure_review": {
+    "status": "draft",
+    "reviewer_name": null,
+    "reviewed_at": null,
+    "notes": "Hand-encoded against NCERT Fig. 6.2 (p. 103, Reprint 2026-2027) with visually verified normalized coordinates and bounding boxes. Awaiting teacher sign-off.",
+    "content_hash": "1bdbdedb1c1ddd75452012cca1d48c92a33e08b48c615bc7df7dbe416c1b4dbb"
+  }
+}

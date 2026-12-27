@@ -68,7 +68,7 @@ export function MathDataTable({
                     id={`btn-table-point-${pt.id}`}
                     type="button"
                     className="btn"
-                    style={{ minHeight: '40px', padding: '0.35rem 0.7rem' }}
+                    style={{ minHeight: '48px', padding: '0.45rem 0.75rem' }}
                     onClick={() => onSelectPoint(pt.id)}
                   >
                     {ui.inspectPointBtn}: {localizedPoint?.label ?? pt.id}

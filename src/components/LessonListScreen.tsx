@@ -156,7 +156,7 @@ export function LessonListScreen({
                 <div className="badge-row">
                   <span className="badge badge-err">{result.error.code}</span>
                 </div>
-                <h2 id={`mod-err-${id}`} className="mono">
+                <h2 id={`mod-err-${id}`} className="mono" lang="en">
                   {id}
                 </h2>
                 <p style={{ fontWeight: 700, margin: '0.4rem 0 0.25rem' }}>
@@ -178,7 +178,7 @@ export function LessonListScreen({
       </div>
 
       {/* Phase 4.2 Invalid / Tampered JSON Verification Drawer */}
-      <details className="validator-details" id="json-integrity-tester">
+      {import.meta.env.DEV && <details className="validator-details" id="json-integrity-tester">
         <summary>{ui.validatorHeading}</summary>
         <p className="module-meta" style={{ marginBottom: '0.75rem' }}>
           {ui.validatorIntro}
@@ -261,7 +261,7 @@ export function LessonListScreen({
             />
           </div>
         </div>
-      </details>
+      </details>}
     </section>
   );
 }

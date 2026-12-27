@@ -55,11 +55,20 @@ export async function loadBuiltInCatalog(
   const results = await Promise.all(
     BUILT_IN_MODULES.map(async (entry) => ({
       id: entry.id,
-      result: await loadAndVerifyLessonPackage(
-        entry.graph,
-        entry.packs[language],
-        options
-      ),
+      result: entry.graph === null || entry.packs[language] === null
+        ? {
+            ok: false as const,
+            error: {
+              code: 'UNAPPROVED_FOR_STUDENTS' as const,
+              title: language === 'ta' ? 'ஒப்புதல் நிலுவையில் உள்ளது' : 'Approval pending',
+              detail: language === 'ta' ? 'இந்தப் பாடம் இன்னும் கிடைக்கவில்லை.' : 'This lesson is unavailable.',
+            },
+          }
+        : await loadAndVerifyLessonPackage(
+            entry.graph,
+            entry.packs[language],
+            options
+          ),
     }))
   );
   return results;
@@ -104,7 +113,7 @@ export function resolveSpatialDescription(
   if (typeof localized === 'string' && localized.trim()) {
     return localized.trim();
   }
-  if (lesson.contentKind === 'science_diagram') {
+  if (lesson.contentKind === 'science_diagram' && lesson.language === 'en') {
     const graphPart = lesson.graph.parts.find((p) => p.id === itemId);
     if (
       graphPart &&
