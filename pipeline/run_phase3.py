@@ -50,7 +50,13 @@ def main() -> int:
     parser.add_argument(
         "--require-complete-assets",
         action="store_true",
-        help="Block export if mandatory audio clips are missing (for final student-release builds).",
+        help="Block export if mandatory audio clips, disk files, or EN/TA packs are missing.",
+    )
+    parser.add_argument(
+        "--audio-root",
+        type=Path,
+        default=None,
+        help="Local directory containing recorded audio files to verify declared audio_file paths on disk.",
     )
     args = parser.parse_args()
 
@@ -88,6 +94,7 @@ def main() -> int:
                     args.export_dir,
                     allow_dev_draft=args.dev_draft,
                     require_complete_assets=args.require_complete_assets,
+                    audio_root=args.audio_root,
                 )
                 manifests.append(manifest)
                 print(
@@ -122,6 +129,7 @@ def main() -> int:
                     args.export_dir,
                     allow_dev_draft=args.dev_draft,
                     require_complete_assets=args.require_complete_assets,
+                    audio_root=args.audio_root,
                 )
                 manifests.append(manifest)
         except (ApprovalGateError, ExtractionError, ValueError) as exc:

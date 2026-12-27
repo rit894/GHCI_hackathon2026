@@ -196,7 +196,7 @@
         "motor_neuron"
       ],
       "feedback_correct": "மிகச் சரி! தூண்டுதல் உணர்வேற்பியிலிருந்து உணர்வு நரம்பணுவிற்கும், பின்னர் தண்டுவடத்திற்கும், இயக்க நரம்பணு வழியாக வெளியேறும்.",
-      "feedback_wrong": "தவறு. சைகை நரம்பு மண்டலத்திற்குள் நுழைவது முதல் இயக்கக் கட்டளை வெளியேறும் வரை படியடியாப் பாதையைக் கண்காணிக்கவும்.",
+      "feedback_wrong": "தவறு. சைகை நரம்பு மண்டலத்திற்குள் நுழைவது முதல் இயக்கக் கட்டளை வெளியேறும் வரை படிப்படியான பாதையைக் கண்காணிக்கவும்.",
       "revisit_link_id": "l3",
       "revisit_part_id": null,
       "audio_file": null
@@ -215,6 +215,6 @@
     "approved_at": null,
     "terminology_reference": "Draft cross-checked with ta_terms.json (human Tamil review required).",
     "notes": "DEV DRAFT ONLY (prompt v3.0): generated in --dev-draft mode from an UNAPPROVED graph. Do NOT ship to students.",
-    "content_hash": "5a63294510030ee2f9aa5c130be775cb0a73fbf8976e9d1196fac7894665b35b"
+    "content_hash": "8c3be8a3626ee12daf60bb9a60dc4ddfc3d34392ed891f2f1a7cde3316de1f64"
   }
 }

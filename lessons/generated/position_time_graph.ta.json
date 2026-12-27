@@ -154,7 +154,7 @@
       "correct_option_id": "opt_b",
       "expected_order": [],
       "feedback_correct": "சரி! 4 விநாடிகளில், புள்ளி 4 க்கு தொடர்புடைய நிலை 80 மீட்டர்கள் ஆகும்.",
-      "feedback_wrong": "தவறு. X அச்சில் 4 விநாடிக்கான குறிமானத்தைக் கண்டுபிடித்து, அதன் பொருந்தும் Y அச்சு மதிட்டைக் காண மேல்நோக்கிப் பார்க்கவும்.",
+      "feedback_wrong": "தவறு. X அச்சில் 4 விநாடிக்கான குறிமானத்தைக் கண்டுபிடித்து, அதன் பொருந்தும் Y அச்சு மதிப்பைக் காண மேல்நோக்கிப் பார்க்கவும்.",
       "revisit_link_id": null,
       "revisit_part_id": "p4",
       "audio_file": null
@@ -217,6 +217,6 @@
     "approved_at": null,
     "terminology_reference": "Draft cross-checked with ta_terms.json (human Tamil review required).",
     "notes": "DEV DRAFT ONLY (prompt v3.0): generated in --dev-draft mode from an UNAPPROVED graph. Do NOT ship to students.",
-    "content_hash": "f1c5cf360ec283ce799d1e23ef7c44bce644f10803f81d257f252ae11a7f53bd"
+    "content_hash": "e024468985c327b91d1ed789e3e678bfb337a4108dd9a5df9d6dea0af39a49f3"
   }
 }

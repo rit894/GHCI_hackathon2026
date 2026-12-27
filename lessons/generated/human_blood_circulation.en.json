@@ -181,7 +181,7 @@
       "correct_option_id": "opt_2",
       "expected_order": [],
       "feedback_correct": "Correct! Oxygenated blood from the pulmonary vein enters the heart's anatomical left side.",
-      "feedback_wrong": "Recall that oxygenated blood coming from the pulmonary vein feeds into the heart's anatomical left chambers (screen right).",
+      "feedback_wrong": "Follow the pulmonary vein pathway from the lungs to check which heart chamber side receives oxygenated blood.",
       "revisit_link_id": "l2",
       "revisit_part_id": null,
       "audio_file": null
@@ -225,7 +225,7 @@
         "body_capillaries"
       ],
       "feedback_correct": "Correct! Blood flows from the heart's left side into the aorta, through the systemic artery, and into the body capillaries.",
-      "feedback_wrong": "Trace the upper-right path exiting the heart: heart left side leads to the aorta, then down to body arteries and capillaries.",
+      "feedback_wrong": "Recall the full circulatory loop from the heart to the body and back to the heart and lungs, then check the sequence.",
       "revisit_link_id": "l3",
       "revisit_part_id": null,
       "audio_file": null
@@ -244,6 +244,6 @@
     "approved_at": null,
     "terminology_reference": null,
     "notes": "DEV DRAFT ONLY (prompt v3.0): generated in --dev-draft mode from an UNAPPROVED graph. Do NOT ship to students.",
-    "content_hash": "5b6d9adf498113566131a38f2ff8e07ac8b0bcd8916127f67a846239dceabc41"
+    "content_hash": "af923b791a3fb20e533966f3cbdc25b30cde160015ae55e7b9f1600b83f77ca8"
   }
 }

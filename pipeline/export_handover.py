@@ -61,6 +61,23 @@ def _file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _verify_pack_audio_files(pack: LanguagePack, audio_root: Path) -> list[str]:
+    """Return declared relative audio_file paths missing on disk or escaping audio_root."""
+    root_resolved = audio_root.resolve()
+    declared: list[str] = []
+    if pack.overview.audio_file:
+        declared.append(pack.overview.audio_file)
+    declared.extend(p.audio_file for p in pack.parts.values() if p.audio_file)
+    declared.extend(l.audio_file for l in pack.links.values() if l.audio_file)
+    declared.extend(q.audio_file for q in pack.quiz if q.audio_file)
+    missing: list[str] = []
+    for rel in declared:
+        candidate = (root_resolved / rel).resolve()
+        if not candidate.is_relative_to(root_resolved) or not candidate.is_file():
+            missing.append(rel)
+    return missing
+
+
 def export_lesson_bundle(
     graph: DiagramGraph,
     packs: list[LanguagePack],
@@ -68,14 +85,17 @@ def export_lesson_bundle(
     *,
     allow_dev_draft: bool = False,
     require_complete_assets: bool = False,
+    audio_root: Path | None = None,
+    required_languages: tuple[str, ...] = ("en", "ta"),
 ) -> dict[str, Any]:
     """Validate and export one module's offline JSON bundle + manifest.json.
 
     Strictly separates content approval from complete student release readiness:
     - 'dev_draft_only': graph or any pack is unapproved (only allowed with allow_dev_draft=True).
-    - 'content_approved_missing_assets': graph + packs are approved, but mandatory audio clips
-      are still missing (student_release_ready=False).
-    - 'approved_student_ready': graph + packs are approved AND all expected audio clips are present.
+    - 'content_approved_missing_assets': graph + packs are approved, but mandatory audio clips,
+      disk-verified audio files, or required language packs are missing (student_release_ready=False).
+    - 'approved_student_ready': graph + packs are approved, all required languages are present,
+      and all expected audio clips are verified on disk inside ``audio_root``.
 
     Copyrighted raw NCERT scans remain local and gitignored (never copied into GitHub/bundles);
     manifests record source_image_sha256 and image_asset_status='external_local_required'.
@@ -97,6 +117,8 @@ def export_lesson_bundle(
             require_approved_language_pack(pack, graph, allow_dev_draft=allow_dev_draft)
         )
 
+    missing_languages = sorted(lang for lang in required_languages if lang not in seen_langs)
+
     bundle_dir = output_root / graph.diagram_id
     bundle_dir.mkdir(parents=True, exist_ok=True)
 
@@ -106,6 +128,7 @@ def export_lesson_bundle(
 
     total_recorded = 0
     total_expected = 0
+    missing_audio_files: list[str] = []
     pack_entries: dict[str, dict[str, Any]] = {}
     for pack in packs:
         pack_filename = f"{graph.diagram_id}.{pack.language}.json"
@@ -114,6 +137,8 @@ def export_lesson_bundle(
         recorded, expected = count_expected_audio_clips(pack)
         total_recorded += recorded
         total_expected += expected
+        pack_missing_files = _verify_pack_audio_files(pack, audio_root) if audio_root is not None else []
+        missing_audio_files.extend(pack_missing_files)
         pack_entries[pack.language] = {
             "file": pack_filename,
             "canonical_sha256": compute_language_pack_hash(pack),
@@ -123,13 +148,23 @@ def export_lesson_bundle(
             "linked_graph_hash": pack.linked_graph_hash,
             "recorded_audio_clips": recorded,
             "expected_audio_clips": expected,
+            "missing_audio_files": pack_missing_files,
         }
 
     all_approved = all(pack_approvals)
-    audio_complete = total_expected > 0 and total_recorded == total_expected
+    audio_declared_complete = total_expected > 0 and total_recorded == total_expected
+    audio_files_verified = (
+        audio_declared_complete and audio_root is not None and not missing_audio_files
+    )
     missing_assets: list[str] = []
-    if not audio_complete:
+    if missing_languages:
+        missing_assets.extend(f"language_pack:{lang}" for lang in missing_languages)
+    if not audio_declared_complete:
         missing_assets.append("audio_clips")
+    elif audio_root is None:
+        missing_assets.append("audio_files_unverified")
+    elif missing_audio_files:
+        missing_assets.append("audio_files_missing")
 
     if require_complete_assets and missing_assets:
         raise ApprovalGateError(
@@ -137,7 +172,9 @@ def export_lesson_bundle(
             (
                 f"Bundle '{graph.diagram_id}' cannot be exported as student-ready: "
                 f"missing mandatory assets {missing_assets} "
-                f"(audio {total_recorded}/{total_expected} recorded)."
+                f"(audio {total_recorded}/{total_expected} declared, "
+                f"missing_on_disk={len(missing_audio_files)}, "
+                f"missing_languages={missing_languages})."
             ),
         )
 
@@ -149,6 +186,15 @@ def export_lesson_bundle(
     else:
         release_mode = "content_approved_missing_assets"
 
+    if audio_files_verified:
+        audio_status = "complete"
+    elif audio_declared_complete and audio_root is None:
+        audio_status = "declared_unverified"
+    elif audio_declared_complete and missing_audio_files:
+        audio_status = "missing_files"
+    else:
+        audio_status = "pending_recording"
+
     manifest: dict[str, Any] = {
         "diagram_id": graph.diagram_id,
         "schema_version": graph.schema_version,
@@ -159,6 +205,7 @@ def export_lesson_bundle(
         "student_release_ready": student_release_ready,
         "is_dev_draft_only": not all_approved,
         "missing_assets": missing_assets,
+        "missing_languages": missing_languages,
         "integrity_note": (
             "Canonical SHA-256 digests prove tamper detection only — not cryptographic teacher identity."
         ),
@@ -174,9 +221,11 @@ def export_lesson_bundle(
         "graph_status": graph.structure_review.status,
         "source_image_sha256": graph.image.sha256,
         "overlapping_bbox_pairs": _count_overlapping_bboxes(graph),
-        "audio_status": "complete" if audio_complete else "pending_recording",
+        "audio_status": audio_status,
+        "audio_files_verified": audio_files_verified,
         "recorded_audio_clips": total_recorded,
         "expected_audio_clips": total_expected,
+        "missing_audio_files": missing_audio_files,
         "language_packs": pack_entries,
     }
     atomic_write_json(bundle_dir / "manifest.json", manifest)

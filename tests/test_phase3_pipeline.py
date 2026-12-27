@@ -348,17 +348,90 @@ def test_handover_export_dev_draft_and_approved_modes(tmp_path: Path) -> None:
 
     en_complete = approve_language_pack(_attach_dummy_audio(en_raw), g_app, approved_by="English Reviewer")
     ta_complete = approve_language_pack(_attach_dummy_audio(ta_raw), g_app, approved_by="Tamil Reviewer")
+
+    # P3-BUG-03: Declared audio strings WITHOUT audio_root / real files MUST NOT pass as student-ready
+    unverified_manifest = export_lesson_bundle(
+        g_app,
+        [en_complete, ta_complete],
+        tmp_path / "approved_unverified_audio",
+        allow_dev_draft=False,
+    )
+    assert unverified_manifest["release_mode"] == "content_approved_missing_assets"
+    assert unverified_manifest["audio_status"] == "declared_unverified"
+    assert unverified_manifest["audio_files_verified"] is False
+    assert unverified_manifest["student_release_ready"] is False
+    with pytest.raises(ApprovalGateError) as exc_unver:
+        export_lesson_bundle(
+            g_app,
+            [en_complete, ta_complete],
+            tmp_path / "strict_no_audio_root",
+            allow_dev_draft=False,
+            require_complete_assets=True,
+        )
+    assert exc_unver.value.code == "incomplete_release_assets"
+
+    # P3-BUG-03: Empty audio_root (files missing on disk) MUST also block student-ready export
+    empty_audio_dir = tmp_path / "empty_audio"
+    empty_audio_dir.mkdir()
+    with pytest.raises(ApprovalGateError) as exc_missing_disk:
+        export_lesson_bundle(
+            g_app,
+            [en_complete, ta_complete],
+            tmp_path / "strict_missing_files",
+            allow_dev_draft=False,
+            require_complete_assets=True,
+            audio_root=empty_audio_dir,
+        )
+    assert exc_missing_disk.value.code == "incomplete_release_assets"
+
+    # P3-BUG-04: Single-language (EN-only) bundle MUST NOT claim student_release_ready=True
+    audio_root = tmp_path / "audio_assets"
+    for pack in (en_complete, ta_complete):
+        for rel in (
+            [pack.overview.audio_file]
+            + [p.audio_file for p in pack.parts.values()]
+            + [l.audio_file for l in pack.links.values()]
+            + [q.audio_file for q in pack.quiz]
+        ):
+            assert rel is not None
+            dest = audio_root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(b"ID3dummy")
+
+    single_lang_manifest = export_lesson_bundle(
+        g_app,
+        [en_complete],
+        tmp_path / "approved_en_only",
+        allow_dev_draft=False,
+        audio_root=audio_root,
+    )
+    assert single_lang_manifest["student_release_ready"] is False
+    assert single_lang_manifest["missing_languages"] == ["ta"]
+    with pytest.raises(ApprovalGateError) as exc_lang:
+        export_lesson_bundle(
+            g_app,
+            [en_complete],
+            tmp_path / "strict_en_only",
+            allow_dev_draft=False,
+            require_complete_assets=True,
+            audio_root=audio_root,
+        )
+    assert exc_lang.value.code == "incomplete_release_assets"
+
     ready_manifest = export_lesson_bundle(
         g_app,
         [en_complete, ta_complete],
         tmp_path / "approved_complete",
         allow_dev_draft=False,
         require_complete_assets=True,
+        audio_root=audio_root,
     )
     assert ready_manifest["release_mode"] == "approved_student_ready"
     assert ready_manifest["content_approved"] is True
     assert ready_manifest["student_release_ready"] is True
+    assert ready_manifest["audio_files_verified"] is True
     assert ready_manifest["missing_assets"] == []
+    assert ready_manifest["missing_languages"] == []
     assert ready_manifest["audio_status"] == "complete"
     ready_idx = write_handover_index([ready_manifest], tmp_path / "approved_complete")
     assert ready_idx["release_mode"] == "approved_student_ready"
@@ -410,7 +483,7 @@ def test_tamil_generator_rejects_stray_foreign_scripts_and_generated_packs_are_c
                 allow_dev_draft=True,
             )
 
-    # All committed generated Tamil drafts pass the script check and have no stray 'It'
+    # All committed generated Tamil drafts pass the script check and have no stray 'It' or typos
     gen_dir = REPO_ROOT / "lessons" / "generated"
     for mod in MODULES:
         g, _ = load_and_validate_graph_file(REF_DIR / f"{mod}.graph.json")
@@ -418,4 +491,67 @@ def test_tamil_generator_rejects_stray_foreign_scripts_and_generated_packs_are_c
         ta, rep = load_and_validate_language_pack_file(gen_dir / f"{mod}.ta.json", graph=g)
         assert ta is not None and rep.valid is True
         assert _find_unexpected_tamil_chars(ta) == []
-        assert " It" not in json.dumps(ta.model_dump(mode="json"), ensure_ascii=False)
+        ta_dump = json.dumps(ta.model_dump(mode="json"), ensure_ascii=False)
+        assert " It" not in ta_dump
+        assert "மேேல" not in ta_dump
+        assert "மதிட்டைக்" not in ta_dump
+        assert "படியடியாப்" not in ta_dump
+        assert "இரத்தத்தைப் நுரையீரல்" not in ta_dump
+
+
+def test_tamil_generator_blocks_dropped_quiz_and_altered_english_term() -> None:
+    graph, _ = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
+    assert graph is not None
+    ref_en, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.en.json", graph=graph)
+    ref_ta, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.ta.json", graph=graph)
+    assert ref_en is not None and ref_ta is not None
+
+    # Give English draft 5 quiz items so dropping 1 in Tamil still has >= 4 items
+    en_five = ref_en.model_copy(deep=True)
+    extra_q = en_five.quiz[0].model_copy(deep=True)
+    extra_q.id = "q5_extra"
+    en_five.quiz.append(extra_q)
+    en_draft, _ = generate_english_lesson(
+        graph,
+        llm_caller=lambda **_: _pack_to_mock_draft_json(en_five),
+        allow_dev_draft=True,
+    )
+
+    # P3-BUG-01: Tamil drops q5_extra (4 items remain, all valid IDs) -> must fail
+    dropped_ta = json.loads(_pack_to_mock_draft_json(ref_ta))
+    with pytest.raises(ExtractionError, match="dropped quiz item"):
+        translate_english_to_tamil(
+            en_draft,
+            graph,
+            llm_caller=lambda **_: json.dumps(dropped_ta, ensure_ascii=False),
+            allow_dev_draft=True,
+        )
+
+    # P3-BUG-02: Tamil alters english_term on stimulus -> must fail
+    en_std, _ = generate_english_lesson(
+        graph,
+        llm_caller=lambda **_: _pack_to_mock_draft_json(ref_en),
+        allow_dev_draft=True,
+    )
+    bad_term_ta = json.loads(_pack_to_mock_draft_json(ref_ta))
+    bad_term_ta["parts"][0]["english_term"] = "தூண்டல்"
+    with pytest.raises(ExtractionError, match="altered english_term"):
+        translate_english_to_tamil(
+            en_std,
+            graph,
+            llm_caller=lambda **_: json.dumps(bad_term_ta, ensure_ascii=False),
+            allow_dev_draft=True,
+        )
+
+
+def test_generated_english_circulation_hints_do_not_leak_answers() -> None:
+    graph, _ = load_and_validate_graph_file(REF_DIR / "human_blood_circulation.graph.json")
+    assert graph is not None
+    gen_en, rep = load_and_validate_language_pack_file(
+        REPO_ROOT / "lessons" / "generated" / "human_blood_circulation.en.json",
+        graph=graph,
+    )
+    assert gen_en is not None and rep.valid is True
+    q_map = {q.id: q for q in gen_en.quiz}
+    assert "left chambers" not in q_map["q_twostep_heart_left"].feedback_wrong.lower()
+    assert "leads to the aorta" not in q_map["q_order_circulation"].feedback_wrong.lower()

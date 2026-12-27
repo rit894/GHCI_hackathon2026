@@ -458,9 +458,13 @@ def translate_english_to_tamil(
         raise classify_api_exception(exc) from exc
 
     draft: LessonContentDraft = _parse_json_draft(raw_json, LessonContentDraft)
-    # Enforce structural parity with the source English quiz (IDs, answers, order, revisit targets)
+    # Enforce structural parity with the source English quiz (no dropped, extra, or altered items)
     en_quiz_map = {q.id: q for q in english_pack.quiz}
+    seen_ta_qids: set[str] = set()
     for q in draft.quiz:
+        if q.id in seen_ta_qids:
+            raise ExtractionError("schema_validation_failed", f"Tamil translation duplicated quiz ID '{q.id}'.")
+        seen_ta_qids.add(q.id)
         src_q = en_quiz_map.get(q.id)
         if src_q is None:
             raise ExtractionError("schema_validation_failed", f"Tamil translation invented unknown quiz ID '{q.id}'.")
@@ -475,6 +479,23 @@ def translate_english_to_tamil(
             raise ExtractionError(
                 "schema_validation_failed",
                 f"Tamil translation altered quiz structure or answers for '{q.id}'.",
+            )
+    missing_qids = sorted(set(en_quiz_map) - seen_ta_qids)
+    if missing_qids:
+        raise ExtractionError(
+            "schema_validation_failed",
+            f"Tamil translation dropped quiz item(s): {missing_qids}.",
+        )
+    # Preserve exact English scientific terms for the English-term button in Tamil mode
+    for p in draft.parts:
+        src_part = english_pack.parts.get(p.id)
+        if src_part is not None and p.english_term.strip() != src_part.english_term.strip():
+            raise ExtractionError(
+                "schema_validation_failed",
+                (
+                    f"Tamil translation altered english_term for '{p.id}': "
+                    f"expected {src_part.english_term!r}, got {p.english_term!r}."
+                ),
             )
 
     glossary_ref = glossary_path.name if glossary else None
