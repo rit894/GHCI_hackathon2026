@@ -16,6 +16,9 @@ data/raw_scans/
 data/private/
 *.local
 
+# Local generated handover export bundles (reproducible via run_phase3.py --export-only)
+dist/
+
 # OS & editor files
 .DS_Store
 Thumbs.db

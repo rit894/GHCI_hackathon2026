@@ -92,8 +92,8 @@ class SampledPoint:
 
     tick_x: float
     image_x: float
-    image_y: float
-    math_y: float
+    image_y: float | None
+    math_y: float | None
     contrast_score: float
     confident: bool
 
@@ -258,15 +258,14 @@ def sample_plotted_line_at_x_ticks(
                 break
 
         if best_score < min_blue_contrast or not hits:
-            # No reliable stroke detected at this X tick: mark uncertain, never invent a value
-            norm_x = round(col_f / w, 4)
-            norm_y = round(grid.x_axis_y / h, 4)
+            # No reliable stroke detected at this X tick: leave image_y/math_y unset (never fabricate y_min)
+            norm_x = round(max(0.0, min(1.0, col_f / w)), 4)
             samples.append(
                 SampledPoint(
                     tick_x=tick,
                     image_x=norm_x,
-                    image_y=norm_y,
-                    math_y=y_min,
+                    image_y=None,
+                    math_y=None,
                     contrast_score=float(best_score),
                     confident=False,
                 )
@@ -436,7 +435,12 @@ def extract_math_graph_draft(
 
     effective_snap_step = snap_y_step if snap_y_step is not None else (y_spacing if snap_to_tick_spacing else None)
     points: list[MathPoint] = []
-    for idx, s in enumerate(samples):
+    point_sample_indices: list[int] = []
+    omitted_ticks: list[float] = []
+    for sample_idx, s in enumerate(samples):
+        if not s.confident or s.image_y is None or s.math_y is None:
+            omitted_ticks.append(s.tick_x)
+            continue
         val_y, _ = _maybe_snap_to_step(s.math_y, effective_snap_step, y_tol)
         clamped_y = max(y_min, min(y_max, val_y))
         was_clamped = abs(clamped_y - val_y) > y_tol
@@ -446,29 +450,34 @@ def extract_math_graph_draft(
         x2 = round(min(1.0, s.image_x + 0.025), 4)
         y2 = round(min(1.0, s.image_y + 0.025), 4)
         bbox = [x1, y1, x2, y2] if (x2 > x1 and y2 > y1) else None
-        needs_attn = (not s.confident) or (metadata.confidence < 0.80) or was_clamped
+        needs_attn = (metadata.confidence < 0.80) or was_clamped
         note = None
-        if not s.confident:
-            note = f"Weak plotted-line signal at x={s.tick_x} (contrast={s.contrast_score:.0f}); verify manually."
-        elif was_clamped:
+        if was_clamped:
             note = f"Detected Y value at x={s.tick_x} was clamped to axis bound {val_y}; verify manually."
         points.append(
             MathPoint(
-                id=f"p{idx}",
+                id=f"p{len(points)}",
                 image_x=s.image_x,
                 image_y=s.image_y,
                 bbox=bbox,
                 math_x=s.tick_x,
                 math_y=val_y,
-                confidence=round(grid.confidence if s.confident else 0.35, 3),
+                confidence=round(grid.confidence, 3),
                 needs_attention=needs_attn,
                 uncertainty_note=note,
             )
+        )
+        point_sample_indices.append(sample_idx)
+
+    if not points:
+        raise ValueError(
+            "Could not detect plotted line stroke at any X tick; annotate points manually."
         )
 
     segments: list[MathSegment] = []
     for idx in range(len(points) - 1):
         p1, p2 = points[idx], points[idx + 1]
+        spans_missing_tick = (point_sample_indices[idx + 1] - point_sample_indices[idx]) > 1
         segments.append(
             MathSegment(
                 id=f"s{idx + 1}",
@@ -481,8 +490,19 @@ def extract_math_graph_draft(
                     else None
                 ),
                 confidence=min(p1.confidence or 0.0, p2.confidence or 0.0),
-                needs_attention=p1.needs_attention or p2.needs_attention,
+                needs_attention=p1.needs_attention or p2.needs_attention or spans_missing_tick,
+                uncertainty_note=(
+                    f"Undetected X tick(s) between x={p1.math_x:g} and x={p2.math_x:g}; verify segment manually."
+                    if spans_missing_tick
+                    else None
+                ),
             )
+        )
+
+    review_notes = "CV + deterministic linear calibration draft awaiting mandatory human verification."
+    if omitted_ticks:
+        review_notes += (
+            f" Omitted undetected tick(s) (no value fabricated): {omitted_ticks}."
         )
 
     graph = DiagramGraph(
@@ -557,7 +577,7 @@ def extract_math_graph_draft(
             status="draft",
             reviewer_name=None,
             reviewed_at=None,
-            notes="CV + deterministic linear calibration draft awaiting mandatory human verification.",
+            notes=review_notes,
             content_hash="",
         ),
     )
