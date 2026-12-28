@@ -1,6 +1,6 @@
 :root {
-  --font-sans: 'Atkinson Hyperlegible', 'Noto Sans Tamil', 'Nirmala UI', 'Latha', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'Atkinson Hyperlegible', 'Mukta Malar', 'Nirmala UI', 'Latha', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Mukta Malar', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Day Paper AAA High-Contrast Palette */
   --bg-page: hsl(40, 33%, 96%);

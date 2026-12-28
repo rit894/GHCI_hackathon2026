@@ -7,9 +7,9 @@ with sync_playwright() as p:
  t.set_default_timeout(4500)
  t.on('pageerror',lambda e:print('ERROR',e))
  t.add_init_script('window.pulses=[];navigator.vibrate=ms=>{pulses.push(ms);return true}')
- t.goto('http://127.0.0.1:5173')
  ext_fonts=[]
  t.on('request',lambda req:ext_fonts.append(req.url) if 'fonts.googleapis.com' in req.url or 'fonts.gstatic.com' in req.url else None)
+ t.goto('http://127.0.0.1:5173')
  t.click('#btn-lang-en')
  t.wait_for_selector('#btn-open-module-position_time_graph')
  assert t.locator('[id^=btn-open-module]').count()==3
@@ -71,6 +71,14 @@ createRoot(document.getElementById('root')!).render(<><Access lang="en"/><Clip l
  assert not t.locator('.dw-access input').count()
  c.set_offline(True)
  t.reload()
+ t.wait_for_selector('#btn-lang-ta')
+ assert 'Mukta Malar' in t.locator('#btn-lang-ta').evaluate('(el) => getComputedStyle(el).fontFamily')
+ for weight in [400, 600, 700]:
+  assert t.evaluate("""async weight => {
+    const faces = await document.fonts.load(weight + ' 24px "Mukta Malar"', 'தமிழ் வரைபடம்');
+    return faces.some(face => face.status === 'loaded' && Number(face.weight) === weight);
+  }""", weight), f'Missing offline Tamil font weight {weight}'
+ print('offline Mukta Malar 400, 600 and 700 ok')
  t.click('#btn-lang-en')
  t.get_by_text('App saved.',exact=False).wait_for()
  print('offline reload ok')

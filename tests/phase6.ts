@@ -48,7 +48,12 @@ const distIndex = readFileSync('dist/index.html', 'utf8');
 assert.ok(!indexSrc.includes('fonts.googleapis.com') && !indexSrc.includes('fonts.gstatic.com'), 'index.html must not depend on external Google Fonts');
 assert.ok(!distIndex.includes('fonts.googleapis.com') && !distIndex.includes('fonts.gstatic.com'), 'dist/index.html must not depend on external Google Fonts');
 const fontEntries = m.files.filter((f: { url: string }) => f.url.endsWith('.woff2'));
-assert.ok(fontEntries.some((f: { url: string }) => f.url.includes('noto-sans-tamil')), 'Offline manifest must cache bundled Tamil .woff2 fonts');
+for (const weight of [400, 600, 700]) {
+  assert.ok(
+    fontEntries.some((f: { url: string }) => f.url.includes(`mukta-malar-tamil-${weight}-normal`)),
+    `Offline manifest must include Mukta Malar Tamil weight ${weight}`,
+  );
+}
 assert.ok(fontEntries.some((f: { url: string }) => f.url.includes('atkinson-hyperlegible')), 'Offline manifest must cache bundled Latin .woff2 fonts');
 const prodJs = m.files.filter((f: { url: string }) => f.url.endsWith('.js')).map((f: { url: string }) => readFileSync('dist' + f.url, 'utf8')).join('');
 assert.ok(!prodJs.includes('Preview vibration') && !prodJs.includes('navigator.vibrate'), 'Optional haptics must stay stripped from default production build');
