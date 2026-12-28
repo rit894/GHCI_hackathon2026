@@ -8,6 +8,8 @@ with sync_playwright() as p:
  t.on('pageerror',lambda e:print('ERROR',e))
  t.add_init_script('window.pulses=[];navigator.vibrate=ms=>{pulses.push(ms);return true}')
  t.goto('http://127.0.0.1:5173')
+ ext_fonts=[]
+ t.on('request',lambda req:ext_fonts.append(req.url) if 'fonts.googleapis.com' in req.url or 'fonts.gstatic.com' in req.url else None)
  t.click('#btn-lang-en')
  t.wait_for_selector('#btn-open-module-position_time_graph')
  assert t.locator('[id^=btn-open-module]').count()==3
@@ -17,9 +19,10 @@ with sync_playwright() as p:
   assert t.input_value('.dw-access select')==s
  t.click('#btn-lang-en')
  assert not t.is_checked('.dw-access input')
- t.check('.dw-access input')
+ # Verify Preview vibration works BEFORE opting in (TalkBack-aware haptic requirement).
  t.get_by_text('Preview vibration').click()
  assert t.evaluate('pulses')==[35]
+ t.check('.dw-access input')
  t.click('#btn-open-module-position_time_graph')
  t.click('#btn-overview-point-p3')
  t.click('#btn-speak-math-coords')
@@ -57,6 +60,9 @@ createRoot(document.getElementById('root')!).render(<><Access lang="en"/><Clip l
   t.get_by_role('button',name='Play B',exact=True).click()
   t.wait_for_function('document.querySelectorAll("audio")[1].currentTime>0')
   assert t.evaluate('document.querySelector("audio").paused')
+  # External pause (OS/headset/TalkBack focus loss) must reset button label back to Play.
+  t.evaluate('document.querySelectorAll("audio")[1].pause()')
+  t.get_by_role('button',name='Play B',exact=True).wait_for()
   print('playback ok')
  t.unroute_all()
  t.goto('http://127.0.0.1:4173')
@@ -73,3 +79,6 @@ createRoot(document.getElementById('root')!).render(<><Access lang="en"/><Clip l
  t.click('#btn-lang-en')
  t.get_by_text('Offline files could not be verified').wait_for()
  print('missing cached file detected')
+ assert not ext_fonts, f'Unexpected external font requests: {ext_fonts}'
+ print('zero external font requests ok')
+ b.close()

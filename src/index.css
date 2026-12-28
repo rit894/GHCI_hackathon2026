@@ -1,5 +1,5 @@
 :root {
-  --font-sans: 'Atkinson Hyperlegible', 'Noto Sans Tamil', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible', 'Noto Sans Tamil', 'Nirmala UI', 'Latha', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Day Paper AAA High-Contrast Palette */
