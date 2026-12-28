@@ -9,7 +9,7 @@ import {
   copyFileSync,
   statSync,
 } from 'node:fs';
-import { dirname, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { loadAndVerifyLessonPackage } from '../src/lib/lessonLoader.ts';
 
 const hash = (data: Buffer | string) =>
@@ -51,9 +51,12 @@ for (const id of [
       const file = item.audio_file;
       if (!file || !existsSync(resolve(root, file))) continue;
       const src = realpathSync(resolve(root, file));
-      if (!src.startsWith(realpathSync(root) + sep))
+      const realRoot = realpathSync(root);
+      const rel = relative(realRoot, src);
+      if (!rel || rel.startsWith('..') || isAbsolute(rel))
         throw Error('Invalid audio source');
-      if (!statSync(src).size) continue;
+      const stats = statSync(src);
+      if (!stats.isFile() || !stats.size) continue;
       const dest = 'dist/clips/' + file;
       mkdirSync(dirname(dest), { recursive: true });
       copyFileSync(src, dest);

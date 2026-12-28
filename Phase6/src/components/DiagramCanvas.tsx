@@ -78,7 +78,10 @@ export function DiagramCanvas({
     const updateSizes = () => {
       const rect = el.getBoundingClientRect();
       // CSS magnification must never alter the source coordinate system.
-      const scale = getComputedStyle(el).transform === 'none' ? 1 : 2;
+      const transform = getComputedStyle(el).transform;
+      const matrixMatch = /^matrix\(([^,]+),/.exec(transform);
+      const parsedScale = matrixMatch ? Number(matrixMatch[1]) : 1;
+      const scale = Number.isFinite(parsedScale) && parsedScale > 0 ? parsedScale : 1;
       if (rect.width > 0 && rect.height > 0) {
         setStageSize({ width: rect.width / scale, height: rect.height / scale });
       }

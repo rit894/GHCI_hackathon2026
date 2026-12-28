@@ -35,4 +35,12 @@ assert.equal(
 assert.ok(readFileSync('dist/sw.js', 'utf8').includes(hash(path)));
 assert.ok(m.files.some((f: { url: string }) => f.url === '/index.html'));
 for (const f of m.files) assert.equal(hash('dist' + f.url), f.sha256);
+assert.equal(speak('1 s, -1 m, 0 s, 1.5 m/s', 'en'), '1 second, -1 metre, 0 seconds, 1.5 metres per second');
+const accessSrc = readFileSync('src/components/Access.tsx', 'utf8');
+assert.ok(accessSrc.includes('onPause='), 'Clip must sync external audio pause events');
+assert.ok(!accessSrc.includes('disabled={!haptic}'), 'Preview vibration must remain usable before enabling');
+const wsSrc = readFileSync('src/components/LessonWorkspace.tsx', 'utf8');
+assert.ok(!wsSrc.includes("label={linkText?.label ?? ''}"), 'Link Clip labels must disambiguate endpoints');
+const workerSrc = readFileSync('scripts/worker.js', 'utf8');
+assert.ok(workerSrc.includes('caches.delete(name)'), 'Failed SW install must clean up partial cache');
 console.log('Phase 6 checks passed');

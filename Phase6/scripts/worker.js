@@ -28,7 +28,14 @@ async function verify(install) {
   for (const f of data.files) await load(f.url, f.sha256);
   return data.complete ? 'ready' : 'partial';
 }
-self.addEventListener('install', (event) => event.waitUntil(verify(true)));
+self.addEventListener('install', (event) =>
+  event.waitUntil(
+    verify(true).catch(async (err) => {
+      await caches.delete(name);
+      throw err;
+    }),
+  ),
+);
 self.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {

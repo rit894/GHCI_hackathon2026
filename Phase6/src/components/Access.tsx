@@ -73,6 +73,12 @@ export function Clip({
         ref={ref}
         preload="none"
         src={'/clips/' + file}
+        onPause={(e) => {
+          if (current === e.currentTarget && !e.currentTarget.ended) {
+            current = null;
+            notify();
+          }
+        }}
         onEnded={(e) => {
           if (current === e.currentTarget) stop();
         }}
@@ -165,6 +171,12 @@ export function Access({ lang }: { lang: string }) {
     return () => stop();
   }, [lang]);
   useEffect(() => {
+    enabled = haptic;
+    return () => {
+      enabled = false;
+    };
+  }, [haptic]);
+  useEffect(() => {
     if (!gate || !haptic) return;
     function activate(e: MouseEvent) {
       if (
@@ -191,16 +203,17 @@ export function Access({ lang }: { lang: string }) {
             speed = rate(e.target.value);
             setValue(speed);
             if (current) current.playbackRate = speed;
-            setMessage(
-              (ta ? 'ஒலிப்பதிவு வேகம் ' : 'Recording speed ') + speed + '×',
-            );
+            const speedMsg =
+              (ta ? 'ஒலிப்பதிவு வேகம் ' : 'Recording speed ') + speed + '×';
+            setMessage(speedMsg);
             try {
               localStorage.setItem('dw-speed', String(speed));
             } catch {
               setMessage(
-                ta
-                  ? 'வேகத்தைச் சேமிக்க முடியவில்லை'
-                  : 'Speed changed for this visit only',
+                speedMsg +
+                  (ta
+                    ? ' (இந்தப் பார்வைக்கு மட்டும் சேமிக்கப்பட்டது)'
+                    : ' (saved for this visit only)'),
               );
             }
           }}
@@ -231,10 +244,9 @@ export function Access({ lang }: { lang: string }) {
             <button
               type="button"
               className="btn"
-              disabled={!haptic}
               onClick={() => {
                 setMessage(
-                  pulse(haptic, Date.now(), (ms) => navigator.vibrate(ms))
+                  pulse(true, Date.now(), (ms) => navigator.vibrate(ms))
                     ? ta
                       ? 'அதிர்வு கோரப்பட்டது'
                       : 'Vibration requested'

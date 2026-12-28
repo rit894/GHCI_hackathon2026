@@ -1122,7 +1122,11 @@ export function LessonWorkspace({
                                       {linkText?.explanation}
                                     </span>
                                   </button>
-                                  <Clip file={linkText?.audio_file} lang={lang} label={linkText?.label ?? ''}/>
+                                  <Clip
+                                    file={linkText?.audio_file}
+                                    lang={lang}
+                                    label={`${linkText?.label ?? link.id} → ${targetPart?.label ?? link.to_part_id}`}
+                                  />
                                 </li>
                               );
                             })}
@@ -1167,7 +1171,11 @@ export function LessonWorkspace({
                                       {linkText?.explanation}
                                     </span>
                                   </button>
-                                  <Clip file={linkText?.audio_file} lang={lang} label={linkText?.label ?? ''}/>
+                                  <Clip
+                                    file={linkText?.audio_file}
+                                    lang={lang}
+                                    label={`${sourcePart?.label ?? link.from_part_id} (${linkText?.label ?? link.id})`}
+                                  />
                                 </li>
                               );
                             })}
@@ -1219,7 +1227,11 @@ export function LessonWorkspace({
                                           {segText?.explanation}
                                         </span>
                                       </button>
-                                      <Clip file={segText?.audio_file} lang={lang} label={segText?.label ?? ''}/>
+                                      <Clip
+                                        file={segText?.audio_file}
+                                        lang={lang}
+                                        label={`${segText?.label ?? seg.id} → ${nextPt?.label ?? seg.to_point_id}`}
+                                      />
                                     </li>
                                   );
                                 })}
@@ -1266,7 +1278,11 @@ export function LessonWorkspace({
                                           {segText?.explanation}
                                         </span>
                                       </button>
-                                      <Clip file={segText?.audio_file} lang={lang} label={segText?.label ?? ''}/>
+                                      <Clip
+                                        file={segText?.audio_file}
+                                        lang={lang}
+                                        label={`${prevPt?.label ?? seg.from_point_id} (${segText?.label ?? seg.id})`}
+                                      />
                                     </li>
                                   );
                                 })}
