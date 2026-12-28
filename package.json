@@ -6,12 +6,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/offline.ts",
     "preview": "vite preview",
     "test:hash": "node tests/verify_hash_interop.ts",
     "test:phase4": "node tests/verify_phase4_loader.ts",
     "test:boundaries": "node tests/verify_lesson_boundaries.ts",
-    "test:phase5": "node tests/verify_phase5_learning.ts"
+    "test:phase5": "node tests/verify_phase5_learning.ts",
+    "test:prod": "node tests/verify_production_catalog.ts",
+    "test:phase6": "node tests/phase6.ts",
+    "build:release": "tsc -b && vite build && node scripts/offline.ts --release"
   },
   "dependencies": {
     "react": "^19.3.1",

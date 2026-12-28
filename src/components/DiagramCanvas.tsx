@@ -1,3 +1,4 @@
+import {zoomOrigin} from '../lib/access.ts';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import {
@@ -76,17 +77,22 @@ export function DiagramCanvas({
 
     const updateSizes = () => {
       const rect = el.getBoundingClientRect();
+      // CSS magnification must never alter the source coordinate system.
+      const transform = getComputedStyle(el).transform;
+      const matrixMatch = /^matrix\(([^,]+),/.exec(transform);
+      const parsedScale = matrixMatch ? Number(matrixMatch[1]) : 1;
+      const scale = Number.isFinite(parsedScale) && parsedScale > 0 ? parsedScale : 1;
       if (rect.width > 0 && rect.height > 0) {
-        setStageSize({ width: rect.width, height: rect.height });
+        setStageSize({ width: rect.width / scale, height: rect.height / scale });
       }
       if (imgRef.current && hasRealImage) {
         const imgRect = imgRef.current.getBoundingClientRect();
         if (imgRect.width > 0 && imgRect.height > 0) {
           setMeasuredImgRect({
-            offsetX: imgRect.left - rect.left,
-            offsetY: imgRect.top - rect.top,
-            renderedWidth: imgRect.width,
-            renderedHeight: imgRect.height,
+            offsetX: (imgRect.left - rect.left) / scale,
+            offsetY: (imgRect.top - rect.top) / scale,
+            renderedWidth: imgRect.width / scale,
+            renderedHeight: imgRect.height / scale,
           });
         }
       }
@@ -284,6 +290,9 @@ export function DiagramCanvas({
     ];
   }, [activeItemId, coordMode, lesson, sortedBoxes, srcHeight, srcWidth, viewport]);
 
+  const [zoom,setZoom]=useState(false);
+  const region=activeSpotlights[0];
+  useEffect(()=>setZoom(false),[lesson.diagramId,activeItemId]);
   const dimAlpha = activeItemId ? DIM_OPACITY[focusDim] : 0;
 
   return (
@@ -325,11 +334,16 @@ export function DiagramCanvas({
         ))}
       </div>
 
+      {region && <button className="btn" type="button" aria-pressed={zoom}
+        onClick={()=>setZoom(v=>!v)}>
+        {lesson.language==='ta'?'தேர்ந்த பகுதியைப் பெரிதாக்கு':'Zoom selected region'} 2×
+      </button>}
+      <div style={{overflow:'hidden'}}>
       {/* Aspect-ratio-locked responsive coordinate stage */}
       <div
         ref={stageRef}
         className="canvas-stage-wrapper"
-        style={{ aspectRatio: `${aspectRatio}` }}
+        style={{ transform:zoom && region?'scale(2)':undefined, transformOrigin:region?zoomOrigin(region):undefined, aspectRatio: `${aspectRatio}` }}
       >
         {/* Optional local NCERT crop if placed in public/diagrams/<filename> */}
         {localDiagramUrl && (
@@ -859,7 +873,7 @@ export function DiagramCanvas({
                   top: `${box.top}px`,
                   width: `${box.width}px`,
                   height: `${box.height}px`,
-                  zIndex: index + 2,
+                  zIndex: isSelected ? sortedBoxes.length + 3 : index + 2,
                 }}
               />
             );
@@ -867,6 +881,7 @@ export function DiagramCanvas({
         </div>
       </div>
 
+      </div>
       {!hasRealImage && (
         <p className="module-meta" style={{ marginTop: '0.65rem' }}>
           {ui.schematicNotice}

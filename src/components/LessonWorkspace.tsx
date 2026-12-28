@@ -1,3 +1,5 @@
+import {Clip} from './Access.tsx';
+import {speak} from '../lib/access.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import {
@@ -298,7 +300,7 @@ export function LessonWorkspace({
     <div>
       {/* Polite TalkBack Live Region */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {liveAnnouncement}
+        {speak(liveAnnouncement,lang)}
       </div>
 
       {/* Persistent Safe Navigation Bar: All Modules, Back, Overview, Quiz */}
@@ -489,6 +491,7 @@ export function LessonWorkspace({
               <p className="explanation-text" lang={lang}>
                 {lesson.pack.overview.summary}
               </p>
+              <Clip file={lesson.pack.overview?.audio_file} lang={lang} label={lesson.pack.overview?.title ?? ''}/>
               <p style={{ fontWeight: 700 }} lang={lang}>
                 {lesson.pack.overview.part_count_text}
               </p>
@@ -500,7 +503,7 @@ export function LessonWorkspace({
               <div className="action-row" style={{ marginTop: '1.1rem' }}>
                 {routeIds.length > 0 && (
                   <button
-                    id="btn-start-guided-route"
+                    data-feedback="" id="btn-start-guided-route"
                     type="button"
                     className="btn btn-primary"
                     onClick={() => {
@@ -805,7 +808,7 @@ export function LessonWorkspace({
                                 ← {ui.prevPointBtn}
                               </button>
                               <button
-                                id="btn-next-math-point"
+                                data-feedback="" id="btn-next-math-point"
                                 type="button"
                                 className="btn btn-primary btn-compact"
                                 disabled={
@@ -921,6 +924,7 @@ export function LessonWorkspace({
                     <p className="explanation-text" lang={lang}>
                       {itemText.explanation}
                     </p>
+                    <Clip file={itemText?.audio_file} lang={lang} label={itemText?.label ?? ''}/>
 
                     {/* Helper Actions: English Scientific/Math Term (in Tamil mode) & Where Am I? */}
                     <div className="action-row">
@@ -1061,7 +1065,7 @@ export function LessonWorkspace({
                               {(currentRouteIndex < routeIds.length - 1 ||
                                 isCycleRoute) && (
                                 <button
-                                  id="btn-guided-next"
+                                  data-feedback="" id="btn-guided-next"
                                   type="button"
                                   className="btn btn-primary"
                                   onClick={handleGuidedNext}
@@ -1118,6 +1122,11 @@ export function LessonWorkspace({
                                       {linkText?.explanation}
                                     </span>
                                   </button>
+                                  <Clip
+                                    file={linkText?.audio_file}
+                                    lang={lang}
+                                    label={`${linkText?.label ?? link.id} → ${targetPart?.label ?? link.to_part_id}`}
+                                  />
                                 </li>
                               );
                             })}
@@ -1162,6 +1171,11 @@ export function LessonWorkspace({
                                       {linkText?.explanation}
                                     </span>
                                   </button>
+                                  <Clip
+                                    file={linkText?.audio_file}
+                                    lang={lang}
+                                    label={`${sourcePart?.label ?? link.from_part_id} (${linkText?.label ?? link.id})`}
+                                  />
                                 </li>
                               );
                             })}
@@ -1213,6 +1227,11 @@ export function LessonWorkspace({
                                           {segText?.explanation}
                                         </span>
                                       </button>
+                                      <Clip
+                                        file={segText?.audio_file}
+                                        lang={lang}
+                                        label={`${segText?.label ?? seg.id} → ${nextPt?.label ?? seg.to_point_id}`}
+                                      />
                                     </li>
                                   );
                                 })}
@@ -1259,6 +1278,11 @@ export function LessonWorkspace({
                                           {segText?.explanation}
                                         </span>
                                       </button>
+                                      <Clip
+                                        file={segText?.audio_file}
+                                        lang={lang}
+                                        label={`${prevPt?.label ?? seg.from_point_id} (${segText?.label ?? seg.id})`}
+                                      />
                                     </li>
                                   );
                                 })}

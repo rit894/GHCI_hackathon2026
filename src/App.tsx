@@ -1,3 +1,4 @@
+import {Access} from './components/Access.tsx';
 import { useEffect, useState } from 'react';
 import {
   AccessibilityToolbar,
@@ -95,6 +96,7 @@ export function App() {
         ui={ui}
       />
 
+      <Access lang={language}/>
       <main id="main-app-content" className="main-content">
         {activeEntry && activeEntry.result.ok ? (
           <LessonWorkspace

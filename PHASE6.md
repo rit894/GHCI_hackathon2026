@@ -1,6 +1,6 @@
 # Diagram Walkthrough • Phase 6 handoff
 
-This independent implementation starts from rit894/GHCI_hackathon2026 main at 8e20dfdd05ef44df20f2ceba58c786d2665bed50. It does not include the unpublished Antigravity workspace. Keep that copy separate. The project README describes earlier milestones.
+Phase 6 is integrated into the root application based on divendraa/phases-4-6 at 32f6791. Run every command from the repository root. The original README describes earlier milestones.
 
 ## Run the development preview
 
@@ -49,7 +49,3 @@ This test uses synthetic silent WAV files and a simulated vibration API. It chec
 2. Supply the recorded audio under lessons/audio or set AUDIO_ROOT. A relative audio_file of ta/example.wav resolves to lessons/audio/ta/example.wav. Follow the existing schema. Never put private recordings or scans in public. Only approved references are copied by scripts/offline.ts to dist/clips. Missing paths leave controls unavailable. The current snapshot has no approved packs. The Phase 3 guide estimates 130 recordings.
 3. Run npm run build:release and deploy dist only on success. The check fails for missing approvals or recordings. It checks file presence and nonzero size, not speech quality. Re-run the test suites after a release build. Verify the manifest and wait for the all-lessons-saved status. A plain build is for integration previews.
 4. On Android with TalkBack, test both languages, focus order, spoken units, all four rates, all three modules, quizzes, table navigation, zoom and offline restart in airplane mode. Check real recordings for accuracy, seeking and pronunciation. Keep VITE_HAPTICS unset for release unless device and learner testing supports enabling it. Vibration starts off and requires explicit opt-in. Physical-device testing remains pending.
-
-## Merge safely
-
-The standalone patch targets the baseline above. Use either the full ZIP or the patch. From a clean checkout of that baseline on a new branch, run git apply --check with the patch path, then git apply with the same path. Compare unpublished work separately before merging. No GitHub branch was changed.

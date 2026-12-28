@@ -1,9 +1,0 @@
-pydantic>=2.10.0
-google-genai>=1.0.0
-# Security note (2026-12-27): GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, Pillow <= 13.0.0)
-# has no patched release on PyPI yet (first_patched_version=null; latest=13.0.0).
-# Reachability mitigation: PIL.ImageMath is never imported/called anywhere in this repo,
-# and pipeline/image_prep.py restricts inputs to PNG/JPEG/WEBP with 10 MB / 25 MP caps.
-pillow>=11.0.0
-python-dotenv>=1.0.1
-pytest>=8.3.0

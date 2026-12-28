@@ -1,3 +1,4 @@
+import {Clip} from './Access.tsx';
 import { useEffect, useRef } from 'react';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import {
@@ -420,6 +421,7 @@ export function QuizPanel({
       >
         {question.prompt}
       </h1>
+      <Clip file={question.audio_file} label={question.prompt} lang={lang}/>
 
       {/* Multiple-Choice Question (direct / two_step / reverse) */}
       {!isOrdering ? (

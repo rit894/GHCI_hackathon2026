@@ -873,3 +873,15 @@ button {
     scroll-behavior: auto !important;
   }
 }
+
+.dw-access {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+  padding: .75rem 4%;
+  border-bottom: 1px solid currentColor;
+}
+.dw-access select { min-height: 48px; color: inherit; background: var(--bg-surface); }
+.dw-access input { width: 1.4rem; height: 1.4rem; vertical-align: middle; }
+.canvas-overlay-box[data-selected='true'] { pointer-events: none; }
