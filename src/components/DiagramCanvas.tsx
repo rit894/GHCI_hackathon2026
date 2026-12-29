@@ -296,7 +296,7 @@ export function DiagramCanvas({
   const dimAlpha = activeItemId ? DIM_OPACITY[focusDim] : 0;
 
   return (
-    <aside className="panel-card" aria-label={ui.visualStageHeading}>
+    <aside className="panel-card canvas-panel" aria-label={ui.visualStageHeading}>
       <div
         style={{
           display: 'flex',
@@ -304,7 +304,7 @@ export function DiagramCanvas({
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '0.5rem',
-          marginBottom: '0.75rem',
+          marginBottom: '0.7rem',
         }}
       >
         <h2 className="section-heading" style={{ margin: 0 }}>
@@ -312,33 +312,43 @@ export function DiagramCanvas({
         </h2>
       </div>
 
-      {/* Focus Mode Dimming Selector (P1) */}
-      <div
-        className="control-group"
-        role="group"
-        aria-label={ui.focusDimLabel}
-        style={{ marginBottom: '0.8rem', flexWrap: 'wrap' }}
-      >
-        <span className="control-group-label">{ui.focusDimLabel}</span>
-        {(['off', 'low', 'medium', 'high'] as const).map((lvl) => (
-          <button
-            key={lvl}
-            id={`btn-dim-${lvl}`}
-            type="button"
-            className="btn-chip"
-            aria-pressed={focusDim === lvl}
-            onClick={() => onFocusDimChange(lvl)}
-          >
-            {ui.dimLabels[lvl]}
-          </button>
-        ))}
-      </div>
+      {/* Focus Mode Dimming Selector & Region Zoom */}
+      <div className="canvas-toolbar">
+        <div
+          className="control-group"
+          role="group"
+          aria-label={ui.focusDimLabel}
+        >
+          <span className="control-group-label">{ui.focusDimLabel}</span>
+          {(['off', 'low', 'medium', 'high'] as const).map((lvl) => (
+            <button
+              key={lvl}
+              id={`btn-dim-${lvl}`}
+              type="button"
+              className="btn-chip"
+              aria-pressed={focusDim === lvl}
+              onClick={() => onFocusDimChange(lvl)}
+            >
+              {ui.dimLabels[lvl]}
+            </button>
+          ))}
+        </div>
 
-      {region && <button className="btn" type="button" aria-pressed={zoom}
-        onClick={()=>setZoom(v=>!v)}>
-        {lesson.language==='ta'?'தேர்ந்த பகுதியைப் பெரிதாக்கு':'Zoom selected region'} 2×
-      </button>}
-      <div style={{overflow:'hidden'}}>
+        {region && (
+          <button
+            className="btn btn-compact"
+            type="button"
+            aria-pressed={zoom}
+            onClick={() => setZoom((v) => !v)}
+          >
+            {lesson.language === 'ta'
+              ? 'தேர்ந்த பகுதியைப் பெரிதாக்கு'
+              : 'Zoom selected region'}{' '}
+            2×
+          </button>
+        )}
+      </div>
+      <div style={{ overflow: 'hidden', borderRadius: 'var(--radius-md)' }}>
       {/* Aspect-ratio-locked responsive coordinate stage */}
       <div
         ref={stageRef}
@@ -518,13 +528,17 @@ export function DiagramCanvas({
                     <text
                       x={pt.renderedX + dx}
                       y={Math.min(
-                        stageSize.height - 6,
-                        Math.max(14, pt.renderedY + dy)
+                        stageSize.height - 10,
+                        Math.max(15, pt.renderedY + dy)
                       )}
                       textAnchor={anchor}
                       fontSize="11"
                       fontWeight="700"
                       fill="var(--text-primary)"
+                      stroke="var(--canvas-bg)"
+                      strokeWidth="3.5"
+                      strokeLinejoin="round"
+                      style={{ paintOrder: 'stroke' }}
                     >
                       {shortLabel}
                     </text>

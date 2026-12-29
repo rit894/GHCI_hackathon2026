@@ -31,7 +31,10 @@ import {
 
 interface LessonWorkspaceProps {
   lesson: LoadedLessonPackage;
+  initialItemId?: string | null;
   onExitToLessonList: () => void;
+  onVisitItem?: (itemId: string | null, totalStops: number) => void;
+  onQuizComplete?: (resolvedCount: number, firstTryCount: number, totalQuestions: number) => void;
   focusDim: FocusDimLevel;
   onFocusDimChange: (level: FocusDimLevel) => void;
   ui: UiStrings;
@@ -46,7 +49,10 @@ interface ActiveRevisionContext {
 
 export function LessonWorkspace({
   lesson,
+  initialItemId = null,
   onExitToLessonList,
+  onVisitItem,
+  onQuizComplete,
   focusDim,
   onFocusDimChange,
   ui,
@@ -55,7 +61,9 @@ export function LessonWorkspace({
 
   const [workspaceView, setWorkspaceView] = useState<'explore' | 'quiz'>('explore');
   // null = Lesson Overview screen; string = active part / axis / point ID
-  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [activeItemId, setActiveItemId] = useState<string | null>(() =>
+    initialItemId && initialItemId in lesson.pack.parts ? initialItemId : null
+  );
   const [historyStack, setHistoryStack] = useState<string[]>([]);
   const [lastGuidedRouteId, setLastGuidedRouteId] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -119,6 +127,7 @@ export function LessonWorkspace({
     );
     setActiveItemId(targetId);
     setEnglishTermBanner(null);
+    onVisitItem?.(targetId, getAllNavigableIds(lesson.graph, lesson.pack).length);
 
     if (customAnnouncement) {
       setLiveAnnouncement(customAnnouncement);
@@ -461,6 +470,7 @@ export function LessonWorkspace({
               session={quizSession}
               onSessionChange={setQuizSession}
               onReviseTarget={handleReviseFromQuiz}
+              onQuizComplete={onQuizComplete}
               onExitQuiz={() => {
                 setWorkspaceView('explore');
                 setLiveAnnouncement(
@@ -683,21 +693,41 @@ export function LessonWorkspace({
               return (
                 <>
                   <section className="panel-card" aria-labelledby="active-item-heading">
-                    <div className="badge-row" style={{ marginBottom: '0.5rem' }}>
-                      {currentRouteIndex >= 0 ? (
-                        <span className="badge">
-                          {ui.guidedStepHeading}: {currentRouteIndex + 1} /{' '}
-                          {routeIds.length}
-                        </span>
-                      ) : (
-                        <span className="badge badge-warn">{ui.offRouteBadge}</span>
-                      )}
+                    <div className="step-progress-strip">
+                      <div className="badge-row">
+                        {currentRouteIndex >= 0 ? (
+                          <span className="badge badge-ok">
+                            {ui.guidedStepHeading} {currentRouteIndex + 1} /{' '}
+                            {routeIds.length}
+                          </span>
+                        ) : (
+                          <span className="badge badge-warn">{ui.offRouteBadge}</span>
+                        )}
 
-                      {mathPointOrderIndex >= 0 && (
-                        <span className="badge">
-                          {ui.pointStepBadge}: {mathPointOrderIndex + 1} /{' '}
-                          {orderedMathPointIds.length}
-                        </span>
+                        {mathPointOrderIndex >= 0 && (
+                          <span className="badge">
+                            {ui.pointStepBadge}: {mathPointOrderIndex + 1} /{' '}
+                            {orderedMathPointIds.length}
+                          </span>
+                        )}
+                      </div>
+
+                      {currentRouteIndex >= 0 && routeIds.length > 0 && (
+                        <div
+                          className="progress-track"
+                          role="progressbar"
+                          aria-valuenow={currentRouteIndex + 1}
+                          aria-valuemin={1}
+                          aria-valuemax={routeIds.length}
+                          aria-label={`${ui.guidedStepHeading} ${currentRouteIndex + 1} / ${routeIds.length}`}
+                        >
+                          <div
+                            className="progress-fill"
+                            style={{
+                              width: `${Math.round(((currentRouteIndex + 1) / routeIds.length) * 100)}%`,
+                            }}
+                          />
+                        </div>
                       )}
                     </div>
 
@@ -711,16 +741,9 @@ export function LessonWorkspace({
                       {itemText.label}
                     </h1>
 
-                    {/* Math Verified Coordinates Card (invariant across image resize) */}
+                    {/* Math Verified Coordinates Callout (invariant across image resize) */}
                     {isMath && mathConnections.point && mathSpec && (
-                      <div
-                        className="panel-card"
-                        style={{
-                          margin: '0.8rem 0',
-                          padding: '0.9rem 1rem',
-                          background: 'var(--bg-subtle)',
-                        }}
-                      >
+                      <div className="inline-callout">
                         <div
                           style={{
                             display: 'flex',
@@ -828,16 +851,9 @@ export function LessonWorkspace({
                       </div>
                     )}
 
-                    {/* Math Axis Specification Card */}
+                    {/* Math Axis Specification Callout */}
                     {isAxis && mathSpec && (
-                      <div
-                        className="panel-card"
-                        style={{
-                          margin: '0.8rem 0',
-                          padding: '0.9rem 1rem',
-                          background: 'var(--bg-subtle)',
-                        }}
-                      >
+                      <div className="inline-callout">
                         {(() => {
                           const axis =
                             activeItemId === 'x_axis'
@@ -1012,19 +1028,9 @@ export function LessonWorkspace({
 
                     {/* Guided Route Step Controls + Off-Route Resume Support */}
                     {routeIds.length > 0 && (
-                      <div
-                        style={{
-                          marginTop: '1.15rem',
-                          paddingTop: '0.95rem',
-                          borderTop: '1.5px solid var(--border-subtle)',
-                        }}
-                      >
+                      <div className="guided-step-footer">
                         {currentRouteIndex >= 0 && guidedOutgoingInfo && (
-                          <p
-                            className="module-meta"
-                            style={{ margin: '0 0 0.65rem' }}
-                            lang={lang}
-                          >
+                          <p className="guided-next-hint" lang={lang}>
                             <strong>{ui.guidedNextLinkLabel}</strong>{' '}
                             {guidedOutgoingInfo.label} →{' '}
                             {lesson.pack.parts[guidedOutgoingInfo.toId]?.label ??
@@ -1354,16 +1360,19 @@ export function LessonWorkspace({
         </div>
 
         {/* Low-Vision Responsive Visual Companion & Focus Mode Column */}
+        {/* Neutralize selection & link highlight during quiz so visual cues never spoil quiz answers! */}
         <DiagramCanvas
           lesson={lesson}
-          activeItemId={activeItemId}
+          activeItemId={workspaceView === 'quiz' ? null : activeItemId}
           highlightedLinkId={
             workspaceView === 'explore'
               ? activeRevisionTarget?.targetLinkId ?? null
               : null
           }
-          onSelectItem={(id) => navigateToItem(id)}
-          focusDim={focusDim}
+          onSelectItem={(id) => {
+            if (workspaceView === 'explore') navigateToItem(id);
+          }}
+          focusDim={workspaceView === 'quiz' ? 'off' : focusDim}
           onFocusDimChange={onFocusDimChange}
           ui={ui}
         />
