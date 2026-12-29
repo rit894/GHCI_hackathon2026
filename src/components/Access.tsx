@@ -67,7 +67,7 @@ export function Clip({
   }
   const running = !!active && active === ref.current;
   return (
-    <div className="action-row" role="group" aria-label={label}>
+    <div className="action-row clip-controls" role="group" aria-label={label}>
       <audio
         key={file}
         ref={ref}
@@ -91,18 +91,18 @@ export function Clip({
       />
       <button
         type="button"
-        className="btn"
+        className="btn btn-compact"
         onClick={() => (running ? stop() : play(false))}
       >
         {running ? (ta ? 'இடைநிறுத்து' : 'Pause') : ta ? 'கேள்' : 'Play'}
         <span className="sr-only"> {label}</span>
       </button>
-      <button type="button" className="btn" onClick={() => play(true)}>
+      <button type="button" className="btn btn-compact" onClick={() => play(true)}>
         {ta ? 'மீண்டும் கேள்' : 'Replay'}
         <span className="sr-only"> {label}</span>
       </button>
       {error && (
-        <span role="status">
+        <span role="status" className="module-meta">
           {ta ? 'ஒலி கிடைக்கவில்லை' : 'Recording unavailable'}
         </span>
       )}
@@ -128,15 +128,30 @@ const states = {
     'சேமித்த கோப்புகளைச் சரிபார்க்க முடியவில்லை',
   ],
 };
-export function Access({ lang }: { lang: string }) {
+export function Access({
+  lang,
+  speedValue,
+  onSpeedChange,
+}: {
+  lang: string;
+  speedValue?: number;
+  onSpeedChange?: (nextSpeed: number) => void;
+}) {
   const ta = lang === 'ta';
-  const [value, setValue] = useState(speed);
+  const [internalSpeed, setInternalSpeed] = useState(speed);
+  const value = speedValue !== undefined ? rate(speedValue) : internalSpeed;
   const [state, setState] = useState<keyof typeof states>(
     import.meta.env.DEV ? 'dev' : 'checking',
   );
   const [haptic, setHaptic] = useState(false);
   const [message, setMessage] = useState('');
   const gate = import.meta.env.VITE_HAPTICS === 'true';
+
+  useEffect(() => {
+    speed = value;
+    if (current) current.playbackRate = value;
+  }, [value]);
+
   useEffect(() => {
     if (import.meta.env.DEV) return;
     let live = true;
@@ -194,75 +209,88 @@ export function Access({ lang }: { lang: string }) {
       className="dw-access"
       aria-label={ta ? 'ஒலி மற்றும் சேமிப்பு' : 'Audio and offline access'}
     >
-      <label>
-        {ta ? 'ஒலிப்பதிவு வேகம்' : 'Recording speed'}{' '}
-        <select
-          className="btn"
-          value={value}
-          onChange={(e) => {
-            speed = rate(e.target.value);
-            setValue(speed);
-            if (current) current.playbackRate = speed;
-            const speedMsg =
-              (ta ? 'ஒலிப்பதிவு வேகம் ' : 'Recording speed ') + speed + '×';
-            setMessage(speedMsg);
-            try {
-              localStorage.setItem('dw-speed', String(speed));
-            } catch {
-              setMessage(
-                speedMsg +
-                  (ta
-                    ? ' (இந்தப் பார்வைக்கு மட்டும் சேமிக்கப்பட்டது)'
-                    : ' (saved for this visit only)'),
-              );
-            }
-          }}
-        >
-          {speeds.map((s) => (
-            <option key={s} value={s}>
-              {s}×
-            </option>
-          ))}
-        </select>
-      </label>
-      <span role="status">{states[state][ta ? 1 : 0]}</span>
-      {gate &&
-        ('vibrate' in navigator ? (
-          <>
-            <label>
-              <input
-                type="checkbox"
-                checked={haptic}
-                onChange={(e) => {
-                  enabled = e.target.checked;
-                  setHaptic(enabled);
-                  setMessage('');
-                }}
-              />{' '}
-              {ta ? 'அதிர்வு' : 'Vibration'}
-            </label>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
+      <div className="dw-access-inner">
+        <label className="speed-control">
+          <span>{ta ? 'ஒலிப்பதிவு வேகம்' : 'Recording speed'}</span>{' '}
+          <select
+            className="btn speed-select"
+            value={value}
+            onChange={(e) => {
+              const next = rate(e.target.value);
+              speed = next;
+              setInternalSpeed(next);
+              onSpeedChange?.(next);
+              if (current) current.playbackRate = next;
+              const speedMsg =
+                (ta ? 'ஒலிப்பதிவு வேகம் ' : 'Recording speed ') + next + '×';
+              setMessage(speedMsg);
+              try {
+                localStorage.setItem('dw-speed', String(next));
+              } catch {
                 setMessage(
-                  pulse(true, Date.now(), (ms) => navigator.vibrate(ms))
-                    ? ta
-                      ? 'அதிர்வு கோரப்பட்டது'
-                      : 'Vibration requested'
-                    : ta
-                      ? 'சிறிது நேரம் கழித்து முயலவும்'
-                      : 'Unavailable or cooling down',
+                  speedMsg +
+                    (ta
+                      ? ' (இந்தப் பார்வைக்கு மட்டும் சேமிக்கப்பட்டது)'
+                      : ' (saved for this visit only)'),
                 );
-              }}
-            >
-              {ta ? 'அதிர்வைச் சோதிக்கவும்' : 'Preview vibration'}
-            </button>
-          </>
-        ) : (
-          <span>{ta ? 'அதிர்வு கிடைக்கவில்லை' : 'Vibration unavailable'}</span>
-        ))}
-      <span role="status">{message}</span>
+              }
+            }}
+          >
+            {speeds.map((s) => (
+              <option key={s} value={s}>
+                {s}×
+              </option>
+            ))}
+          </select>
+        </label>
+        <span role="status" className="offline-pill" data-state={state}>
+          <span className="status-dot" data-offline={state} aria-hidden="true" />
+          {states[state][ta ? 1 : 0]}
+        </span>
+        {gate &&
+          ('vibrate' in navigator ? (
+            <div className="haptic-controls">
+              <label className="haptic-toggle">
+                <input
+                  type="checkbox"
+                  checked={haptic}
+                  onChange={(e) => {
+                    enabled = e.target.checked;
+                    setHaptic(enabled);
+                    setMessage('');
+                  }}
+                />{' '}
+                {ta ? 'அதிர்வு' : 'Vibration'}
+              </label>
+              <button
+                type="button"
+                className="btn btn-compact"
+                onClick={() => {
+                  setMessage(
+                    pulse(true, Date.now(), (ms) => navigator.vibrate(ms))
+                      ? ta
+                        ? 'அதிர்வு கோரப்பட்டது'
+                        : 'Vibration requested'
+                      : ta
+                        ? 'சிறிது நேரம் கழித்து முயலவும்'
+                        : 'Unavailable or cooling down',
+                  );
+                }}
+              >
+                {ta ? 'அதிர்வைச் சோதிக்கவும்' : 'Preview vibration'}
+              </button>
+            </div>
+          ) : (
+            <span className="module-meta">
+              {ta ? 'அதிர்வு கிடைக்கவில்லை' : 'Vibration unavailable'}
+            </span>
+          ))}
+        {message && (
+          <span role="status" className="access-message">
+            {message}
+          </span>
+        )}
+      </div>
     </section>
   );
 }

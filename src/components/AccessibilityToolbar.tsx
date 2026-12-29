@@ -1,8 +1,10 @@
 import type { UiStrings } from '../i18n/uiStrings.ts';
+import type { AuthUserProfile } from '../lib/authService.ts';
+import type { ContrastTheme, FontScale } from '../lib/progressStore.ts';
 import type { LanguageCode } from '../types/lesson.ts';
 
-export type ContrastTheme = 'day' | 'night';
-export type FontScale = '100' | '115' | '130';
+export type { ContrastTheme, FontScale };
+export type AppRouteView = 'explore' | 'dashboard' | 'auth';
 
 interface AccessibilityToolbarProps {
   language: LanguageCode;
@@ -14,6 +16,9 @@ interface AccessibilityToolbarProps {
   isDevBuild: boolean;
   allowDevDrafts: boolean;
   onAllowDevDraftsChange: (allow: boolean) => void;
+  activeView: AppRouteView;
+  onNavigateView: (view: AppRouteView) => void;
+  currentUser: AuthUserProfile | null;
   ui: UiStrings;
 }
 
@@ -27,19 +32,79 @@ export function AccessibilityToolbar({
   isDevBuild,
   allowDevDrafts,
   onAllowDevDraftsChange,
+  activeView,
+  onNavigateView,
+  currentUser,
   ui,
 }: AccessibilityToolbarProps) {
+  const ta = language === 'ta';
+
   return (
     <header className="top-header">
       <div className="top-header-inner">
-        <div className="brand-block">
-          <p className="brand-title">{ui.appName}</p>
-          <p className="brand-subtitle">{ui.appSubtitle}</p>
+        <div className="header-top-row">
+          <button
+            id="btn-brand-home"
+            type="button"
+            className="brand-button"
+            onClick={() => onNavigateView('explore')}
+          >
+            <img
+              src="/icon.svg"
+              alt=""
+              width="36"
+              height="36"
+              className="brand-mark"
+              aria-hidden="true"
+            />
+            <span className="brand-text">
+              <span className="brand-title">{ui.appName}</span>
+              <span className="brand-subtitle">{ui.appSubtitle}</span>
+            </span>
+          </button>
+
+          <nav
+            className="primary-nav"
+            aria-label={ta ? 'முதன்மை வழிசெலுத்தல்' : 'Primary navigation'}
+          >
+            <button
+              id="btn-nav-modules"
+              type="button"
+              className="nav-tab"
+              aria-current={activeView === 'explore' ? 'page' : undefined}
+              onClick={() => onNavigateView('explore')}
+            >
+              {ta ? 'பாடங்கள்' : 'Modules'}
+            </button>
+            <button
+              id="btn-nav-dashboard"
+              type="button"
+              className="nav-tab"
+              aria-current={activeView === 'dashboard' ? 'page' : undefined}
+              onClick={() => onNavigateView('dashboard')}
+            >
+              {ta ? 'என் கற்றல்' : 'Dashboard'}
+            </button>
+            <button
+              id="btn-nav-account"
+              type="button"
+              className="nav-tab nav-tab-account"
+              aria-current={activeView === 'auth' ? 'page' : undefined}
+              onClick={() => onNavigateView('auth')}
+            >
+              <span className="status-dot" data-signed-in={currentUser ? 'true' : 'false'} aria-hidden="true" />
+              {currentUser
+                ? currentUser.displayName || (ta ? 'என் கணக்கு' : 'Account')
+                : ta
+                  ? 'விருந்தினர் · உள்நுழை'
+                  : 'Guest · Sign In'}
+            </button>
+          </nav>
         </div>
 
         <nav
           className="toolbar-controls"
-          aria-label={language === 'ta' ? 'அணுகல்தன்மை கட்டுப்பாடுகள்' : 'Accessibility controls'}
+          aria-label={ta ? 'அணுகல்தன்மை கட்டுப்பாடுகள்' : 'Accessibility controls'}
         >
           <div className="control-group" role="group" aria-label={ui.languageLabel}>
             <span className="control-group-label">{ui.languageLabel}</span>
@@ -85,6 +150,15 @@ export function AccessibilityToolbar({
             >
               {ui.contrastNight}
             </button>
+            <button
+              id="btn-contrast-high"
+              type="button"
+              className="btn-chip"
+              aria-pressed={contrast === 'high-contrast'}
+              onClick={() => onContrastChange('high-contrast')}
+            >
+              {ta ? 'உயர் வேறுபாடு' : 'High Contrast'}
+            </button>
           </div>
 
           <div className="control-group" role="group" aria-label={ui.textSizeLabel}>
@@ -126,7 +200,7 @@ export function AccessibilityToolbar({
               </button>
             </div>
           ) : (
-            <div className="control-group" role="status" aria-label={ui.gateModeLabel}>
+            <div className="control-group gate-status-pill" role="status" aria-label={ui.gateModeLabel}>
               <span className="control-group-label">{ui.gateStrictStudent}</span>
             </div>
           )}

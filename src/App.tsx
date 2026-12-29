@@ -1,14 +1,38 @@
-import {Access} from './components/Access.tsx';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Access } from './components/Access.tsx';
 import {
   AccessibilityToolbar,
+  type AppRouteView,
   type ContrastTheme,
   type FontScale,
 } from './components/AccessibilityToolbar.tsx';
+import { type AuthMode, AuthViews } from './components/AuthViews.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { LessonListScreen } from './components/LessonListScreen.tsx';
 import { LessonWorkspace } from './components/LessonWorkspace.tsx';
+import { StudentDashboard } from './components/StudentDashboard.tsx';
 import { UI_STRINGS } from './i18n/uiStrings.ts';
+import {
+  type AuthUserProfile,
+  createSupabaseAuthAdapter,
+  detectPasswordRecoveryInUrl,
+} from './lib/authService.ts';
 import { type BuiltInModuleId, loadBuiltInCatalog } from './lib/lessonCatalog.ts';
+import {
+  clearGuestLocalProgress,
+  clearUserLocalCache,
+  createEmptyProgress,
+  type LearningProgressState,
+  loadLocalPreferences,
+  loadLocalProgress,
+  recordModuleOpenOrVisit,
+  recordQuizOutcome,
+  saveLocalPreferences,
+  saveLocalProgress,
+  type SyncStatus,
+  syncProgressWithClient,
+} from './lib/progressStore.ts';
+import { getSupabaseClient } from './lib/supabaseClient.ts';
 import type { FocusDimLevel, LanguageCode, LessonLoadResult } from './types/lesson.ts';
 
 interface CatalogEntry {
@@ -18,10 +42,13 @@ interface CatalogEntry {
 
 export function App() {
   const isDevBuild = Boolean(import.meta.env.DEV);
+  const initialPrefs = useMemo(() => loadLocalPreferences(), []);
+
   // Tamil ('ta') is the primary demonstration language per project spec
-  const [language, setLanguage] = useState<LanguageCode>('ta');
-  const [contrast, setContrast] = useState<ContrastTheme>('day');
-  const [fontScale, setFontScale] = useState<FontScale>('100');
+  const [language, setLanguage] = useState<LanguageCode>(initialPrefs.language);
+  const [contrast, setContrast] = useState<ContrastTheme>(initialPrefs.theme);
+  const [fontScale, setFontScale] = useState<FontScale>(initialPrefs.fontScale);
+  const [audioSpeed, setAudioSpeed] = useState<number>(initialPrefs.audioSpeed);
   const [focusDim, setFocusDim] = useState<FocusDimLevel>('off');
 
   // Draft previews are hard-locked off in production builds (P4-SEC-01)
@@ -29,10 +56,44 @@ export function App() {
   const allowDevDrafts = isDevBuild ? devDraftPreference : false;
 
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
-  const [selectedModuleId, setSelectedModuleId] = useState<BuiltInModuleId | null>(
-    null
-  );
+  const [selectedModuleId, setSelectedModuleId] = useState<BuiltInModuleId | null>(null);
+  const [initialItemId, setInitialItemId] = useState<string | null>(null);
+  const [activeView, setActiveView] = useState<AppRouteView>('explore');
+  const [authMode, setAuthMode] = useState<AuthMode>('login');
 
+  // Optional Supabase Auth (null when VITE_SUPABASE_URL/ANON_KEY are not configured)
+  const supabase = useMemo(() => getSupabaseClient(), []);
+  const authClient = useMemo(
+    () => (supabase ? createSupabaseAuthAdapter(supabase) : null),
+    [supabase]
+  );
+  const [currentUser, setCurrentUser] = useState<AuthUserProfile | null>(null);
+  const [progress, setProgress] = useState<LearningProgressState>(() =>
+    loadLocalProgress(null)
+  );
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local-guest');
+
+  const syncAdapter = useMemo(() => {
+    if (!supabase) return null;
+    return {
+      async fetchRows(userId: string) {
+        const { data, error } = await supabase
+          .from('lesson_progress')
+          .select('*')
+          .eq('user_id', userId);
+        if (error) throw error;
+        return (data ?? []) as import('./lib/progressStore.ts').RemoteProgressRow[];
+      },
+      async upsertRows(rows: import('./lib/progressStore.ts').RemoteProgressRow[]) {
+        const { error } = await supabase
+          .from('lesson_progress')
+          .upsert(rows, { onConflict: 'user_id,module_id' });
+        if (error) throw error;
+      },
+    };
+  }, [supabase]);
+
+  // Persist accessibility & language preferences locally (and sync when signed in)
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
@@ -46,78 +107,285 @@ export function App() {
   }, [fontScale]);
 
   useEffect(() => {
+    const prefs = { language, theme: contrast, fontScale, audioSpeed };
+    saveLocalPreferences(prefs);
+    if (currentUser && authClient?.saveRemotePreferences) {
+      void authClient.saveRemotePreferences(currentUser.id, prefs).catch(() => {
+        /* offline-first: keep local preferences intact */
+      });
+    }
+  }, [language, contrast, fontScale, audioSpeed, currentUser, authClient]);
+
+  // Load lesson catalog strictly through verification & approval gate
+  useEffect(() => {
     let cancelled = false;
     loadBuiltInCatalog(language, { allowDevDrafts })
       .then((entries) => {
-        if (!cancelled) {
-          setCatalog(entries);
-        }
+        if (!cancelled) setCatalog(entries);
       })
       .catch(() => {
-        if (!cancelled) {
-          setCatalog([]);
-        }
+        if (!cancelled) setCatalog([]);
       });
     return () => {
       cancelled = true;
     };
   }, [language, allowDevDrafts]);
 
-  const ui = UI_STRINGS[language];
+  // Subscribe to managed auth session & password-recovery URLs
+  useEffect(() => {
+    if (typeof window !== 'undefined' && detectPasswordRecoveryInUrl(window.location.href)) {
+      setAuthMode('reset');
+      setActiveView('auth');
+    }
+    if (!authClient) return;
+
+    let mounted = true;
+    authClient
+      .getCurrentUser()
+      .then((user) => {
+        if (mounted) setCurrentUser(user);
+      })
+      .catch(() => {
+        if (mounted) setCurrentUser(null);
+      });
+
+    const unsub = authClient.onAuthChange((user, event) => {
+      if (!mounted) return;
+      setCurrentUser(user);
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthMode('reset');
+        setActiveView('auth');
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsub();
+    };
+  }, [authClient]);
+
+  // Swap isolated local progress namespace cleanly whenever user identity changes
+  useEffect(() => {
+    const userId = currentUser?.id ?? null;
+    const localState = loadLocalProgress(userId);
+    setProgress(localState);
+
+    if (!userId || !syncAdapter) {
+      setSyncStatus('local-guest');
+      return;
+    }
+
+    let cancelled = false;
+    setSyncStatus('syncing');
+    void syncProgressWithClient(userId, localState, syncAdapter).then(
+      ({ status, merged }) => {
+        if (cancelled) return;
+        setProgress(merged);
+        saveLocalProgress(userId, merged);
+        setSyncStatus(status);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, syncAdapter]);
+
+  // If user switches to Strict Student Gate while inside an unapproved draft, return safely
   const activeEntry = selectedModuleId
     ? catalog.find((c) => c.id === selectedModuleId)
     : null;
 
-  // If user switches to Strict Student Gate while inside an unapproved draft, safely return to module list
   useEffect(() => {
     if (selectedModuleId && activeEntry && !activeEntry.result.ok) {
       setSelectedModuleId(null);
+      setInitialItemId(null);
     }
   }, [activeEntry, selectedModuleId]);
 
+  const persistProgress = useCallback(
+    (updater: (prev: LearningProgressState) => LearningProgressState) => {
+      setProgress((prev) => {
+        const next = updater(prev);
+        const userId = currentUser?.id ?? null;
+        saveLocalProgress(userId, next);
+        if (userId && syncAdapter) {
+          void syncProgressWithClient(userId, next, syncAdapter).then(
+            ({ status }) => setSyncStatus(status)
+          );
+        }
+        return next;
+      });
+    },
+    [currentUser?.id, syncAdapter]
+  );
+
+  const handleOpenLesson = (moduleId: BuiltInModuleId, resumeItemId: string | null = null) => {
+    setSelectedModuleId(moduleId);
+    setInitialItemId(resumeItemId);
+    setActiveView('explore');
+    persistProgress((prev) =>
+      recordModuleOpenOrVisit(prev, moduleId, resumeItemId, 0)
+    );
+  };
+
+  const handleNavigateView = (view: AppRouteView) => {
+    setActiveView(view);
+    if (view !== 'explore') {
+      setSelectedModuleId(null);
+      setInitialItemId(null);
+    }
+  };
+
+  const handleSignOut = async () => {
+    const signingOutId = currentUser?.id ?? null;
+    try {
+      await authClient?.signOut();
+    } finally {
+      // Shared-device privacy: purge signed-out user's cached private progress
+      if (signingOutId) clearUserLocalCache(signingOutId);
+      setCurrentUser(null);
+      setSelectedModuleId(null);
+      setInitialItemId(null);
+      setProgress(loadLocalProgress(null));
+      setSyncStatus('local-guest');
+      setAuthMode('login');
+      setActiveView('explore');
+    }
+  };
+
+  const handleClearLocalProgress = () => {
+    if (currentUser) {
+      clearUserLocalCache(currentUser.id);
+    } else {
+      clearGuestLocalProgress();
+    }
+    setProgress(createEmptyProgress());
+  };
+
+  const ui = UI_STRINGS[language];
+  const currentPrefs = { language, theme: contrast, fontScale, audioSpeed };
+
   return (
-    <div className="app-shell">
-      <a href="#main-app-content" className="skip-link">
-        {ui.skipToMain}
-      </a>
+    <ErrorBoundary>
+      <div className="app-shell">
+        <a href="#main-app-content" className="skip-link">
+          {ui.skipToMain}
+        </a>
 
-      <AccessibilityToolbar
-        language={language}
-        onLanguageChange={setLanguage}
-        contrast={contrast}
-        onContrastChange={setContrast}
-        fontScale={fontScale}
-        onFontScaleChange={setFontScale}
-        isDevBuild={isDevBuild}
-        allowDevDrafts={allowDevDrafts}
-        onAllowDevDraftsChange={(allow) => {
-          if (isDevBuild) setDevDraftPreference(allow);
-        }}
-        ui={ui}
-      />
+        <AccessibilityToolbar
+          language={language}
+          onLanguageChange={setLanguage}
+          contrast={contrast}
+          onContrastChange={setContrast}
+          fontScale={fontScale}
+          onFontScaleChange={setFontScale}
+          isDevBuild={isDevBuild}
+          allowDevDrafts={allowDevDrafts}
+          onAllowDevDraftsChange={(allow) => {
+            if (isDevBuild) setDevDraftPreference(allow);
+          }}
+          activeView={activeView}
+          onNavigateView={handleNavigateView}
+          currentUser={currentUser}
+          ui={ui}
+        />
 
-      <Access lang={language}/>
-      <main id="main-app-content" className="main-content">
-        {activeEntry && activeEntry.result.ok ? (
-          <LessonWorkspace
-            lesson={activeEntry.result.lesson}
-            onExitToLessonList={() => setSelectedModuleId(null)}
-            focusDim={focusDim}
-            onFocusDimChange={setFocusDim}
-            ui={ui}
-          />
-        ) : (
-          <LessonListScreen
-            language={language}
-            onLanguageChange={setLanguage}
-            allowDevDrafts={allowDevDrafts}
-            catalog={catalog}
-            onOpenLesson={(id) => setSelectedModuleId(id)}
-            ui={ui}
-          />
-        )}
-      </main>
-    </div>
+        <Access
+          lang={language}
+          speedValue={audioSpeed}
+          onSpeedChange={setAudioSpeed}
+        />
+
+        <main id="main-app-content" className="main-content">
+          {activeView === 'auth' ? (
+            <AuthViews
+              language={language}
+              mode={authMode}
+              onModeChange={setAuthMode}
+              authClient={authClient}
+              currentUser={currentUser}
+              syncStatus={syncStatus}
+              preferences={currentPrefs}
+              onContinueAsGuest={() => handleNavigateView('explore')}
+              onOpenDashboard={() => handleNavigateView('dashboard')}
+              onSignOut={handleSignOut}
+              onProfileUpdated={(name) =>
+                setCurrentUser((u) => (u ? { ...u, displayName: name } : null))
+              }
+            />
+          ) : activeView === 'dashboard' ? (
+            <StudentDashboard
+              language={language}
+              currentUser={currentUser}
+              syncStatus={syncStatus}
+              preferences={currentPrefs}
+              progress={progress}
+              catalog={catalog}
+              onResumeLesson={(modId, itemId) => handleOpenLesson(modId, itemId)}
+              onOpenAuth={() => {
+                setAuthMode('login');
+                handleNavigateView('auth');
+              }}
+              onClearLocalProgress={handleClearLocalProgress}
+              ui={ui}
+            />
+          ) : activeEntry && activeEntry.result.ok ? (
+            <LessonWorkspace
+              lesson={activeEntry.result.lesson}
+              initialItemId={initialItemId}
+              onExitToLessonList={() => {
+                setSelectedModuleId(null);
+                setInitialItemId(null);
+              }}
+              onVisitItem={(itemId, totalStops) =>
+                persistProgress((prev) =>
+                  recordModuleOpenOrVisit(prev, activeEntry.id, itemId, totalStops)
+                )
+              }
+              onQuizComplete={(resolved, firstTry, total) =>
+                persistProgress((prev) =>
+                  recordQuizOutcome(prev, activeEntry.id, resolved, firstTry, total)
+                )
+              }
+              focusDim={focusDim}
+              onFocusDimChange={setFocusDim}
+              ui={ui}
+            />
+          ) : (
+            <LessonListScreen
+              language={language}
+              onLanguageChange={setLanguage}
+              allowDevDrafts={allowDevDrafts}
+              catalog={catalog}
+              onOpenLesson={(id) => handleOpenLesson(id, null)}
+              progress={progress}
+              currentUser={currentUser}
+              onOpenAuth={(mode) => {
+                setAuthMode(mode);
+                handleNavigateView('auth');
+              }}
+              onOpenDashboard={() => handleNavigateView('dashboard')}
+              ui={ui}
+            />
+          )}
+        </main>
+
+        <footer className="app-footer">
+          <div className="app-footer-inner">
+            <span>
+              {language === 'ta'
+                ? 'வரைபட வழிகாட்டி · GHCI 2026 · ஆஃப்லைன் & அணுகல்தன்மை-முதன்மை'
+                : 'Diagram Walkthrough · GHCI 2026 · Offline & Accessibility-First'}
+            </span>
+            <span>
+              {language === 'ta'
+                ? 'கற்பவர் தரவு குறைவாகச் சேகரிக்கப்படுகிறது'
+                : 'Minimal student data · Guest learning needs no account'}
+            </span>
+          </div>
+        </footer>
+      </div>
+    </ErrorBoundary>
   );
 }
 

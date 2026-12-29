@@ -31,7 +31,10 @@ import {
 
 interface LessonWorkspaceProps {
   lesson: LoadedLessonPackage;
+  initialItemId?: string | null;
   onExitToLessonList: () => void;
+  onVisitItem?: (itemId: string | null, totalStops: number) => void;
+  onQuizComplete?: (resolvedCount: number, firstTryCount: number, totalQuestions: number) => void;
   focusDim: FocusDimLevel;
   onFocusDimChange: (level: FocusDimLevel) => void;
   ui: UiStrings;
@@ -46,7 +49,10 @@ interface ActiveRevisionContext {
 
 export function LessonWorkspace({
   lesson,
+  initialItemId = null,
   onExitToLessonList,
+  onVisitItem,
+  onQuizComplete,
   focusDim,
   onFocusDimChange,
   ui,
@@ -55,7 +61,9 @@ export function LessonWorkspace({
 
   const [workspaceView, setWorkspaceView] = useState<'explore' | 'quiz'>('explore');
   // null = Lesson Overview screen; string = active part / axis / point ID
-  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [activeItemId, setActiveItemId] = useState<string | null>(() =>
+    initialItemId && initialItemId in lesson.pack.parts ? initialItemId : null
+  );
   const [historyStack, setHistoryStack] = useState<string[]>([]);
   const [lastGuidedRouteId, setLastGuidedRouteId] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -119,6 +127,7 @@ export function LessonWorkspace({
     );
     setActiveItemId(targetId);
     setEnglishTermBanner(null);
+    onVisitItem?.(targetId, getAllNavigableIds(lesson.graph, lesson.pack).length);
 
     if (customAnnouncement) {
       setLiveAnnouncement(customAnnouncement);
@@ -461,6 +470,7 @@ export function LessonWorkspace({
               session={quizSession}
               onSessionChange={setQuizSession}
               onReviseTarget={handleReviseFromQuiz}
+              onQuizComplete={onQuizComplete}
               onExitQuiz={() => {
                 setWorkspaceView('explore');
                 setLiveAnnouncement(
@@ -1354,16 +1364,19 @@ export function LessonWorkspace({
         </div>
 
         {/* Low-Vision Responsive Visual Companion & Focus Mode Column */}
+        {/* Neutralize selection & link highlight during quiz so visual cues never spoil quiz answers! */}
         <DiagramCanvas
           lesson={lesson}
-          activeItemId={activeItemId}
+          activeItemId={workspaceView === 'quiz' ? null : activeItemId}
           highlightedLinkId={
             workspaceView === 'explore'
               ? activeRevisionTarget?.targetLinkId ?? null
               : null
           }
-          onSelectItem={(id) => navigateToItem(id)}
-          focusDim={focusDim}
+          onSelectItem={(id) => {
+            if (workspaceView === 'explore') navigateToItem(id);
+          }}
+          focusDim={workspaceView === 'quiz' ? 'off' : focusDim}
           onFocusDimChange={onFocusDimChange}
           ui={ui}
         />
