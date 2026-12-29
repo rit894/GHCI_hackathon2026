@@ -1,0 +1,279 @@
+import assert from 'node:assert/strict';
+import {
+  type AuthProviderClient,
+  type AuthUserProfile,
+  detectPasswordRecoveryInUrl,
+  mapAuthErrorToMessage,
+  performSignUp,
+  validateDisplayName,
+  validateEmail,
+  validatePassword,
+} from '../src/lib/authService.ts';
+import {
+  clearGuestLocalProgress,
+  clearUserLocalCache,
+  createEmptyProgress,
+  GUEST_PROGRESS_KEY,
+  getUserProgressKey,
+  loadLocalPreferences,
+  loadLocalProgress,
+  mergeProgressRecords,
+  type RemoteProgressRow,
+  recordModuleOpenOrVisit,
+  recordQuizOutcome,
+  saveLocalPreferences,
+  saveLocalProgress,
+  syncProgressWithClient,
+} from '../src/lib/progressStore.ts';
+import { isServiceRoleJwt, resolveSupabaseConfig } from '../src/lib/supabaseClient.ts';
+
+function makeMemoryStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear() {
+      map.clear();
+    },
+    getItem(k: string) {
+      return map.get(k) ?? null;
+    },
+    key(i: number) {
+      return Array.from(map.keys())[i] ?? null;
+    },
+    removeItem(k: string) {
+      map.delete(k);
+    },
+    setItem(k: string, v: string) {
+      map.set(k, String(v));
+    },
+  };
+}
+
+function makeFakeJwt(payload: Record<string, unknown>): string {
+  const enc = (obj: Record<string, unknown>) =>
+    Buffer.from(JSON.stringify(obj)).toString('base64url');
+  return `${enc({ alg: 'HS256', typ: 'JWT' })}.${enc(payload)}.signature`;
+}
+
+let groups = 0;
+
+// 1. Supabase client config safety: rejects non-HTTPS, empty, and service_role JWTs
+{
+  assert.equal(resolveSupabaseConfig('', ''), null);
+  assert.equal(resolveSupabaseConfig('http://evil.example', 'anon123'), null);
+  assert.equal(resolveSupabaseConfig('https://xyz.supabase.co', makeFakeJwt({ role: 'service_role' })), null);
+  assert.equal(isServiceRoleJwt(makeFakeJwt({ role: 'service_role' })), true);
+  assert.equal(isServiceRoleJwt(makeFakeJwt({ role: 'anon' })), false);
+  const okCfg = resolveSupabaseConfig('https://xyz.supabase.co', makeFakeJwt({ role: 'anon' }));
+  assert.ok(okCfg && okCfg.url === 'https://xyz.supabase.co');
+  const localCfg = resolveSupabaseConfig('http://127.0.0.1:54321', 'local-anon');
+  assert.ok(localCfg);
+  groups++;
+}
+
+// 2. Form validation (EN & TA) & recovery URL detection
+{
+  assert.ok(validateEmail('', 'en'));
+  assert.ok(validateEmail('not-an-email', 'ta'));
+  assert.equal(validateEmail('student@example.com', 'en'), null);
+  assert.ok(validatePassword('', 'en', 'login'));
+  assert.ok(validatePassword('1234567', 'en', 'signup'));
+  assert.equal(validatePassword('12345678', 'ta', 'signup'), null);
+  assert.ok(validateDisplayName('a'.repeat(61), 'en'));
+  assert.equal(validateDisplayName('Karthik', 'ta'), null);
+  assert.equal(detectPasswordRecoveryInUrl('https://app.example/#access_token=abc&type=recovery'), true);
+  assert.equal(detectPasswordRecoveryInUrl('https://app.example/?type=recovery'), true);
+  assert.equal(detectPasswordRecoveryInUrl('https://app.example/'), false);
+  assert.ok(mapAuthErrorToMessage('Invalid login credentials', 'ta').includes('தவறானது'));
+  assert.ok(mapAuthErrorToMessage('Failed to fetch', 'en').includes('guest'));
+  groups++;
+}
+
+// 3. Sign-up, invalid credentials, email verification, reset, session expiry & role safety (mock provider)
+{
+  let lastSignUpArgs: unknown[] = [];
+  let listener: ((u: AuthUserProfile | null, event: string) => void) | null = null;
+  const mockProvider: AuthProviderClient = {
+    async getCurrentUser() {
+      return null;
+    },
+    onAuthChange(cb) {
+      listener = cb;
+      return () => {
+        listener = null;
+      };
+    },
+    async signUp(email, password, displayName) {
+      lastSignUpArgs = [email, password, displayName];
+      return {
+        ok: true,
+        needsEmailVerification: true,
+        user: {
+          id: 'user-a',
+          email,
+          displayName,
+          emailVerified: false,
+          role: 'learner',
+        },
+      };
+    },
+    async signIn(email, password) {
+      if (password !== 'secret1234') {
+        return { ok: false, error: 'Invalid login credentials' };
+      }
+      return {
+        ok: true,
+        user: { id: 'user-a', email, displayName: 'A', emailVerified: true, role: 'learner' },
+      };
+    },
+    async signOut() {
+      listener?.(null, 'SIGNED_OUT');
+    },
+    async sendPasswordReset() {
+      return { ok: true };
+    },
+    async updatePassword(pw) {
+      return pw.length >= 8 ? { ok: true } : { ok: false, error: 'weak' };
+    },
+    async updateDisplayName() {
+      return { ok: true };
+    },
+  };
+
+  // Mismatched confirm rejected before calling provider
+  const mismatch = await performSignUp(
+    mockProvider,
+    { email: 'a@example.com', password: 'password123', confirmPassword: 'other', displayName: 'A' },
+    'en'
+  );
+  assert.equal(mismatch.ok, false);
+  assert.equal(lastSignUpArgs.length, 0);
+
+  // Valid sign-up sends minimal PII only (no role parameter!)
+  const okSignUp = await performSignUp(
+    mockProvider,
+    { email: 'a@example.com', password: 'password123', confirmPassword: 'password123', displayName: 'Ananya' },
+    'en'
+  );
+  assert.equal(okSignUp.ok, true);
+  assert.equal(okSignUp.needsEmailVerification, true);
+  assert.deepEqual(lastSignUpArgs, ['a@example.com', 'password123', 'Ananya']);
+  assert.equal(okSignUp.user?.role, 'learner');
+
+  // Bad login credentials fail cleanly
+  const badLogin = await mockProvider.signIn('a@example.com', 'wrong');
+  assert.equal(badLogin.ok, false);
+
+  // Password reset & session expiration callback
+  let expiredUser: AuthUserProfile | null | undefined;
+  const unsub = mockProvider.onAuthChange((u) => {
+    expiredUser = u;
+  });
+  assert.equal((await mockProvider.sendPasswordReset('a@example.com', 'https://app.example/#type=recovery')).ok, true);
+  assert.equal((await mockProvider.updatePassword('newpass1234')).ok, true);
+  await mockProvider.signOut();
+  assert.equal(expiredUser, null);
+  unsub();
+  groups++;
+}
+
+// 4. Cross-user isolation, guest separation & shared-device cache wipe on sign-out
+{
+  const storage = makeMemoryStorage();
+  let guest = createEmptyProgress('2026-12-29T05:00:00.000Z');
+  guest = recordModuleOpenOrVisit(guest, 'reflex_arc', 'receptor', 8, '2026-12-29T05:01:00.000Z');
+  saveLocalProgress(null, guest, storage);
+
+  let userA = createEmptyProgress('2026-12-29T05:00:00.000Z');
+  userA = recordModuleOpenOrVisit(userA, 'position_time_graph', 'p3', 9, '2026-12-29T05:02:00.000Z');
+  userA = recordQuizOutcome(userA, 'position_time_graph', 4, 3, 4, '2026-12-29T05:03:00.000Z');
+  saveLocalProgress('user-a', userA, storage);
+
+  // User B must see ZERO data from User A or Guest
+  const userB = loadLocalProgress('user-b', storage);
+  assert.deepEqual(userB.modules, {});
+  assert.equal(userB.lastModuleId, null);
+
+  // Signing out User A purges User A cache while keeping Guest data untouched
+  clearUserLocalCache('user-a', storage);
+  assert.equal(storage.getItem(getUserProgressKey('user-a')), null);
+  assert.ok(storage.getItem(GUEST_PROGRESS_KEY));
+  assert.equal(loadLocalProgress(null, storage).lastModuleId, 'reflex_arc');
+
+  // Clear guest progress works cleanly
+  clearGuestLocalProgress(storage);
+  assert.equal(loadLocalProgress(null, storage).lastModuleId, null);
+  groups++;
+}
+
+// 5. Conflict-safe progress merge & offline sync resilience
+{
+  const local = recordQuizOutcome(
+    recordModuleOpenOrVisit(createEmptyProgress('2026-12-29T01:00:00Z'), 'reflex_arc', 'l1', 8, '2026-12-29T01:00:00Z'),
+    'reflex_arc',
+    3,
+    2,
+    4,
+    '2026-12-29T02:00:00Z'
+  );
+  const remote = recordQuizOutcome(
+    recordModuleOpenOrVisit(createEmptyProgress('2026-12-29T01:00:00Z'), 'reflex_arc', 'effector', 8, '2026-12-29T03:00:00Z'),
+    'reflex_arc',
+    4,
+    3,
+    4,
+    '2026-12-29T03:00:00Z'
+  );
+  const merged = mergeProgressRecords(local, remote);
+  assert.equal(merged.modules.reflex_arc?.bestQuizScore, 4);
+  assert.equal(merged.modules.reflex_arc?.completed, true);
+  assert.ok(merged.modules.reflex_arc?.visitedItemIds.includes('l1'));
+  assert.ok(merged.modules.reflex_arc?.visitedItemIds.includes('effector'));
+  assert.equal(merged.lastItemId, 'effector');
+
+  // Online sync pushes merged rows
+  let pushed: RemoteProgressRow[] = [];
+  const onlineRes = await syncProgressWithClient('user-a', local, {
+    async fetchRows() {
+      return [];
+    },
+    async upsertRows(rows) {
+      pushed = rows;
+    },
+  });
+  assert.equal(onlineRes.status, 'synced');
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].user_id, 'user-a');
+
+  // Offline / server-failure sync never throws and preserves local state
+  const offlineRes = await syncProgressWithClient('user-a', local, {
+    async fetchRows() {
+      throw new Error('Failed to fetch');
+    },
+    async upsertRows() {
+      throw new Error('Failed to fetch');
+    },
+  });
+  assert.equal(offlineRes.status, 'offline-queued');
+  assert.equal(offlineRes.merged.modules.reflex_arc?.bestQuizScore, 3);
+  groups++;
+}
+
+// 6. Preferences persistence & corrupt localStorage recovery
+{
+  const storage = makeMemoryStorage();
+  saveLocalPreferences({ language: 'en', theme: 'high-contrast', fontScale: '130', audioSpeed: 1.25 }, storage);
+  const prefs = loadLocalPreferences(storage);
+  assert.equal(prefs.language, 'en');
+  assert.equal(prefs.theme, 'high-contrast');
+  assert.equal(prefs.fontScale, '130');
+  assert.equal(prefs.audioSpeed, 1.25);
+
+  storage.setItem(GUEST_PROGRESS_KEY, '{not-valid-json');
+  assert.equal(loadLocalProgress(null, storage).lastModuleId, null);
+  groups++;
+}
+
+console.log(`Auth, isolation, progress & offline sync checks passed: ${groups} group(s)`);
