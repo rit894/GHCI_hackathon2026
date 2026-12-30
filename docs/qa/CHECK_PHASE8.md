@@ -1,5 +1,7 @@
 # Phase 8 Review — Evaluation Kit (`docs/qa/`)
 
+> **Update (31 December 2026 — post-PR #9 & Phase 7–9 takeover):** PR #9 (`8907b3c`) resolved the evaluation-kit findings below in `EVAL_PROTOCOL.md` (3-module Latin square), `EVAL_QUESTIONS.md` (`தமிழ் விடை` column, rebalanced `A2`/`B2` & `B3` trend check), `CONSENT_NOTE.md` (Tamil contact/signature table & guest-mode wording), and `results_template.csv` (all 26 columns). The unapproved Tamil `mathInterceptOrigin` string from PR #10 has been **withheld** from the live Tamil app, restoring exact fact parity with `baselines/position_time_graph.ta.html`. Automated analysis script **`scripts/analyze_eval_results.py`** (tested in `tests/test_eval_analysis.py`) is ready and currently reports **`Evaluation not yet conducted`** (`0` real learner rows). Still pending manually: filling coordinator `Contact:` in `CONSENT_NOTE.md`, fluent Tamil review of `EVAL_QUESTIONS.md` / `CONSENT_NOTE.md`, and running genuine consented sessions.
+
 **Scope:** Read-only audit of `docs/qa/EVAL_PROTOCOL.md`, `docs/qa/EVAL_QUESTIONS.md`, `docs/qa/CONSENT_NOTE.md`, `docs/qa/results_template.csv`, and all six HTML files in `docs/qa/baselines/` against `origin/main` (`..\GHCI_div` at commit `6af5b903a51872c3f2042dbf8c2b8487749b8966`).  
 **Rule check:** No app code, lesson JSON, baseline HTML, protocol, question, consent, or CSV files were modified; no testers or results were invented.
 

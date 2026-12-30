@@ -76,3 +76,24 @@
 | Nested boxes z-order & clickability | **PASS** | Live `reflex_arc`: `Spinal cord (CNS)` (`zIndex: 2`) < `Relay neuron` (`zIndex: 8`), `Sensory neuron` (`zIndex: 4`) < `Motor neuron` (`zIndex: 7`); mouse clicks at box centers opened `Relay neuron` and `Motor neuron`. Live `human_blood_circulation`: `Pulmonary vein` (`zIndex: 9`) < `Aorta` (`zIndex: 11`). |
 | Haptic patterns in `VITE_HAPTICS=true` build | **PARTIAL** / **NEEDS PHONE TEST** | Verified in `..\GHCI_div` built with `VITE_HAPTICS=true` at `http://localhost:4174/GHCI_hackathon2026/`: checkbox defaults `false`, `Preview vibration` is enabled before opt-in and calls `navigator.vibrate(35)`, `1200 ms` cooldown blocks rapid clicks (`"Unavailable or cooling down"`), `[data-feedback]` buttons (`#btn-start-guided-route`, `#btn-guided-next`) trigger vibration on click and keyboard `Enter`, and non-feedback buttons (`#btn-where-am-i`) do not vibrate. **Discrepancies:** `Access.tsx`/`access.ts` send a single `35 ms` pulse (not the build plan's double-pulse pattern), and `[data-feedback]` is attached to only 3 forward-step buttons (`btn-start-guided-route`, `btn-next-math-point`, `btn-guided-next`), omitting `Previous` and connection buttons. TalkBack conflict/distinguishability on phone: `NEEDS PHONE TEST`. |
 | Authenticated Supabase login & cloud progress sync | **NOT TESTED** | Excluded per instruction (*"Never ask for or save a password; let me sign in myself"*); guest flow `#btn-auth-guest` was verified. |
+
+---
+
+## 3. Automated Phase 7 Takeover Re-Verification (31 December 2026)
+
+*Updated after PR #10 merge (`14db8ac`) and withholding of the unapproved Tamil intercept wording in `src/components/LessonWorkspace.tsx` and `src/i18n/uiStrings.ts`. Clearly distinguished from physical Android TalkBack testing.*
+
+| Check | Status | Actual Result |
+| --- | --- | --- |
+| `scripts/verify_audio_assets.py` | **PASS** | `verified=130/130 fetched=0 errors=0` |
+| `python -m pytest -q` *(incl. new `tests/test_eval_analysis.py`)* | **PASS** | `108 passed, 1 skipped` *(skipped: `test_phase2_pipeline.py:172`, gitignored raw NCERT scan)* |
+| TS & integrity suites (`hash`, `phase4`, `boundaries`, `phase5`, `auth`, `phase6`, `prod`) + `tsc --noEmit` | **PASS** | `hash 10/10`, `phase4 11/11`, `phase5 7/7`, `auth 10/10`, `phase6` & `prod` & `boundaries` & `tsc` exit `0` |
+| Release build (`npm run build:release`) | **PASS** | `{ complete: true, packs: 6, expected: 130, found: 130 }` |
+| Landing page SW registration + first-install timeout fix (`src/main.tsx`, `Access.tsx`) | **PASS** *(browser)* | SW registers on `#/` (`scope=/GHCI_hackathon2026/`); offline verify completed cleanly |
+| Dimming & chip touch targets (`>= 44×44 px`) | **PASS** *(browser)* | All 12 measured buttons `>= 44×44 px` (PR #10 fixed `#btn-dim-off`) |
+| Responsive layout (`360×780`, `412×915`, `1280×800`), semantic DOM (`1 H1`, `0` unlabelled, `0` hidden focusables) | **PASS** *(browser)* | Passed across Landing, Login, Lesson List, and all 3 modules; zero overflow |
+| Audio playback speeds (`0.75×`, `1×`, `1.25×`, `1.5×`) & persistence + real MP3 load | **PASS** *(browser)* | Speed persisted (`1.25×` across reload); real MP3 loaded with `error: false` |
+| `position_time_graph` intercept parity (approved-content-only rule) | **PASS** *(browser)* | Approved EN `intercept_note` shown on `s1` (`p0`); unapproved Tamil `mathInterceptOrigin` **withheld** until teacher sign-off |
+| `reflex_arc` spatial descriptions | **PENDING (teacher)** | Honest fallback shown (`8/8` parts remain `spatial_description: null`) |
+| Navigation matrix (`A1–B2b`), email verification (`8/8`), SMTP/429 handling (`5/5`), extended-offline expiry | **PASS** *(mocked Supabase)* | Zero console errors; zero external font requests; offline `Mukta Malar` `400/600/700` loaded; HTTP `206` Range verified on all 3 modules |
+| Physical Android TalkBack, airplane-mode cold restart, real Custom SMTP delivery, live two-account RLS | **PENDING (manual)** | Must be executed on a physical Android phone and real Supabase/Gmail accounts |

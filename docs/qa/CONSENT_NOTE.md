@@ -15,7 +15,7 @@ We are a student team testing an app that helps blind and low-vision students ex
 - The app's narration voice is computer-generated.
 - A teacher or guardian will be present.
 
-Contact: ______________________
+Contact: [REQUIRED BEFORE SESSION — coordinator email/phone]
 
 | | Name | Signature or spoken agreement | Date |
 |---|---|---|---|
@@ -36,7 +36,7 @@ Contact: ______________________
 - செயலியின் விளக்கக் குரல் கணினியால் உருவாக்கப்பட்டது.
 - ஓர் ஆசிரியர் அல்லது பாதுகாவலர் உடன் இருப்பார்.
 
-தொடர்பு: ______________________
+தொடர்பு: [அமர்வுக்கு முன் ஒருங்கிணைப்பாளர் மின்னஞ்சல்/தொலைபேசி எண்ணை நிரப்பவும்]
 
 | | பெயர் | கையொப்பம் அல்லது வாய்மொழி ஒப்புதல் | தேதி |
 |---|---|---|---|

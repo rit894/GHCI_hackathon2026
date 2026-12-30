@@ -1,8 +1,8 @@
 # TalkBack and offline QA checklist
 
-Based on `divendraa/phases-4-6` at `f156f03`, read from code and not yet run on a phone. Re-check after the merge.
+Based on `main` post-PR #10 (with unapproved Tamil intercept wording withheld pending teacher sign-off). Automated desktop/browser checks passed, **but zero physical Android TalkBack tests have been run yet.**
 
-**Tester:** ______  **Phone / Android version:** ______  **Date:** ______  **Link tested:** ______
+**Tester:** ______  **Phone / Android version:** ______  **Date:** ______  **Link tested:** `https://rit894.github.io/GHCI_hackathon2026/`
 
 Mark each row `P` (pass), `F` (fail) or `NT` (not tested).
 
@@ -11,7 +11,7 @@ Mark each row `P` (pass), `F` (fail) or `NT` (not tested).
 - TalkBack on, TalkBack speech language includes Tamil and English.
 - For blind-mode tests, turn screen brightness to minimum or use TalkBack's hide-screen option.
 - Turn vibration off in Android and TalkBack settings.
-- Use the demo account. Do not write its password in this file.
+- Test **Guest Mode** (`Continue without signing in` on `#/login`) first, then optionally a demo account after Custom SMTP is enabled. Do not write passwords in this file.
 
 ## 1. Sign in and first load (online)
 
@@ -37,7 +37,7 @@ Write one result per module: R = reflex arc, C = blood circulation, G = position
 | 2.6 | Spatial description | C and G read a description; R says none is saved | | | |
 | 2.7 | English-term button (Tamil) | English term spoken | | | |
 | 2.8 | In-app Back and Overview | Goes to the previous item / overview | | | |
-| 2.9 | Android Back gesture inside a lesson | Stays in the app (likely to fail: check carefully) | | | |
+| 2.9 | Android Back gesture inside a lesson | Steps backward through stops, quiz, overview, and returns to `#/lessons` or `#/dashboard` (fixed in `6af5b90`; verify with TalkBack gesture on phone) | | | |
 | 2.10 | Quiz: all 4 questions, including ordering | Usable without sight; right/wrong is spoken | | | |
 | 2.11 | Answer wrongly, revise, return | Jumps to the missed item and back to the same question | | | |
 
@@ -52,7 +52,7 @@ Check against the printed NCERT Fig. 4.11(c) as well as the app.
 | p0, p1, p2, p3 | (0,0) (1,20) (2,40) (3,60) | | | |
 | p4, p5, p6 | (4,80) (5,100) (6,120) | | | |
 | Trend | Increasing in all 6 segments, 20 m/s | | | |
-| Intercepts | Both at the origin; check Tamil mode too | | | |
+| Intercepts | Both at the origin in English mode; Tamil mode currently withholds the intercept note pending independent Tamil teacher sign-off | | | |
 | Table navigation | TalkBack reads row and column headers | | | |
 | Rotate phone, 130% text, zoom | Values unchanged; points stay on the line | | | |
 

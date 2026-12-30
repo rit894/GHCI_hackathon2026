@@ -427,20 +427,15 @@ export function LessonWorkspace({
 
   const allIds = getAllNavigableIds(lesson.graph, lesson.pack);
   const lang = lesson.language;
-  // The approved intercept_note is English only. In Tamil, show a fixed sentence,
-  // and only when that segment really touches (0, 0).
+  // Only show intercept_note in English where it is teacher-approved.
+  // Withheld in Tamil until independent Tamil teacher approval is obtained,
+  // keeping the live app and docs/qa/baselines/position_time_graph.ta.html aligned.
   const interceptText = (segmentId: string | null | undefined): string | null => {
+    if (lang !== 'en') return null;
     const spec = lesson.graph.math_spec;
     const seg = spec?.segments.find((s) => s.id === segmentId);
     if (!spec || !seg?.intercept_note) return null;
-    if (lang === 'en') return seg.intercept_note;
-    const touchesOrigin = spec.points.some(
-      (p) =>
-        p.math_x === 0 &&
-        p.math_y === 0 &&
-        (p.id === seg.from_point_id || p.id === seg.to_point_id),
-    );
-    return touchesOrigin ? ui.mathInterceptOrigin : null;
+    return seg.intercept_note;
   };
   const quizCount = lesson.pack.quiz.length;
   const hasStartedQuiz = Object.values(quizSession.attempts).some(
@@ -584,7 +579,7 @@ export function LessonWorkspace({
                 )}
 
                 {interceptText(activeRevisionTarget.targetLinkId) && (
-                  <p className="notice-body" lang={lang}>
+                  <p className="notice-body" lang="en">
                     <strong>{ui.mathInterceptLabel}</strong>{' '}
                     {interceptText(activeRevisionTarget.targetLinkId)}
                   </p>

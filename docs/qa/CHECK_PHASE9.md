@@ -1,5 +1,7 @@
 # Phase 9 Audit — Docs, Clean-Clone Tests, Links, Demo Script & GHCI 27 Rules
 
+> **Update (31 December 2026 — Phase 7–9 takeover):** `README.md`, `docs/design-and-build-plan.md`, `docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`, `CHECK_PHASE7.md`, `CHECK_PHASE8.md`, `TALKBACK_CHECKLIST.md`, `EVAL_PROTOCOL.md`, `CONSENT_NOTE.md`, and `DEMO_SCRIPT.md` have been synchronized to the latest `main` release. Unapproved Tamil `mathInterceptOrigin` wording from PR #10 has been **withheld** pending teacher review; `scripts/analyze_eval_results.py` is added and verified (`108 passed, 1 skipped` in `pytest`). Known model identifiers recorded in the repo: `gemini-3.5-flash-lite` and `gemini-3.8-flash` (via `google-genai`); **TTS engine/model name and license are not recorded in the repository and must be supplied by the coordinator before submission.** Excluded manual Round 2 deliverables still pending: **`.pptx` deck**, **`3–5 min` `.mp4` (`<= 100 MB`) demo video**, MyCareernet team/cutoff check, physical Android TalkBack + airplane-mode test, Custom SMTP external email test, and live two-account RLS verification.
+
 **Targets audited:**
 - App repository on `origin/main`: `..\GHCI_div` at commit `6af5b903a51872c3f2042dbf8c2b8487749b8966` (`6af5b90` — *fix(nav): push lesson URL synchronously before mount to preserve Back history and direct links*).
 - Submission/QA docs: `docs/qa/DEMO_SCRIPT.md` and `docs/qa/CHECK_PHASE7.md`.

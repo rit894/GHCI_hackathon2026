@@ -14,9 +14,10 @@ Round 2 asks for 3 to 5 minutes, MP4, at most 100 MB. Record only what works on 
 | 3:45-4:00 | Limitations slide | "Three lessons so far, and learner testing is at an early stage." Change this to match what you really did. |
 
 ## Before recording
-- Online, open the lesson list and wait for "All lessons and recordings saved offline" before turning on airplane mode. The landing page alone does not save them.
-- Record only after the TalkBack and airplane-mode checks pass on the phone.
+- Online, open the site and enter `#/lessons` (the Service Worker now starts downloading ~28 MB on the landing page too, so wait until the status pill says `"All lessons and recordings saved offline"` before turning on airplane mode).
+- Use `"Continue without signing in"` so no real email/password appears on screen.
+- Record only after the TalkBack and airplane-mode checks pass on the physical Android phone.
 - Do Not Disturb on, notifications cleared, battery above 50%.
 - TalkBack speech and narration both audible in the screen recording (test 10 seconds first).
-- Add captions.
-- Drop the airplane-mode segment if offline restart has not passed, and do not claim offline use.
+- Add captions; keep the AI-generated TTS disclosure and exact limitations accurate (do not invent learner results; Tamil intercept note is withheld pending Tamil teacher sign-off; `reflex_arc` spatial descriptions remain pending).
+- Drop the airplane-mode segment if offline restart has not passed on the phone, and do not claim offline phone use.

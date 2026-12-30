@@ -81,7 +81,6 @@ export interface UiStrings {
   mathCoordsCardHeading: string;
   mathInvarianceNote: string;
   mathInterceptLabel: string;
-  mathInterceptOrigin: string;
   axisRangeLabel: string;
   axisUnitLabel: string;
   axisDirectionLabel: string;
@@ -237,8 +236,6 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     mathInvarianceNote:
       'திரை அளவு மாறினாலும் இந்த கணித மதிப்புகள் மாறாது.',
     mathInterceptLabel: 'வெட்டுப்புள்ளி குறிப்பு:',
-    mathInterceptOrigin:
-      'கோடு தொடக்கப் புள்ளியில் (0, 0) தொடங்குகிறது; எனவே X-வெட்டுப்புள்ளியும் Y-வெட்டுப்புள்ளியும் 0.',
     axisRangeLabel: 'வரம்பு',
     axisUnitLabel: 'அலகு',
     axisDirectionLabel: 'திசை',
@@ -419,8 +416,6 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     mathInvarianceNote:
       'These mathematical values stay exact across any screen size or zoom.',
     mathInterceptLabel: 'Verified intercept note:',
-    mathInterceptOrigin:
-      'The line starts at the origin (0, 0), so both the X-intercept and the Y-intercept are 0.',
     axisRangeLabel: 'Range',
     axisUnitLabel: 'Unit',
     axisDirectionLabel: 'Direction',

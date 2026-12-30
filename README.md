@@ -9,8 +9,9 @@ Explore the relationships in **science diagrams and a linear mathematical graph*
 >
 > **Current status (`main`):**
 > - **Content & Audio:** All **3 graphs + 6 lesson packs (3 EN + 3 TA)** in `lessons/reference/` are approved under **`Aruna P. (Teacher, Amrita Vidyalayam), 28 Dec 2026`** (`r5.docx` + coordinator confirmation on 30 Dec 2026 for Tamil review; **no separate Tamil reviewer signature fabricated**) with **`130/130` AI-generated text-to-speech (TTS) MP3 clips** — *not human recordings* — (`65` EN + `65` TA, `27.09 MB`) SHA-256 verified (`lessons/audio_manifest.json`) and staged outside Git via GitHub Release **`audio-assets-v1`** (`secrets.AUDIO_ARCHIVE_URL`).
-> - **Application:** Implemented React/TypeScript/Vite PWA featuring a **public bilingual introductory landing page** (`#/`), **auth + guest hash routing** (`#/login`, `#/signup`, `#/forgot`, `#/reset`, `#/verify` with `#btn-auth-guest` *"Continue without signing in"* and offline cached session `dw:offline:user:v1` → `#/dashboard` and `#/lessons`), **Supabase Auth & RLS schema** (`supabase/schema.sql`), `history.pushState`/`popstate` Back navigation inside lessons, guided/free exploration, Focus Mode, `2×` region zoom, accessible numerical table, quizzes with targeted revision, `0.75×/1.0×/1.25×/1.5×` audio speed control, bundled offline fonts (`Mukta Malar` + `Atkinson Hyperlegible` + `JetBrains Mono`), and subpath-aware Service Worker (`/GHCI_hackathon2026/`).
-> - **Pending before final submission:** Live Supabase two-account RLS verification, visual printed-figure confirmation (`R2`, `M2`/`M3`/`M5`), **physical Android TalkBack + Airplane Mode phone QA**, consented learner pilot evaluation, `.ppt`/`.pptx` deck, and Round 2 `.mp4` demo video.
+> - **Application:** Implemented React/TypeScript/Vite PWA featuring a **public bilingual introductory landing page** (`#/`), **auth + guest hash routing** (`#/login`, `#/signup`, `#/forgot`, `#/reset`, `#/verify` with `#btn-auth-guest` *"Continue without signing in"*, `emailRedirectTo` confirmation screen, distinct SMTP/429 error messages + double-submit guards + 60 s cooldowns, and offline cached session `dw:offline:user:v1` with refresh-backoff timeout guard → `#/dashboard` and `#/lessons`), **Supabase Auth & RLS schema** (`supabase/schema.sql`), `history.pushState`/`popstate` Back navigation inside lessons, direct `?stop=`/`?view=quiz` URLs, guided/free exploration, Focus Mode, `2×` region zoom, `>= 44×44 px` touch targets, accessible numerical table, quizzes with targeted revision, `0.75×/1.0×/1.25×/1.5×` audio speed control, bundled offline fonts (`Mukta Malar` + `Atkinson Hyperlegible` + `JetBrains Mono`), and subpath-aware Service Worker (`/GHCI_hackathon2026/`, registered from `#/` on first load via `src/main.tsx`).
+> - **Evaluation tooling:** `scripts/analyze_eval_results.py` (+ `tests/test_eval_analysis.py`) processes genuine `docs/qa/results_template.csv` rows while excluding `preliminary_sighted_dry_run` entries; currently prints **`Evaluation not yet conducted`** (`0` real learner rows).
+> - **Pending manual tasks before final submission:** Custom SMTP setup + real external email confirmation test, live Supabase two-account RLS verification, Tamil teacher approval for the withheld Tamil intercept note (`mathInterceptOrigin`), visual printed-figure confirmation (`R2`, `M2`/`M3`/`M5`), **physical Android TalkBack + Airplane Mode phone QA**, exact TTS engine/model/license record, consented learner pilot evaluation, `.ppt`/`.pptx` deck, and Round 2 `.mp4` demo video.
 
 ## Three Required Hackathon Modules
 
@@ -63,7 +64,8 @@ For linear mathematical graphs (`content_kind: "math_graph"`), [`pipeline/math_e
 | `130` bilingual AI-generated TTS MP3 clips + `0.75×/1.0×/1.25×/1.5×` speed | P0 / P1 | Verified in desktop/SW (`130/130` staged via CI/archive; TTS, not human recordings) |
 | Focus Mode (**Off / Low / Medium / High**), Light / Dark / High-Contrast AAA, `100/115/130%` text | P1 | Implemented *(low-vision Android readability check pending)* |
 | Component / region zoom (`2×`) | P2 | Implemented with limits *(no pan; resets on stop change)* |
-| Subpath-aware offline PWA (`Service Worker` + SHA-256 manifest + bundled fonts) | P0 | Implemented & desktop-verified (`#/login` or `#/lessons` registers SW) |
+| Subpath-aware offline PWA (`Service Worker` + SHA-256 manifest + bundled fonts) | P0 | Implemented & desktop-verified (SW registers immediately on `#/` via `src/main.tsx`; timeout starts after `ready`) |
+| Evaluation CSV analysis (`scripts/analyze_eval_results.py`) | P1 | Implemented & unit-tested (`Evaluation not yet conducted` on empty CSV) |
 | TalkBack-aware haptic feedback | P2 (exp.) | Stripped from default production build (`VITE_HAPTICS=true` only; `35 ms` single pulse on 3 buttons) |
 | DBpedia multilingual enrichment | P2 (opt.) | **Not implemented** (optional authoring enhancement) |
 
@@ -71,7 +73,7 @@ For linear mathematical graphs (`content_kind: "math_graph"`), [`pipeline/math_e
 
 | Layer | Choice |
 | --- | --- |
-| Pipeline & calibration | Python 3.11+, Gemini VLM API, Pillow CV + deterministic linear calibration, `Pydantic >=2.10`, SHA-256 (`shared/canonicalHash.ts`), `pytest` |
+| Pipeline & calibration | Python 3.11+, Gemini VLM API (`google-genai`; logged runs used `gemini-3.5-flash-lite` & `gemini-3.8-flash`), Pillow CV + deterministic linear calibration, `Pydantic >=2.10`, SHA-256 (`shared/canonicalHash.ts`), `pytest` |
 | Student app & offline PWA | React 19, TypeScript 5.8, Vite 8 (`base: '/GHCI_hackathon2026/'`), bundled OFL-1.1 fonts (`Mukta Malar`, `Atkinson Hyperlegible`, `JetBrains Mono`), Service Worker |
 | Auth & per-user sync | Supabase Auth + PostgreSQL RLS + explicit least-privilege grants (`supabase/schema.sql`; accepts `sb_publishable_...` / `anon` JWT, rejects `sb_secret_...` / `service_role` JWT) |
 | Hosting & CI/CD | GitHub Pages (`build_type: workflow`) + GitHub Actions (`.github/workflows/deploy-pages.yml`) + Release tag `audio-assets-v1` |
@@ -82,22 +84,23 @@ For linear mathematical graphs (`content_kind: "math_graph"`), [`pipeline/math_e
 | --- | --- | --- | --- |
 | Phases 1–3 | Yashika (`@Yashika016`) | Science/math extraction, validation, content review | Code & 6 approved packs integrated; visually confirm printed `R2` & `M2`/`M3`/`M5` against local NCERT scans |
 | Phases 4–6 | Divendraa (`@divyendrhaa`) | Public landing page, auth/guest/offline session UI, Back history, PWA, offline & GitHub Pages integration | Merged to `main`; live two-account Supabase check pending |
-| Phases 7–9 | Vishanth (`@vishanth14`) | Physical Android TalkBack QA, learner evaluation, demo video, slides & submission | Phase 7–9 desktop/eval audits complete; phone QA, pilot, video & slides pending before `3 Jan 2027` |
+| Phases 7–9 | Vishanth (`@vishanth14`; coordinator takeover on 31 Dec 2026 for automatable work) | Automated Phase 7 QA, Phase 8 kit & `scripts/analyze_eval_results.py`, doc sync; manual Android TalkBack, pilot, PPTX & video pending | Automated QA & docs complete; manual phone QA, pilot, `.pptx` & `.mp4` pending before `3 Jan 2027` |
 
 ## Known Limitations & Honest Disclosures
 
 - **Review caveats retained from `r5.docx`:** Printed Fig. 6.2 junction (`R2`) and printed Fig. 4.11(c) outer grid edges/marks (`M2`/`M3`/`M5`) require visual confirmation against local scans; `human_blood_circulation` `q3_reverse` keeps `"Which side of the heart…"` / `"இதயப் பகுதி…"` to match recorded audio; `C4` keeps accurate oxygenation-colour wording; Page 15 separate Tamil-reviewer box was left blank (covered by coordinator confirmation on 30 Dec 2026).
-- **Audio provenance & Tamil pronunciation quirks:** All 130 narration clips (65 EN + 65 TA) are **AI-generated text-to-speech (TTS)**, not human speaker recordings. In 3 `position_time_graph` (`ta`) clips, abbreviated `வி` reads as `"vi"` instead of `"வினாடி"` (`overview.mp3` / `p-1.mp3`, `part_x_axis.mp3` / `p-2.mp3`, and `link_s6.mp3` label / `p-16.mp3`); full `வினாடி` reads cleanly elsewhere.
-- **Unrendered / missing lesson metadata in the UI:**
+- **Audio provenance & Tamil pronunciation quirks:** All 130 narration clips (65 EN + 65 TA) are **AI-generated text-to-speech (TTS)**, not human speaker recordings. *(Exact TTS engine/model name and license are not recorded in the repository and must be verified by the coordinator before submission.)* In 3 `position_time_graph` (`ta`) clips, abbreviated `வி` reads as `"vi"` instead of `"வினாடி"` (`overview.mp3` / `p-1.mp3`, `part_x_axis.mp3` / `p-2.mp3`, and `link_s6.mp3` label / `p-16.mp3`); full `வினாடி` reads cleanly elsewhere.
+- **Unrendered / withheld / missing lesson metadata in the UI:**
   - `reflex_arc` sets `spatial_description: null` on all 8 parts (`lessons/reference/reflex_arc.{en,ta}.json`), so the app displays only the honest fallback message.
-  - `position_time_graph` `intercept_note` is gated on `lang === 'en'` in `src/components/LessonWorkspace.tsx`, so Tamil mode hides the X/Y-intercept note.
+  - `position_time_graph` `intercept_note` is shown in **English only** (approved in `position_time_graph.graph.json`). The unapproved Tamil sentence proposed in PR #10 (`ui.mathInterceptOrigin`) has been **withheld** pending independent Tamil teacher sign-off, keeping the live Tamil app matched to `docs/qa/baselines/position_time_graph.ta.html`.
   - `math_spec.variable_relationship` (`linear_position_equals_20_times_time`, `src/types/lesson.ts`) is stored in JSON but never rendered to students in the UI.
 - **App & verification limits observed in code:**
-  - **Service Worker registration scope:** `src/App.tsx` mounts `<Access />` only when `activeView !== 'home'`, so visiting the landing page (`#/`) alone does not register `sw.js` (visit `#/login` or `#/lessons` first so the offline-saved confirmation appears before turning off connectivity).
+  - **Custom SMTP & email delivery status:** Frontend distinguishes `over_email_send_rate_limit`, `over_request_rate_limit`, `email_address_not_authorized`, `5xx`/SMTP delivery failures, and obfuscated duplicate signups (`identities: []`) with double-submit guards and 60 s cooldowns, **but Custom SMTP configuration and real external email delivery must be completed and tested in Supabase Dashboard** (default free SMTP caps ~2 emails/hour project-wide and restricts external recipients).
+  - **Service Worker first-load download:** `src/main.tsx` registers `sw.js` immediately on `#/` in production, initiating a ~28 MB background download on first visit.
   - **`2×` zoom limits:** `src/components/DiagramCanvas.tsx` applies `transform: scale(2)` inside `overflow: hidden` with no pan controls and resets zoom when changing module or active item.
   - **Haptics implementation vs. plan:** Opt-in haptics (`VITE_HAPTICS=true`, stripped from default production builds) call `navigator.vibrate(35)` (a single `35 ms` pulse, not a double-pulse pattern) on only 3 forward-step `[data-feedback]` buttons (`#btn-start-guided-route`, `#btn-next-math-point`, `#btn-guided-next`).
-  - **Stale browser test script:** `tests/phase6_browser.py` still targets pre-landing selectors (`#btn-open-module-position_time_graph` directly at `/`) and synthetic silent `.wav` fixtures.
-  - **Not yet executed:** Physical Android phone testing with TalkBack and Airplane Mode, live two-account Supabase signup/RLS verification, and consented learner pilot evaluation.
+  - **Stale legacy browser script:** `tests/phase6_browser.py` still targets pre-landing selectors (`#btn-open-module-position_time_graph` directly at `/`) and synthetic silent `.wav` fixtures.
+  - **Not yet executed:** Physical Android phone testing with TalkBack and Airplane Mode, real external SMTP signup/verification test, live two-account Supabase RLS verification, and consented learner pilot evaluation (`scripts/analyze_eval_results.py` reports `Evaluation not yet conducted`).
 - **Skipped local-scan test:** `test_math_extractor_recovers_real_fig_4_11c_points` skips on clean clones (`data/raw_scans/` is gitignored).
 - **Security/dependency notes:** Canonical SHA-256 hashes prove tamper detection, not cryptographic teacher identity; Pillow `<= 13.0.0` advisory `GHSA-rr9w-vmjp-9cg9` has no upstream patch (`PIL.ImageMath` unused); `HTMLMediaElement.playbackRate` does not change TalkBack's speech rate.
 
@@ -111,7 +114,8 @@ npm ci
 pip install -r requirements.txt
 
 # 2. Run Python & TypeScript unit/boundary checks (on Windows use `py -m pytest -q`)
-python -m pytest -q                               # 105 passed, 1 skipped (raw scan gitignored)
+python -m pytest -q                               # 108 passed, 1 skipped (raw scan gitignored)
+python scripts/analyze_eval_results.py            # prints "Evaluation not yet conducted" on empty CSV
 npm run test:hash && npm run test:phase4 && npm run test:boundaries && npm run test:phase5 && npm run test:auth
 
 # 3. Preview build (works without the external audio archive; omits MP3 clips)

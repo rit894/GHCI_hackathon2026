@@ -53,3 +53,18 @@ Ratings are 1 to 5, where 5 is good (for effort, 5 = very little effort). Write 
 - **Vibration:** write haptics_status = not_in_build. Write tested only if you use a special build with vibration on.
 - **language:** en / ta. **vision_group:** blind / low_vision / preliminary_sighted_dry_run.
 - **Sighted practice runs:** code them DRY-1, DRY-2, set is_preliminary = yes, and never add them to learner totals.
+
+## Baseline Parity Note (31 Dec 2026)
+
+`baselines/position_time_graph.ta.html` omits the X/Y-intercept sentence because the unapproved Tamil `mathInterceptOrigin` string from PR #10 has been withheld from the live Tamil app pending independent Tamil teacher sign-off. Approved English mode (`position_time_graph.en.html` and the live EN app) retains the signed English `intercept_note`.
+
+## Automated Analysis Command
+
+After entering genuine evaluation rows into `docs/qa/results_template.csv` (keeping signed consent forms private and outside Git), run:
+
+```bash
+python scripts/analyze_eval_results.py
+python scripts/analyze_eval_results.py --format json
+```
+
+On an empty template (or when only `preliminary_sighted_dry_run` rows exist), the script prints `Evaluation not yet conducted` and excludes sighted dry runs from learner totals.
