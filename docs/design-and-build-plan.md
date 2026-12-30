@@ -6,11 +6,11 @@ Three-person team plan · written 25 December 2026 · updated 26 December 2026
 
 Diagram Walkthrough enables blind and low-vision Tamil-speaking Class 9–10 students to independently explore, navigate, and understand **three representative educational modules** — sequential biological diagrams, cyclic biological diagrams, and a linear Cartesian mathematical graph — offline, using a shared structured JSON representation with Tamil as the primary demonstration language, English scientific/mathematical terminology support, and future extensibility to other Indian languages. AI drafts each lesson, qualified human reviewers verify every relationship and numerical value, and the student’s phone runs only approved offline content.
 
-> **Repository implementation status (updated 30 December 2026 — `divendraa/phases-4-6`):**
-> - **Content & Audio (Phases 1–3 integrated):** All **3 graphs + 6 lesson packs (3 EN + 3 TA)** in `lessons/reference/` are approved under `Aruna P. (Teacher, Amrita Vidyalayam), 28 Dec 2026` (`r5.docx` + coordinator confirmation on 30 Dec 2026 for Tamil review; **no separate Tamil reviewer signature fabricated**). All **`130/130` AI-generated text-to-speech (TTS) MP3 clips** — *not human recordings* — (`65` EN + `65` TA, `27.09 MB`) are SHA-256 verified (`lessons/audio_manifest.json`) and packaged outside Git as `audio_assets_130.tar.gz` (`audio-assets-v1` GitHub Release, `secrets.AUDIO_ARCHIVE_URL`). Pristine pre-approval draft fixtures are preserved in `tests/fixtures/draft_reference/`.
-> - **Frontend, Auth & Deployment (Phases 4–6 implemented):** Public bilingual introductory landing page (`src/components/LandingPage.tsx`), **authentication-first hash routing** (`#/` public → `#/login`, `#/signup`, `#/forgot`, `#/reset` → protected `#/dashboard` & `#/lessons`), Supabase Auth & PostgreSQL RLS schema (`supabase/schema.sql`), guided/free exploration, *Where am I?*, Focus Mode, accessible HTML math data table, quizzes & targeted revision, `0.75×/1.0×/1.25×/1.5×` audio speed control, bundled offline fonts (`Mukta Malar`, `Atkinson Hyperlegible`, `JetBrains Mono`), and subpath-aware Service Worker deployed via **GitHub Pages** (`.github/workflows/deploy-pages.yml` → `https://rit894.github.io/GHCI_hackathon2026/`).
-> - **Verified release results:** `VITE_BASE_PATH=/GHCI_hackathon2026/ npm run build:release` → **`{ complete: true, packs: 6, expected: 130, found: 130 }`** · `pytest` **`105 passed, 1 skipped`** · all 7 TypeScript suites passing · Playwright subpath verification **`130/130` MP3 decodes**, offline HTTP `206` Range fetches, offline `Mukta Malar` `400/600/700`, auth-first redirects, SW tamper detection, and `0` console/font errors.
-> - **Still pending:** Live Supabase project variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) + dedicated demo Gmail learner account & two-account RLS test, visual printed-figure checks (`R2`, `M2`/`M3`/`M5`), PR merge to `main`, **physical Android TalkBack QA**, and consented learner pilot evaluation.
+> **Repository implementation status (`main` — Phases 1–6 integrated):**
+> - **Content & Audio (Phases 1–3 complete):** All **3 graphs + 6 lesson packs (3 EN + 3 TA)** in `lessons/reference/` are approved under `Aruna P. (Teacher, Amrita Vidyalayam), 28 Dec 2026` (`r5.docx` + coordinator confirmation on 30 Dec 2026 for Tamil review; **no separate Tamil reviewer signature fabricated**). All **`130/130` AI-generated text-to-speech (TTS) MP3 clips** — *not human recordings* — (`65` EN + `65` TA, `27.09 MB`) are SHA-256 verified (`lessons/audio_manifest.json`) and packaged outside Git as `audio_assets_130.tar.gz` (`audio-assets-v1` GitHub Release, `secrets.AUDIO_ARCHIVE_URL`). Pristine pre-approval draft fixtures are preserved in `tests/fixtures/draft_reference/`.
+> - **Frontend, Auth, Guest & Offline PWA (Phases 4–6 implemented on `main`):** Public bilingual introductory landing page (`src/components/LandingPage.tsx`), hash routing (`#/` landing → `#/login`, `#/signup`, `#/forgot`, `#/reset`, `#/verify` → `#/dashboard` & `#/lessons`) with both **Supabase Auth/RLS (`supabase/schema.sql`)** and **Guest Mode (`#btn-auth-guest`, *"Continue without signing in"*)**, offline cached auth session (`dw:offline:user:v1`), in-lesson **`history.pushState`/`popstate` Back navigation**, guided/free exploration, Focus Mode, `2×` region zoom, accessible HTML math data table, quizzes & targeted revision, `0.75×/1.0×/1.25×/1.5×` audio speed control, bundled offline fonts (`Mukta Malar`, `Atkinson Hyperlegible`, `JetBrains Mono`), and subpath-aware Service Worker deployed via **GitHub Pages** (`.github/workflows/deploy-pages.yml` → `https://rit894.github.io/GHCI_hackathon2026/`).
+> - **Coordinate calibration docs:** See [`docs/format-notes.md`](format-notes.md) for the `v1.0`/`v1.1` schema, `[0, 1]` normalised vs. calibrated `math_x`/`math_y` separation, and linear validation guards.
+> - **Still pending:** Live Supabase two-account RLS verification, visual printed-figure checks (`R2`, `M2`/`M3`/`M5`), **physical Android TalkBack + Airplane Mode phone QA**, consented learner pilot evaluation, `.ppt`/`.pptx` deck, and Round 2 `.mp4` demo video.
 >
 > *Historical 27 December 2026 baseline note (superseded above):* PR #3 merged Phases 1–2 (`3e665502`), `60d5ff1e`/`930d9e1` hardened evaluation & `review_app.py`, and Phase 3 tooling (`approval.py`, `lesson_generator.py`, `export_handover.py`, `run_phase3.py`) generated 6 dev-draft packs (`lessons/generated/`).
 
@@ -26,9 +26,9 @@ Diagram Walkthrough enables blind and low-vision Tamil-speaking Class 9–10 stu
 
 | Module | Type | Source & Status | Focus |
 | --- | --- | --- | --- |
-| **1. Reflex arc** (`reflex_arc`) | Science diagram (`chain`) | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 6, Fig. 6.2, p. 103 · *Draft JSON on `main` (unapproved)* | Sequential biological relationships (+ branch arrow to brain) |
-| **2. Human blood circulation** (`human_blood_circulation`) | Science diagram (`loop`) | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 5, Fig. 5.11, p. 92 · *Draft JSON on `main` (unapproved)* | Cyclic and interconnected double-circulation biological relationships |
-| **3. Position–Time graph** (`position_time_graph`) | Mathematical graph (`linear_cartesian`) | NCERT – *Exploration: Textbook of Science for Grade 9* (English medium, First Edition, April 2026), Ch. 4, Fig. 4.11(c), p. 58 · *Draft JSON on `main` (unapproved)* | Numerical & spatial relationships (constant positive velocity `20 m/s`, axes, scale, coordinates, slope, origin) |
+| **1. Reflex arc** (`reflex_arc`) | Science diagram (`chain`) | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 6, Fig. 6.2, p. 103 · *Approved JSON + EN/TA packs on `main` (printed `R2` junction check noted)* | Sequential biological relationships (+ branch arrow to brain) |
+| **2. Human blood circulation** (`human_blood_circulation`) | Science diagram (`loop`) | NCERT Class 10 Science (English medium, Reprint 2026–2027), Ch. 5, Fig. 5.11, p. 92 · *Approved JSON + EN/TA packs on `main`* | Cyclic and interconnected double-circulation biological relationships |
+| **3. Position–Time graph** (`position_time_graph`) | Mathematical graph (`linear_cartesian`) | NCERT – *Exploration: Textbook of Science for Grade 9* (English medium, First Edition, April 2026), Ch. 4, Fig. 4.11(c), p. 58 · *Approved JSON + EN/TA packs on `main` (printed `M2`/`M3`/`M5` check noted)* | Numerical & spatial relationships (constant positive velocity `20 m/s`, axes, scale, coordinates, slope, origin) |
 
 *Supplementary optional reference noted in PR #3:* **Human heart** (Ch. 5, Fig. 5.10, p. 92, `structure`) — cross-reference only, outside the three required modules.
 
@@ -116,7 +116,7 @@ No graph database is introduced; the JSON-based design remains the primary inter
 - **Science diagrams — supplementary (non-blocking):** Normalised centre-point distance error; bounding-box IoU where available.
 - **Mathematical graphs:** Axis label accuracy; scale and unit correctness; point detection precision & recall; numerical coordinate error (checked against resolution/tick-based tolerance); trend classification accuracy; human correction count.
 
-## What the student can do *(planned features)*
+## What the student can do *(implemented vs. optional status)*
 
 | Feature | Priority | Modules | Behaviour |
 | --- | --- | --- | --- |
@@ -131,8 +131,8 @@ No graph database is introduced; the JSON-based design remains the primary inter
 | Audio | P0 | All 3 | On-demand play, pause, replay (one clip at a time, no autoplay) |
 | Audio playback speed | P1 | All 3 | `0.75x`, `1.0x` (default), `1.25x`, `1.5x` via `HTMLMediaElement.playbackRate`; persists offline without altering TalkBack speech rate |
 | Focus Mode | P1 | All 3 | User-controlled highlight + surrounding dimming (**Off / Low / Medium / High**) + non-colour outline; highlights selected component/point/segment while keeping axis labels & numbers readable |
-| Component / region zoom | P2 | All 3 | Optional zoom with reset control and aligned coordinates |
-| Haptic feedback | P2 (exp.) | All 3 | Disabled by default, opt-in with **Preview vibration**, short double-pulse on explicit activation only, cooldown, device fallback |
+| Component / region zoom | P2 | All 3 | **Implemented (`2×`):** Zoom toggle around selected item (`overflow: hidden`, no pan, resets on item change) |
+| Haptic feedback | P2 (exp.) | All 3 | **Gated (`VITE_HAPTICS=true` only, stripped in default release):** Single `35 ms` pulse on 3 forward buttons (`Preview vibration` available) |
 | Quiz & Revision | P0 | All 3 | Direct/two-step/reverse/ordering (science) & axis/point/trend/relationship questions (math); wrong answers jump straight to the missed link/point and return |
 
 *Illustrative mathematical narration only (actual narration must use teacher-verified values):* “The selected point has an X value of two and a Y value of four. The next point shows a higher Y value.”
@@ -148,12 +148,12 @@ No graph database is introduced; the JSON-based design remains the primary inter
 
 Disabled by default; explicit opt-in with **"Preview vibration"** before enabling; experimental short double-pulse pattern (not assumed universally distinguishable from TalkBack); triggered **only** on explicit component/point activation (never on focus changes, swipe navigation, scrolling, or passive touch exploration); cooldown against rapid taps; browser Vibration API with graceful fallback (no native dependencies, unchanged PWA); never overrides TalkBack settings or relies on automatic TalkBack detection; coordinates are not mandatory for triggering vibration. Exclude from student-facing release if testing reveals confusion, discomfort, sensory overload, or insufficient benefit.
 
-### Focus Mode (P1 — planned) & spatial orientation (P1 — planned)
+### Focus Mode (P1 — implemented) & spatial orientation (P1 — implemented for circulation & math)
 
 - **Focus Mode (Divendraa, supporting Yashika, testing Vishanth):** Lightweight responsive SVG/CSS bounding-box overlay with non-colour outline and **Off / Low / Medium / High** dimming; preserves surrounding context and immediate reset; renders smaller nested boxes above larger ones (e.g., `relay_neuron` inside `spinal_cord` and `motor_neuron` inside `sensory_neuron` in `reflex_arc`); falls back gracefully when only `(x, y)` or no spatial data exists; **no new AI segmentation model**. For mathematical graphs, highlights selected point and connected segment while keeping axis labels/numbers readable.
 - **Spatial orientation (Yashika & Divendraa, testing Vishanth):** Human-verified, offline, on-demand diagram-relative descriptions inside *Where am I?* (never confuses position with scientific relationship, proximity with connection, or screen-left/right with anatomical left/right; refers to physical component regions, never labels/pointers; zero live AI on device).
 
-## Optional multilingual knowledge enrichment: DBpedia (P2 — optional, planned)
+## Optional multilingual knowledge enrichment: DBpedia (P2 — optional, not implemented)
 
 **Owner:** Yashika · **Alternative:** Wikidata · **Status:** Optional authoring enhancement (not implemented, not a mandatory submission blocker).
 
@@ -182,7 +182,7 @@ Frontend must use actual rendered image dimensions and offsets (not container di
 | Lesson data | Two-file JSON (`*.graph.json` with `content_kind: "science_diagram" | "math_graph"` + `*.<lang>.json` packs) |
 | Student app | React 19, TypeScript 5.8, and Vite 8 (`base: '/GHCI_hackathon2026/'` installable offline PWA) |
 | Hosting & CI/CD | GitHub Pages (`build_type: workflow`) + GitHub Actions (`.github/workflows/deploy-pages.yml`) + Release tag `audio-assets-v1` (`secrets.AUDIO_ARCHIVE_URL`) |
-| Auth & per-user progress | Supabase Auth + PostgreSQL RLS + explicit least-privilege grants (`supabase/schema.sql`; accepts `sb_publishable_...` / `anon` JWT, rejects `sb_secret_...` / `service_role` JWT). *Note: replaces earlier guest-first/no-account plan; initial login requires internet; GitHub Pages serves public static assets (client login gates UI/progress, not static file confidentiality).* |
+| Auth, Guest Mode & offline session | Supabase Auth + PostgreSQL RLS + explicit least-privilege grants (`supabase/schema.sql`; accepts `sb_publishable_...` / `anon` JWT, rejects `sb_secret_...` / `service_role` JWT) + **Guest Mode (`#btn-auth-guest`)** + cached offline profile `dw:offline:user:v1` (`src/lib/authService.ts`) preserving offline restarts/expired tokens + `history.pushState`/`popstate` Back history. *(Initial login requires internet; GitHub Pages serves public static assets.)* |
 | Offline fonts | Bundled OFL-1.1 `@fontsource/mukta-malar` (`400/600/700`), `@fontsource/atkinson-hyperlegible`, `@fontsource/jetbrains-mono` |
 | Audio playback speed (P1) | `HTMLMediaElement.playbackRate` (`0.75x`, `1.0x`, `1.25x`, `1.5x`) for recorded clips only |
 | Overlays / Focus Mode (P1) | Responsive SVG or CSS bounding-box/point/segment overlay with non-colour outline |
@@ -292,13 +292,13 @@ Yashika completes Phases 1–3, then Divendraa completes Phases 4–6, then Vish
 4. Prepare slides covering barrier, solution, demo, collected results only, limitations, and future scope.
 5. Verify official GHCI 2026 rules, test every link, keep backup copy, and submit before **3 January 2027** *(exact time per official rules)*.
 
-## Phase 1 & Phase 2 baseline on `main`, live accuracy & remaining Phase 3–9 work
+## Implemented Pipeline, App & Evaluation Status (`main`)
 
-1. **`pipeline/schemas.py` & `pipeline/validator.py` *(merged on `main`)*:** Backwards-compatible `v1.0`/`v1.1` `content_kind`, `MathSpec`, `image.sha256`, optional `spatial_description`, `AUDIT-01`–`12`, and `NEW-01`–`10` guards (incl. science & math approval blocking, orthogonality/origin/tolerance/vertical checks, audio extension allowlist).
-2. **`lessons/reference/` *(3 unapproved draft triples on `main`)*:** `reflex_arc`, `human_blood_circulation`, and `position_time_graph` `{graph,en,ta}.json` (`status: "draft"`, `is_dev_draft_only: true`).
-3. **`shared/canonicalHash.ts` & interop tests *(merged on `main`)*:** Exact `v1.0`/`v1.1` Py↔TS parity, `hasUnresolvedReviewFlags()` approval blocking, `needs_review` invalidation (`AUDIT-17`), **10/10** Node/TS groups passed.
-4. **Phase 2 pipeline (`pipeline/{image_prep,prompts,extractor,math_extractor,evaluator,review_app,run_phase2_eval}.py` — *merged & hardened `60d5ff1e`*):** Pre-read/25 MP image prep, prompt-injection-guarded `PROMPT_VERSION = "2.3"`, Gemini VLM caller with HTTP-status classification, first-quadrant Pillow CV + deterministic calibration with tolerance-gated dynamic snapping, `image_y=None`-safe evaluator, CSRF/Host/Origin/CSP/MIME/atomic-write/pixel-overlay localhost review UI, and non-zero failure exits in `run_phase2_eval.py`.
-5. **Frontend app (`src/`, Phases 4–6 — *not started*) & QA/Eval (Phases 7–9 — *not started*):** React/TS/Vite HTTPS PWA, accessible `<table>`, Focus Mode, P1 speeds, Service Worker, optional P2 haptics, `130` audio clips, teacher/bilingual approvals, QA matrix, baselines, consent & learner evaluation.
+1. **`pipeline/schemas.py` & `pipeline/validator.py` *(on `main`)*:** Backwards-compatible `v1.0`/`v1.1` `content_kind`, `MathSpec`, `image.sha256`, optional `spatial_description`, `AUDIT-01`–`12`, and `NEW-01`–`10` guards (see [`docs/format-notes.md`](format-notes.md)).
+2. **`lessons/reference/` *(approved on `main`)*:** `reflex_arc`, `human_blood_circulation`, and `position_time_graph` `{graph,en,ta}.json` (`status: "approved"`, `is_dev_draft_only: false`, `Aruna P.`), with pre-approval draft fixtures preserved in `tests/fixtures/draft_reference/`.
+3. **`shared/canonicalHash.ts` & test suites *(on `main`)*:** Exact `v1.0`/`v1.1` Py↔TS parity (`test:hash`, `test:phase4`, `test:boundaries`, `test:phase5`, `test:auth`, `test:phase6`, `test:prod`, plus `python -m pytest -q`).
+4. **Phase 2 pipeline (`pipeline/{image_prep,prompts,extractor,math_extractor,evaluator,review_app,run_phase2_eval}.py` — *on `main`*):** Pre-read/25 MP image prep, prompt-injection-guarded `PROMPT_VERSION = "2.3"`, Gemini VLM caller, first-quadrant Pillow CV + deterministic calibration with tolerance-gated dynamic snapping, CSRF-hardened localhost review UI (`review_app.py`), and evaluator metrics.
+5. **Frontend PWA (`src/` — *Phases 4–6 merged on `main`*) & QA/Eval (`docs/qa/`):** Public landing page, auth + guest + offline session cache (`dw:offline:user:v1`), `pushState`/`popstate` Back support, Focus Mode, `2×` zoom, accessible math `<table>`, P1 audio speeds with 130 external AI-TTS MP3s (`audio-assets-v1`), and subpath-aware Service Worker; Phase 7–9 QA/eval documentation drafted while **physical Android TalkBack QA, consented learner pilot evaluation, PPT deck, and demo video remain pending**.
 
 ### Live Gemini extraction accuracy *(raw AI / unsnapped vs. tick-snapped)*
 
@@ -312,7 +312,8 @@ Yashika completes Phases 1–3, then Divendraa completes Phases 4–6, then Vish
 
 ## Known limitations & risk mitigation
 
-- **Current repo gaps:** Phases 1–2 are merged on `main` (`3e665502`) as unapproved drafts. Phase 3 teacher/bilingual approvals, `130` recorded audio clips (`65` EN + `65` TA), frontend PWA (Phases 4–6), QA/learner evaluations (Phases 7–9), and optional P2 DBpedia lookup are not built yet.
+- **Remaining pending external work:** Physical Android phone + TalkBack + Airplane Mode verification, consented blind/low-vision learner pilot evaluation, live two-account Supabase verification, visual checks against local printed NCERT scans (`R2`, `M2`/`M3`/`M5`), optional P2 DBpedia enrichment (**not implemented**), PPT deck, and demo video.
+- **Current UI & lesson-metadata gaps verified in code:** `reflex_arc` sets `spatial_description: null` on all 8 parts (only the fallback message displays); `position_time_graph` `intercept_note` is gated on `lang === 'en'` (`src/components/LessonWorkspace.tsx`); `math_spec.variable_relationship` is not rendered in the UI; `src/App.tsx` mounts `<Access />` (SW registration) only when `activeView !== 'home'`; `DiagramCanvas.tsx` implements `2×` zoom with `overflow: hidden`, no pan, and reset on stop change; `VITE_HAPTICS=true` sends a single `35 ms` `navigator.vibrate(35)` pulse on 3 forward-step buttons rather than the double-pulse design; `tests/phase6_browser.py` targets pre-landing selectors and synthetic `.wav` fixtures; 3 Tamil `position_time_graph` AI-TTS clips read abbreviated `வி` as `"vi"`.
 - **Skipped physical-image test:** `test_math_extractor_recovers_real_fig_4_11c_points` (`@pytest.mark.local_scan`) is skipped on clean clones because raw NCERT scans in `data/raw_scans/` stay local and gitignored.
 - **Evaluator & pipeline limits (`930d9e1`):** `evaluate_science_extraction()` now adds relation-type-aware `typed_link_*` metrics alongside `(from, to)` topology; `metadata_change_count` is separated from semantic `human_correction_count`; undetected math strokes no longer fall back to `y_min` (ticks omitted, spanning segments flagged `needs_attention=True`, zero detections raise `ValueError`). Pillow CV grid detection supports clean straight-on **first-quadrant** (`x_min >= 0, y_min >= 0`) blue-stroke graph-paper plots only (4-quadrant negative-axis plots raise `ValueError`); self-reported Gemini confidence (`0.99` on `IoU = 0.0` boxes) cannot replace human review. Pillow `<= 13.0.0` advisory `GHSA-rr9w-vmjp-9cg9` is noted in `requirements.txt` (`PIL.ImageMath` unused).
 - **Integrity vs. identity:** SHA-256 digests prove **tamper detection**, not cryptographic teacher identity (no authentication/signing system exists).
