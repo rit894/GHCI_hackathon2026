@@ -21,9 +21,10 @@ from pipeline.validator import (
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REF_DIR = REPO_ROOT / "lessons" / "reference"
-GRAPH_PATH = REF_DIR / "reflex_arc.graph.json"
-EN_PATH = REF_DIR / "reflex_arc.en.json"
-TA_PATH = REF_DIR / "reflex_arc.ta.json"
+DRAFT_REF_DIR = REPO_ROOT / "tests" / "fixtures" / "draft_reference"
+GRAPH_PATH = DRAFT_REF_DIR / "reflex_arc.graph.json"
+EN_PATH = DRAFT_REF_DIR / "reflex_arc.en.json"
+TA_PATH = DRAFT_REF_DIR / "reflex_arc.ta.json"
 
 
 def _load_json(path: Path) -> dict:
@@ -78,6 +79,26 @@ def test_reflex_arc_reference_language_packs_valid_and_unapproved(
         "reverse",
         "ordering",
     }
+
+
+def test_live_reflex_arc_reference_is_approved_with_complete_audio() -> None:
+    graph, g_report = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
+    assert graph is not None and g_report.valid is True and g_report.error_count == 0
+    assert graph.structure_review.status == "approved"
+    assert graph.structure_review.reviewer_name == "Aruna P. (Teacher, Amrita Vidyalayam)"
+    assert graph.structure_review.content_hash == compute_graph_hash(graph)
+
+    for lang in ("en", "ta"):
+        pack, report = load_and_validate_language_pack_file(REF_DIR / f"reflex_arc.{lang}.json", graph=graph)
+        assert pack is not None and report.valid is True and report.error_count == 0
+        assert pack.review.status == "approved"
+        assert pack.review.is_dev_draft_only is False
+        assert pack.linked_graph_hash == graph.structure_review.content_hash
+        assert pack.review.content_hash == compute_language_pack_hash(pack)
+        assert pack.overview.audio_file is not None
+        assert all(p.audio_file for p in pack.parts.values())
+        assert all(l.audio_file for l in pack.links.values())
+        assert all(q.audio_file for q in pack.quiz)
 
 
 def test_rejects_duplicate_part_and_link_ids() -> None:

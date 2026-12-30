@@ -5,7 +5,7 @@ import { loadAndVerifyLessonPackage } from '../src/lib/lessonLoader.ts';
 
 const failures: string[] = [];
 for (const id of ['reflex_arc', 'human_blood_circulation', 'position_time_graph']) {
-  const read = (suffix: string) => JSON.parse(readFileSync('lessons/reference/' + id + '.' + suffix + '.json', 'utf8'));
+  const read = (suffix: string) => JSON.parse(readFileSync('tests/fixtures/draft_reference/' + id + '.' + suffix + '.json', 'utf8'));
   const original = read('graph');
   const math = id === 'position_time_graph';
   const cases = ['missing image', 'missing source', 'bad summary', 'bad box', 'partial coordinate',

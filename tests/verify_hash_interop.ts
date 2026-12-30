@@ -15,6 +15,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 const fixturePath = path.join(__dirname, "fixtures", "hash_interop_fixtures.json");
+const draftRefDir = path.join(__dirname, "fixtures", "draft_reference");
 const refDir = path.join(repoRoot, "lessons", "reference");
 
 const fixtures = JSON.parse(fs.readFileSync(fixturePath, "utf-8"));
@@ -42,7 +43,7 @@ assert.throws(() => canonicalJson({ "\u00e9": 1, "e\u0301": 2 }));
 passed++;
 
 // NEW-01: v1.0 graph & language pack with explicit default/null v1.1 keys hash identically to omitted form
-const v1Reflex = JSON.parse(fs.readFileSync(path.join(refDir, "reflex_arc.graph.json"), "utf-8"));
+const v1Reflex = JSON.parse(fs.readFileSync(path.join(draftRefDir, "reflex_arc.graph.json"), "utf-8"));
 const v1ReflexNoSha = structuredClone(v1Reflex);
 delete v1ReflexNoSha.image.sha256;
 const v1ReflexExplicit = structuredClone(v1ReflexNoSha);
@@ -56,7 +57,7 @@ assert.equal(await computeGraphHash(v1ReflexExplicit), legacyHash, "NEW-01: expl
 assert.equal(v1ReflexExplicit.content_kind, "science_diagram", "NEW-01: computeGraphHash mutated caller");
 assert.equal(v1ReflexExplicit.parts[0].spatial_description, null, "NEW-01: computeGraphHash mutated nested part");
 
-const v1ReflexEn = JSON.parse(fs.readFileSync(path.join(refDir, "reflex_arc.en.json"), "utf-8"));
+const v1ReflexEn = JSON.parse(fs.readFileSync(path.join(draftRefDir, "reflex_arc.en.json"), "utf-8"));
 const v1ReflexEnExplicit = structuredClone(v1ReflexEn);
 v1ReflexEnExplicit.parts.receptor.spatial_description = null;
 assert.equal(
@@ -103,9 +104,17 @@ const modules = [
 ];
 
 for (const mod of modules) {
-  const graph = JSON.parse(fs.readFileSync(path.join(refDir, `${mod.name}.graph.json`), "utf-8"));
-  const en = JSON.parse(fs.readFileSync(path.join(refDir, `${mod.name}.en.json`), "utf-8"));
-  const ta = JSON.parse(fs.readFileSync(path.join(refDir, `${mod.name}.ta.json`), "utf-8"));
+  const graph = JSON.parse(fs.readFileSync(path.join(draftRefDir, `${mod.name}.graph.json`), "utf-8"));
+  const en = JSON.parse(fs.readFileSync(path.join(draftRefDir, `${mod.name}.en.json`), "utf-8"));
+  const ta = JSON.parse(fs.readFileSync(path.join(draftRefDir, `${mod.name}.ta.json`), "utf-8"));
+
+  // Verify live approved release lessons in lessons/reference/ also verify cleanly in TS
+  const liveGraph = JSON.parse(fs.readFileSync(path.join(refDir, `${mod.name}.graph.json`), "utf-8"));
+  const liveEn = JSON.parse(fs.readFileSync(path.join(refDir, `${mod.name}.en.json`), "utf-8"));
+  const liveTa = JSON.parse(fs.readFileSync(path.join(refDir, `${mod.name}.ta.json`), "utf-8"));
+  assert.equal(await verifyGraphApproval(liveGraph), true, `${mod.name}: live approved graph failed`);
+  assert.equal(await verifyLanguagePackApproval(liveEn, liveGraph), true, `${mod.name}: live approved EN failed`);
+  assert.equal(await verifyLanguagePackApproval(liveTa, liveGraph), true, `${mod.name}: live approved TA failed`);
 
   const graphHash = await computeGraphHash(graph);
   assert.equal(graphHash, graph.structure_review.content_hash, `${mod.name}: TS graph hash != stored hash`);

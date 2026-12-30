@@ -1,3 +1,5 @@
+import {Clip} from './Access.tsx';
+import {speak} from '../lib/access.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import {
@@ -29,7 +31,10 @@ import {
 
 interface LessonWorkspaceProps {
   lesson: LoadedLessonPackage;
+  initialItemId?: string | null;
   onExitToLessonList: () => void;
+  onVisitItem?: (itemId: string | null, totalStops: number) => void;
+  onQuizComplete?: (resolvedCount: number, firstTryCount: number, totalQuestions: number) => void;
   focusDim: FocusDimLevel;
   onFocusDimChange: (level: FocusDimLevel) => void;
   ui: UiStrings;
@@ -44,7 +49,10 @@ interface ActiveRevisionContext {
 
 export function LessonWorkspace({
   lesson,
+  initialItemId = null,
   onExitToLessonList,
+  onVisitItem,
+  onQuizComplete,
   focusDim,
   onFocusDimChange,
   ui,
@@ -53,7 +61,9 @@ export function LessonWorkspace({
 
   const [workspaceView, setWorkspaceView] = useState<'explore' | 'quiz'>('explore');
   // null = Lesson Overview screen; string = active part / axis / point ID
-  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [activeItemId, setActiveItemId] = useState<string | null>(() =>
+    initialItemId && initialItemId in lesson.pack.parts ? initialItemId : null
+  );
   const [historyStack, setHistoryStack] = useState<string[]>([]);
   const [lastGuidedRouteId, setLastGuidedRouteId] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -117,6 +127,7 @@ export function LessonWorkspace({
     );
     setActiveItemId(targetId);
     setEnglishTermBanner(null);
+    onVisitItem?.(targetId, getAllNavigableIds(lesson.graph, lesson.pack).length);
 
     if (customAnnouncement) {
       setLiveAnnouncement(customAnnouncement);
@@ -298,7 +309,7 @@ export function LessonWorkspace({
     <div>
       {/* Polite TalkBack Live Region */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {liveAnnouncement}
+        {speak(liveAnnouncement,lang)}
       </div>
 
       {/* Persistent Safe Navigation Bar: All Modules, Back, Overview, Quiz */}
@@ -459,6 +470,7 @@ export function LessonWorkspace({
               session={quizSession}
               onSessionChange={setQuizSession}
               onReviseTarget={handleReviseFromQuiz}
+              onQuizComplete={onQuizComplete}
               onExitQuiz={() => {
                 setWorkspaceView('explore');
                 setLiveAnnouncement(
@@ -489,6 +501,7 @@ export function LessonWorkspace({
               <p className="explanation-text" lang={lang}>
                 {lesson.pack.overview.summary}
               </p>
+              <Clip file={lesson.pack.overview?.audio_file} lang={lang} label={lesson.pack.overview?.title ?? ''}/>
               <p style={{ fontWeight: 700 }} lang={lang}>
                 {lesson.pack.overview.part_count_text}
               </p>
@@ -500,7 +513,7 @@ export function LessonWorkspace({
               <div className="action-row" style={{ marginTop: '1.1rem' }}>
                 {routeIds.length > 0 && (
                   <button
-                    id="btn-start-guided-route"
+                    data-feedback="" id="btn-start-guided-route"
                     type="button"
                     className="btn btn-primary"
                     onClick={() => {
@@ -680,21 +693,41 @@ export function LessonWorkspace({
               return (
                 <>
                   <section className="panel-card" aria-labelledby="active-item-heading">
-                    <div className="badge-row" style={{ marginBottom: '0.5rem' }}>
-                      {currentRouteIndex >= 0 ? (
-                        <span className="badge">
-                          {ui.guidedStepHeading}: {currentRouteIndex + 1} /{' '}
-                          {routeIds.length}
-                        </span>
-                      ) : (
-                        <span className="badge badge-warn">{ui.offRouteBadge}</span>
-                      )}
+                    <div className="step-progress-strip">
+                      <div className="badge-row">
+                        {currentRouteIndex >= 0 ? (
+                          <span className="badge badge-ok">
+                            {ui.guidedStepHeading} {currentRouteIndex + 1} /{' '}
+                            {routeIds.length}
+                          </span>
+                        ) : (
+                          <span className="badge badge-warn">{ui.offRouteBadge}</span>
+                        )}
 
-                      {mathPointOrderIndex >= 0 && (
-                        <span className="badge">
-                          {ui.pointStepBadge}: {mathPointOrderIndex + 1} /{' '}
-                          {orderedMathPointIds.length}
-                        </span>
+                        {mathPointOrderIndex >= 0 && (
+                          <span className="badge">
+                            {ui.pointStepBadge}: {mathPointOrderIndex + 1} /{' '}
+                            {orderedMathPointIds.length}
+                          </span>
+                        )}
+                      </div>
+
+                      {currentRouteIndex >= 0 && routeIds.length > 0 && (
+                        <div
+                          className="progress-track"
+                          role="progressbar"
+                          aria-valuenow={currentRouteIndex + 1}
+                          aria-valuemin={1}
+                          aria-valuemax={routeIds.length}
+                          aria-label={`${ui.guidedStepHeading} ${currentRouteIndex + 1} / ${routeIds.length}`}
+                        >
+                          <div
+                            className="progress-fill"
+                            style={{
+                              width: `${Math.round(((currentRouteIndex + 1) / routeIds.length) * 100)}%`,
+                            }}
+                          />
+                        </div>
                       )}
                     </div>
 
@@ -708,16 +741,9 @@ export function LessonWorkspace({
                       {itemText.label}
                     </h1>
 
-                    {/* Math Verified Coordinates Card (invariant across image resize) */}
+                    {/* Math Verified Coordinates Callout (invariant across image resize) */}
                     {isMath && mathConnections.point && mathSpec && (
-                      <div
-                        className="panel-card"
-                        style={{
-                          margin: '0.8rem 0',
-                          padding: '0.9rem 1rem',
-                          background: 'var(--bg-subtle)',
-                        }}
-                      >
+                      <div className="inline-callout">
                         <div
                           style={{
                             display: 'flex',
@@ -805,7 +831,7 @@ export function LessonWorkspace({
                                 ← {ui.prevPointBtn}
                               </button>
                               <button
-                                id="btn-next-math-point"
+                                data-feedback="" id="btn-next-math-point"
                                 type="button"
                                 className="btn btn-primary btn-compact"
                                 disabled={
@@ -825,16 +851,9 @@ export function LessonWorkspace({
                       </div>
                     )}
 
-                    {/* Math Axis Specification Card */}
+                    {/* Math Axis Specification Callout */}
                     {isAxis && mathSpec && (
-                      <div
-                        className="panel-card"
-                        style={{
-                          margin: '0.8rem 0',
-                          padding: '0.9rem 1rem',
-                          background: 'var(--bg-subtle)',
-                        }}
-                      >
+                      <div className="inline-callout">
                         {(() => {
                           const axis =
                             activeItemId === 'x_axis'
@@ -921,6 +940,7 @@ export function LessonWorkspace({
                     <p className="explanation-text" lang={lang}>
                       {itemText.explanation}
                     </p>
+                    <Clip file={itemText?.audio_file} lang={lang} label={itemText?.label ?? ''}/>
 
                     {/* Helper Actions: English Scientific/Math Term (in Tamil mode) & Where Am I? */}
                     <div className="action-row">
@@ -1008,19 +1028,9 @@ export function LessonWorkspace({
 
                     {/* Guided Route Step Controls + Off-Route Resume Support */}
                     {routeIds.length > 0 && (
-                      <div
-                        style={{
-                          marginTop: '1.15rem',
-                          paddingTop: '0.95rem',
-                          borderTop: '1.5px solid var(--border-subtle)',
-                        }}
-                      >
+                      <div className="guided-step-footer">
                         {currentRouteIndex >= 0 && guidedOutgoingInfo && (
-                          <p
-                            className="module-meta"
-                            style={{ margin: '0 0 0.65rem' }}
-                            lang={lang}
-                          >
+                          <p className="guided-next-hint" lang={lang}>
                             <strong>{ui.guidedNextLinkLabel}</strong>{' '}
                             {guidedOutgoingInfo.label} →{' '}
                             {lesson.pack.parts[guidedOutgoingInfo.toId]?.label ??
@@ -1061,7 +1071,7 @@ export function LessonWorkspace({
                               {(currentRouteIndex < routeIds.length - 1 ||
                                 isCycleRoute) && (
                                 <button
-                                  id="btn-guided-next"
+                                  data-feedback="" id="btn-guided-next"
                                   type="button"
                                   className="btn btn-primary"
                                   onClick={handleGuidedNext}
@@ -1118,6 +1128,11 @@ export function LessonWorkspace({
                                       {linkText?.explanation}
                                     </span>
                                   </button>
+                                  <Clip
+                                    file={linkText?.audio_file}
+                                    lang={lang}
+                                    label={`${linkText?.label ?? link.id} → ${targetPart?.label ?? link.to_part_id}`}
+                                  />
                                 </li>
                               );
                             })}
@@ -1162,6 +1177,11 @@ export function LessonWorkspace({
                                       {linkText?.explanation}
                                     </span>
                                   </button>
+                                  <Clip
+                                    file={linkText?.audio_file}
+                                    lang={lang}
+                                    label={`${sourcePart?.label ?? link.from_part_id} (${linkText?.label ?? link.id})`}
+                                  />
                                 </li>
                               );
                             })}
@@ -1213,6 +1233,11 @@ export function LessonWorkspace({
                                           {segText?.explanation}
                                         </span>
                                       </button>
+                                      <Clip
+                                        file={segText?.audio_file}
+                                        lang={lang}
+                                        label={`${segText?.label ?? seg.id} → ${nextPt?.label ?? seg.to_point_id}`}
+                                      />
                                     </li>
                                   );
                                 })}
@@ -1259,6 +1284,11 @@ export function LessonWorkspace({
                                           {segText?.explanation}
                                         </span>
                                       </button>
+                                      <Clip
+                                        file={segText?.audio_file}
+                                        lang={lang}
+                                        label={`${prevPt?.label ?? seg.from_point_id} (${segText?.label ?? seg.id})`}
+                                      />
                                     </li>
                                   );
                                 })}
@@ -1330,16 +1360,19 @@ export function LessonWorkspace({
         </div>
 
         {/* Low-Vision Responsive Visual Companion & Focus Mode Column */}
+        {/* Neutralize selection & link highlight during quiz so visual cues never spoil quiz answers! */}
         <DiagramCanvas
           lesson={lesson}
-          activeItemId={activeItemId}
+          activeItemId={workspaceView === 'quiz' ? null : activeItemId}
           highlightedLinkId={
             workspaceView === 'explore'
               ? activeRevisionTarget?.targetLinkId ?? null
               : null
           }
-          onSelectItem={(id) => navigateToItem(id)}
-          focusDim={focusDim}
+          onSelectItem={(id) => {
+            if (workspaceView === 'explore') navigateToItem(id);
+          }}
+          focusDim={workspaceView === 'quiz' ? 'off' : focusDim}
           onFocusDimChange={onFocusDimChange}
           ui={ui}
         />

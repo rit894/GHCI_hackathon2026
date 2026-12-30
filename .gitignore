@@ -27,3 +27,6 @@ Thumbs.db
 # Frontend dependencies and production output
 node_modules/
 dist/
+/lessons/audio/
+.vercel
+.env*

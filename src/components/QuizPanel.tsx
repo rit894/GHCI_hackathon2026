@@ -1,3 +1,4 @@
+import {Clip} from './Access.tsx';
 import { useEffect, useRef } from 'react';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import {
@@ -61,6 +62,7 @@ interface QuizPanelProps {
     question: QuizQuestion,
     target: ResolvedRevisionTarget
   ) => void;
+  onQuizComplete?: (resolvedCount: number, firstTryCount: number, totalQuestions: number) => void;
   onExitQuiz: () => void;
   onAnnounce: (message: string) => void;
   ui: UiStrings;
@@ -71,6 +73,7 @@ export function QuizPanel({
   session,
   onSessionChange,
   onReviseTarget,
+  onQuizComplete,
   onExitQuiz,
   onAnnounce,
   ui,
@@ -411,6 +414,21 @@ export function QuizPanel({
         </button>
       </div>
 
+      <div
+        className="progress-track"
+        style={{ marginBottom: '0.85rem' }}
+        role="progressbar"
+        aria-valuenow={safeIndex + 1}
+        aria-valuemin={1}
+        aria-valuemax={questions.length}
+        aria-label={`${ui.quizProgressLabel} ${safeIndex + 1} / ${questions.length}`}
+      >
+        <div
+          className="progress-fill"
+          style={{ width: `${Math.round(((safeIndex + 1) / questions.length) * 100)}%` }}
+        />
+      </div>
+
       <h1
         id="quiz-question-heading"
         ref={headingRef}
@@ -420,6 +438,7 @@ export function QuizPanel({
       >
         {question.prompt}
       </h1>
+      <Clip file={question.audio_file} label={question.prompt} lang={lang}/>
 
       {/* Multiple-Choice Question (direct / two_step / reverse) */}
       {!isOrdering ? (
@@ -725,6 +744,13 @@ export function QuizPanel({
             type="button"
             className="btn btn-primary"
             onClick={() => {
+              const resolvedCount = questions.filter(
+                (q) => session.attempts[q.id]?.isCorrect
+              ).length;
+              const firstTryCount = questions.filter(
+                (q) => session.attempts[q.id]?.correctOnFirstTry
+              ).length;
+              onQuizComplete?.(resolvedCount, firstTryCount, questions.length);
               onSessionChange({ ...session, showSummary: true });
               onAnnounce(ui.quizSummaryHeading);
             }}

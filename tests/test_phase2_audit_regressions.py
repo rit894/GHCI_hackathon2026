@@ -43,6 +43,7 @@ from pipeline.validator import load_and_validate_graph_file
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REF_DIR = REPO_ROOT / "lessons" / "reference"
+DRAFT_REF_DIR = REPO_ROOT / "tests" / "fixtures" / "draft_reference"
 
 
 def _make_first_quadrant_png(path: Path) -> None:
@@ -334,7 +335,7 @@ def test_science_evaluator_reports_relation_type_mismatch_while_preserving_topol
 
 
 def test_evaluator_separates_semantic_corrections_from_review_metadata() -> None:
-    sci_ref, _ = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
+    sci_ref, _ = load_and_validate_graph_file(DRAFT_REF_DIR / "reflex_arc.graph.json")
     assert sci_ref is not None
 
     meta_only = sci_ref.model_copy(deep=True)
@@ -347,7 +348,7 @@ def test_evaluator_separates_semantic_corrections_from_review_metadata() -> None
     assert ev_sci.human_correction_count == 0
     assert ev_sci.metadata_change_count == 1
 
-    math_ref, _ = load_and_validate_graph_file(REF_DIR / "position_time_graph.graph.json")
+    math_ref, _ = load_and_validate_graph_file(DRAFT_REF_DIR / "position_time_graph.graph.json")
     assert math_ref is not None and math_ref.math_spec is not None
     math_meta_only = math_ref.model_copy(deep=True)
     math_meta_only.math_spec.variable_relationship.needs_human_review = False

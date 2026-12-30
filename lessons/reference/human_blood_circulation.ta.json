@@ -2,82 +2,82 @@
   "schema_version": "1.1",
   "diagram_id": "human_blood_circulation",
   "language": "ta",
-  "linked_graph_hash": "d0e2b8167203261ec34947345c02cc624a0df48faff6c1944554e7a2b66ddd15",
+  "linked_graph_hash": "f3aca1d077b4fa11242fcdb79934073302165e7f615f6c1d816983c2a0d57d0b",
   "overview": {
     "title": "மனித இரத்த ஓட்டம் (இரட்டை இரத்த ஓட்டம்)",
     "summary": "ஒரு முழுச் சுற்றில் இரத்தம் இதயத்தின் வழியாக இரண்டு முறை செல்லும் மூடிய வளையத்தை இந்தப் படம் காட்டுகிறது: ஒரு முறை ஆக்சிஜன் மிகுந்த இரத்தம் உடல் உறுப்புகளுக்கும், மறுமுறை ஆக்சிஜன் குறைந்த இரத்தம் வாயுப் பரிமாற்றத்திற்காக நுரையீரல்களுக்கும் செல்கிறது. பாடநூல் படத்தில் சிவப்பு மற்றும் நீல நிறங்கள் ஆக்சிஜன் அளவைக் குறிக்கின்றன; இரத்தத்தின் உண்மையான நிறத்தை அல்ல.",
     "part_count_text": "நுரையீரல் தந்துகிகளில் தொடங்கி மீண்டும் அங்கேயே திரும்பும் ஒரே முழு இரட்டைச் சுழற்சியில் 10 நிறுத்தங்களும் 10 இணைப்புகளும் உள்ளன.",
-    "audio_file": null
+    "audio_file": "ta/human_blood_circulation/overview.mp3"
   },
   "parts": {
     "lung_capillaries": {
       "label": "நுரையீரல் தந்துகிகள்",
       "english_term": "Lung capillaries",
       "explanation": "நுரையீரல்களில் உள்ள நுண்ணிய இரத்த நாளங்கள். இங்கு இரத்தம் ஆக்சிஜனைப் பெற்று கார்பன் டை ஆக்சைடை வெளியேற்றுகிறது.",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_lung_capillaries.mp3",
       "spatial_description": "படத்தின் மேல் நடுவில், இதயத்திற்கு மேலே உள்ள மேல் வளையமாக அமைந்துள்ளது."
     },
     "pulmonary_vein": {
       "label": "நுரையீரல் சிரை (நுரையீரலிலிருந்து)",
       "english_term": "Pulmonary vein",
       "explanation": "ஆக்சிஜன் மிகுந்த இரத்தத்தை நுரையீரல் தந்துகிகளிலிருந்து இதயத்தின் இடது மேலறைக்கு (ஆரிக்கிள்) எடுத்துச் செல்லும் நாளம். நுரையீரல் விலக்கு: பொதுவாகச் சிரைகள் ஆக்சிஜன் குறைந்த இரத்தத்தை இதயத்தை நோக்கிக் கொண்டு வரும்; ஆனால் நுரையீரல் சிரை ஆக்சிஜன் மிகுந்த இரத்தத்தை இதயத்தை நோக்கிக் கொண்டு வருகிறது.",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_pulmonary_vein.mp3",
       "spatial_description": "மேல் வலது பக்கத்தில் நுரையீரல் தந்துகிகளிலிருந்து இதயத்தின் உடற்கூறு இடது பகுதிக்கு (படத்தின் வலது பக்கம்) இறங்கும் சிவப்பு நாளம்."
     },
     "heart_left_side": {
       "label": "இதயத்தின் இடது பகுதி",
       "english_term": "Left atrium and left ventricle",
       "explanation": "மனித உடலின் இடது இதயப் பகுதி இரு அறைகளை இணைக்கிறது: இடது மேலறை (ஆரிக்கிள்) நுரையீரல் சிரையிலிருந்து ஆக்சிஜன் மிகுந்த இரத்தத்தைப் பெறுகிறது; இடது கீழறை (வென்ட்ரிக்கிள்) அதனைப் பெருந்தமனி வழியாக உடலுக்கு உந்துகிறது. (மேலறைகள் இரத்தத்தைப் பெறுகின்றன; கீழறைகள் இரத்தத்தை உந்துகின்றன.)",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_heart_left_side.mp3",
       "spatial_description": "படத்தில் நடு இதயத்தின் வலது பாதியில் காட்டப்பட்டுள்ளது; இது உடலின் உடற்கூறு இடது பகுதியாகும்."
     },
     "aorta": {
       "label": "பெருந்தமனி",
       "english_term": "Aorta",
       "explanation": "இதயத்தின் இடது பகுதியிலிருந்து ஆக்சிஜன் மிகுந்த இரத்தத்தை உடலுக்கு எடுத்துச் செல்லும் முக்கியப் பெரிய தமனி.",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_aorta.mp3",
       "spatial_description": "இதயத்தின் இடது பகுதியிலிருந்து படத்தின் வலது பக்கமாக வளைந்து செல்லும் சிவப்பு வில் நாளம்."
     },
     "artery_to_body": {
       "label": "உடல் தமனிகள்",
       "english_term": "Artery",
       "explanation": "பெருந்தமனியிலிருந்து ஆக்சிஜன் மிகுந்த இரத்தத்தை உடல் உறுப்புகளின் தந்துகிகளுக்கு எடுத்துச் செல்கிறது.",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_artery_to_body.mp3",
       "spatial_description": "படத்தின் வலது பக்கத்தில் கீழ் தந்துகி வளையத்தை நோக்கி இறங்கும் நீண்ட சிவப்பு நாளம்."
     },
     "body_capillaries": {
       "label": "உடல் உறுப்புகளின் தந்துகிகள் (நுரையீரல் தவிர)",
       "english_term": "Body capillaries",
       "explanation": "உடல் திசுக்களில் உள்ள நுண்ணிய நாளங்கள். இங்கு ஆக்சிஜன் செல்களுக்கு அளிக்கப்பட்டு கார்பன் டை ஆக்சைடு சேகரிக்கப்படுகிறது.",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_body_capillaries.mp3",
       "spatial_description": "படத்தின் கீழ் நடுவில், இதயத்திற்குக் கீழே உள்ள கீழ் வளையமாக அமைந்துள்ளது."
     },
     "vein_from_body": {
       "label": "உடல் சிரைகள்",
       "english_term": "Vein",
       "explanation": "உடல் தந்துகிகளிலிருந்து ஆக்சிஜன் குறைந்த இரத்தத்தைச் சேகரித்து பெருஞ்சிரையை நோக்கித் திருப்பி எடுத்துச் செல்கிறது.",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_vein_from_body.mp3",
       "spatial_description": "படத்தின் இடது பக்கத்தில் கீழ் தந்துகி வளையத்திலிருந்து மேல்நோக்கிச் செல்லும் நீண்ட நீல நாளம்."
     },
     "vena_cava": {
       "label": "பெருஞ்சிரை",
       "english_term": "Vena cava",
       "explanation": "உடலிலிருந்து ஆக்சிஜன் குறைந்த இரத்தத்தை இதயத்தின் வலது பகுதிக்கு மீண்டும் கொண்டு வரும் பெரிய சிரை.",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_vena_cava.mp3",
       "spatial_description": "மேல் இடது பக்கத்தில் இதயத்தின் உடற்கூறு வலது பகுதிக்குள் (படத்தின் இடது பக்கம்) நுழையும் நீல வில் நாளம்."
     },
     "heart_right_side": {
       "label": "இதயத்தின் வலது பகுதி",
       "english_term": "Right atrium and right ventricle",
       "explanation": "மனித உடலின் வலது இதயப் பகுதி இரு அறைகளை இணைக்கிறது: வலது மேலறை (ஆரிக்கிள்) பெருஞ்சிரையிலிருந்து ஆக்சிஜன் குறைந்த இரத்தத்தைப் பெறுகிறது; வலது கீழறை (வென்ட்ரிக்கிள்) அதனை நுரையீரல் தமனி வழியாக நுரையீரல்களுக்கு உந்துகிறது. (மேலறைகள் இரத்தத்தைப் பெறுகின்றன; கீழறைகள் இரத்தத்தை உந்துகின்றன.)",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_heart_right_side.mp3",
       "spatial_description": "படத்தில் நடு இதயத்தின் இடது பாதியில் காட்டப்பட்டுள்ளது; இது உடலின் உடற்கூறு வலது பகுதியாகும்."
     },
     "pulmonary_artery": {
       "label": "நுரையீரல் தமனி (நுரையீரலுக்கு)",
       "english_term": "Pulmonary artery",
       "explanation": "இதயத்தின் வலது கீழறையிலிருந்து (வென்ட்ரிக்கிள்) ஆக்சிஜன் குறைந்த இரத்தத்தை மீண்டும் நுரையீரல் தந்துகிகளுக்கு எடுத்துச் செல்கிறது. நுரையீரல் விலக்கு: பொதுவாகத் தமனிகள் ஆக்சிஜன் மிகுந்த இரத்தத்தை இதயத்திலிருந்து வெளியே கொண்டு செல்லும்; ஆனால் நுரையீரல் தமனி ஆக்சிஜன் குறைந்த இரத்தத்தை வெளியே கொண்டு செல்கிறது.",
-      "audio_file": null,
+      "audio_file": "ta/human_blood_circulation/part_pulmonary_artery.mp3",
       "spatial_description": "மேல் இடது பக்கத்தில் இதயத்தின் உடற்கூறு வலது பகுதியிலிருந்து நுரையீரல் தந்துகிகளுக்கு உயரும் நீல நாளம்."
     }
   },
@@ -85,52 +85,52 @@
     "l1": {
       "label": "செல்கிறது",
       "explanation": "ஆக்சிஜன் மிகுந்த இரத்தம் நுரையீரல் தந்துகிகளிலிருந்து நுரையீரல் சிரைக்குச் செல்கிறது.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l1.mp3"
     },
     "l2": {
       "label": "செல்கிறது",
       "explanation": "நுரையீரல் சிரை ஆக்சிஜன் மிகுந்த இரத்தத்தை இதயத்தின் இடது மேலறைக்குள் (ஆரிக்கிள்) எடுத்துச் செல்கிறது.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l2.mp3"
     },
     "l3": {
       "label": "உந்துகிறது",
       "explanation": "இதயத்தின் இடது கீழறை (வென்ட்ரிக்கிள்) ஆக்சிஜன் மிகுந்த இரத்தத்தைப் பெருந்தமனிக்குள் உந்துகிறது.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l3.mp3"
     },
     "l4": {
       "label": "செல்கிறது",
       "explanation": "இரத்தம் பெருந்தமனியிலிருந்து உடல் உறுப்புகளுக்குச் செல்லும் உடல் தமனிகளுக்குள் பாய்கிறது.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l4.mp3"
     },
     "l5": {
       "label": "செல்கிறது",
       "explanation": "உடல் தமனிகள் ஆக்சிஜன் மிகுந்த இரத்தத்தை உடல் உறுப்புகளின் தந்துகிகளுக்கு எடுத்துச் செல்கின்றன.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l5.mp3"
     },
     "l6": {
       "label": "செல்கிறது",
       "explanation": "உடல் உறுப்புகளில் வாயுப் பரிமாற்றத்திற்குப் பிறகு ஆக்சிஜன் குறைந்த இரத்தம் உடல் சிரைகளுக்குள் நுழைகிறது.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l6.mp3"
     },
     "l7": {
       "label": "செல்கிறது",
       "explanation": "உடல் சிரைகள் ஆக்சிஜன் குறைந்த இரத்தத்தைப் பெருஞ்சிரைக்கு எடுத்துச் செல்கின்றன.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l7.mp3"
     },
     "l8": {
       "label": "செல்கிறது",
       "explanation": "பெருஞ்சிரை ஆக்சிஜன் குறைந்த இரத்தத்தை இதயத்தின் வலது மேலறைக்குள் (ஆரிக்கிள்) கொண்டு வருகிறது.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l8.mp3"
     },
     "l9": {
       "label": "உந்துகிறது",
       "explanation": "இதயத்தின் வலது கீழறை (வென்ட்ரிக்கிள்) ஆக்சிஜன் குறைந்த இரத்தத்தை நுரையீரல் தமனிக்குள் உந்துகிறது.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l9.mp3"
     },
     "l10": {
       "label": "திரும்புகிறது",
       "explanation": "நுரையீரல் தமனி ஆக்சிஜன் குறைந்த இரத்தத்தை மீண்டும் நுரையீரல் தந்துகிகளுக்கு எடுத்துச் சென்று சுற்றை நிறைவு செய்கிறது.",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/link_l10.mp3"
     }
   },
   "quiz": [
@@ -158,7 +158,7 @@
       "feedback_wrong": "நுரையீரலில் வாயுப் பரிமாற்றத்திற்குப் பிந்தைய படியை மீண்டும் கேளுங்கள். இரத்தம் இதயத்தை நோக்கிச் செல்கிறதா அல்லது இதயத்திலிருந்து வெளியே செல்கிறதா?",
       "revisit_link_id": "l2",
       "revisit_part_id": "pulmonary_vein",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/quiz_q1_direct.mp3"
     },
     {
       "id": "q2_two_step",
@@ -184,7 +184,7 @@
       "feedback_wrong": "பெருஞ்சிரையிலிருந்து இதயத்தின் வலது பகுதி வழியாக இரண்டு படிகள் முன்னே பாருங்கள்.",
       "revisit_link_id": "l9",
       "revisit_part_id": "heart_right_side",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/quiz_q2_two_step.mp3"
     },
     {
       "id": "q3_reverse",
@@ -210,7 +210,7 @@
       "feedback_wrong": "உடலுக்குச் செல்லும் இரத்தம் ஆக்சிஜன் மிகுந்ததா குறைந்ததா என்று யோசித்து, பெருந்தமனியிலிருந்து ஒரு படி பின்னே பாருங்கள்.",
       "revisit_link_id": "l3",
       "revisit_part_id": "aorta",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/quiz_q3_reverse.mp3"
     },
     {
       "id": "q4_ordering",
@@ -230,7 +230,7 @@
       "feedback_wrong": "இதயத்தின் இடது பகுதியிலிருந்து உடல் உறுப்புகளை நோக்கிச் செல்லும் வழிகாட்டப்பட்ட வளையத்தைப் பாருங்கள்.",
       "revisit_link_id": "l5",
       "revisit_part_id": "body_capillaries",
-      "audio_file": null
+      "audio_file": "ta/human_blood_circulation/quiz_q4_ordering.mp3"
     }
   ],
   "provenance": {
@@ -240,12 +240,12 @@
     "created_at": null
   },
   "review": {
-    "status": "draft",
-    "is_dev_draft_only": true,
-    "approved_by": null,
-    "approved_at": null,
-    "terminology_reference": "lessons/glossary/ta_terms.json (pending teacher check)",
-    "notes": "Phase 1 reference draft (NCERT Fig. 5.11, p. 92, Reprint 2026-2027). Internal team review edits applied from Yashika N's 27 Dec 2026 review sheet (INTERNAL TEAM REVIEW ONLY — NOT independent teacher certification). Printed NCERT artwork comparison and independent teacher/Tamil sign-off still pending.",
-    "content_hash": "ef96de9d42361790021f845efb0718630a0ee83218bee8828e35f17249c5f342"
+    "status": "approved",
+    "is_dev_draft_only": false,
+    "approved_by": "Aruna P. (Teacher, Amrita Vidyalayam)",
+    "approved_at": "2026-12-28T00:00:00+05:30",
+    "terminology_reference": "Signed review packet r5.docx (Aruna P., Amrita Vidyalayam, 28 Dec 2026) + project coordinator confirmation of Tamil review (30 Dec 2026); DIKSHA Class 10 Tamil science §6.1.1 (L1 Option A)",
+    "notes": "Approved per signed review packet r5.docx (Aruna P., Teacher, Amrita Vidyalayam, 28 Dec 2026; annotated on v1 PDF 93d0cfe with wording edits aligned to 2664e19) and project coordinator Rithwik's explicit confirmation on 30 Dec 2026 that Aruna P. reviewed the Tamil content as well (note: separate Tamil Reviewer box on Page 15 of r5.docx was left blank). C4 red/blue oxygenation note preserved accurately (not actual blood colour). Minor pending wording note: q3_reverse says 'இதயப் பகுதி' (matching recorded audio) rather than general 'பகுதி'. 25/25 new Tamil MP3 clips (tamil_audio/human_blood_circulation/h-1..h-25) verified and mapped on disk.",
+    "content_hash": "328e8d73c7707263d041369d77a555e5b4bfc37f11f62854958867c5926cf006"
   }
 }

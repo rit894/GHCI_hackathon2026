@@ -21,9 +21,10 @@ from pipeline.validator import (
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REF_DIR = REPO_ROOT / "lessons" / "reference"
-BLOOD_GRAPH = REF_DIR / "human_blood_circulation.graph.json"
-BLOOD_EN = REF_DIR / "human_blood_circulation.en.json"
-BLOOD_TA = REF_DIR / "human_blood_circulation.ta.json"
+DRAFT_REF_DIR = REPO_ROOT / "tests" / "fixtures" / "draft_reference"
+BLOOD_GRAPH = DRAFT_REF_DIR / "human_blood_circulation.graph.json"
+BLOOD_EN = DRAFT_REF_DIR / "human_blood_circulation.en.json"
+BLOOD_TA = DRAFT_REF_DIR / "human_blood_circulation.ta.json"
 
 
 def _sample_math_graph_dict() -> dict:
@@ -366,9 +367,9 @@ def test_content_kind_isolation_guards() -> None:
 
 
 def test_position_time_graph_reference_valid_and_unapproved() -> None:
-    math_graph_path = REF_DIR / "position_time_graph.graph.json"
-    math_en_path = REF_DIR / "position_time_graph.en.json"
-    math_ta_path = REF_DIR / "position_time_graph.ta.json"
+    math_graph_path = DRAFT_REF_DIR / "position_time_graph.graph.json"
+    math_en_path = DRAFT_REF_DIR / "position_time_graph.en.json"
+    math_ta_path = DRAFT_REF_DIR / "position_time_graph.ta.json"
 
     graph, report = load_and_validate_graph_file(math_graph_path)
     assert graph is not None
@@ -539,7 +540,7 @@ def test_source_image_checksum_verification_and_v1_0_compat(tmp_path: Path) -> N
     from pipeline.validator import verify_source_image_checksum
 
     # Legacy v1.0 dict without v1.1 fields or image.sha256 still validates and hashes identically
-    raw_v1 = json.loads((REF_DIR / "reflex_arc.graph.json").read_text(encoding="utf-8"))
+    raw_v1 = json.loads((DRAFT_REF_DIR / "reflex_arc.graph.json").read_text(encoding="utf-8"))
     raw_v1["image"].pop("sha256", None)
     legacy = DiagramGraph.model_validate(raw_v1)
     assert legacy.image.sha256 is None
@@ -586,3 +587,20 @@ def test_student_facing_text_has_no_internal_point_or_segment_ids() -> None:
             texts.extend(o["text"] for o in q["options"])
         for t in texts:
             assert not pat.search(t), f"Internal ID found in student-facing text of {fname}: {t}"
+
+
+def test_live_circulation_and_math_references_are_approved_with_complete_audio() -> None:
+    for mod, expected_clips in (("human_blood_circulation", 25), ("position_time_graph", 20)):
+        graph, g_rep = load_and_validate_graph_file(REF_DIR / f"{mod}.graph.json")
+        assert graph is not None and g_rep.valid is True and g_rep.error_count == 0
+        assert graph.structure_review.status == "approved"
+        assert graph.structure_review.content_hash == compute_graph_hash(graph)
+        for lang in ("en", "ta"):
+            pack, p_rep = load_and_validate_language_pack_file(REF_DIR / f"{mod}.{lang}.json", graph=graph)
+            assert pack is not None and p_rep.valid is True and p_rep.error_count == 0
+            assert pack.review.status == "approved"
+            assert pack.review.is_dev_draft_only is False
+            assert pack.linked_graph_hash == graph.structure_review.content_hash
+            assert pack.review.content_hash == compute_language_pack_hash(pack)
+            paths = [pack.overview.audio_file, *(p.audio_file for p in pack.parts.values()), *(l.audio_file for l in pack.links.values()), *(q.audio_file for q in pack.quiz)]
+            assert len(paths) == expected_clips and all(paths)
