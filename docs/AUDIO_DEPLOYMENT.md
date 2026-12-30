@@ -1,6 +1,6 @@
 # Audio Asset Deployment & Known Limitations
 
-The **130 approved MP3 narration clips** (65 English + 65 Tamil, `27.09 MB` uncompressed) are kept **outside Git** (`/lessons/audio/` is listed in `.gitignore`) so the repository stays lean. Every clip's relative path, byte size, SHA-256 digest, source folder, and original Tamil filename are indexed in [`lessons/audio_manifest.json`](../lessons/audio_manifest.json).
+The **130 approved AI-generated text-to-speech (TTS) MP3 narration clips** *(not human speaker recordings)* — 65 English + 65 Tamil, `27.09 MB` uncompressed — are kept **outside Git** (`/lessons/audio/` is listed in `.gitignore`) so the repository stays lean. Every clip's relative path, byte size, SHA-256 digest, source folder, and original Tamil filename are indexed in [`lessons/audio_manifest.json`](../lessons/audio_manifest.json).
 
 ## Delivery Archive for GitHub Actions
 
@@ -35,7 +35,8 @@ Do **not** commit `.mp3` binaries or put unapproved audio inside `public/clips/`
 
 ## Review Record & Caveats
 
-- **Science/Maths & Tamil approval:** `Aruna P. (Teacher, Amrita Vidyalayam)`, signed `28 December 2026` via `r5.docx` (`93d0cfe` → aligned to `2664e19`), with coordinator confirmation on `30 December 2026` that Aruna P. reviewed the Tamil content as well (Page 15 separate Tamil Reviewer box was left blank).
+- **Audio provenance:** All 130 clips are **AI-generated text-to-speech (TTS)**, not human recordings.
+- **Science/Maths & Tamil approval:** `Aruna P. (Teacher, Amrita Vidyalayam)`, signed `28 December 2026` via `r5.docx` (`93d0cfe` → aligned to `2664e19`), with coordinator confirmation on `30 December 2026` that Aruna P. reviewed the Tamil content as well (**Page 15 separate Tamil Reviewer signature box was left blank — no separate signature fabricated**).
 - **Retained external visual checks:**
   - `reflex_arc` (`R2`): Verify printed Fig. 6.2 junction for `l7` (`spinal_cord` vs. `relay_neuron`).
   - `position_time_graph` (`M2`, `M3`, `M5`): Verify printed Fig. 4.11(c) outer grid edges (`~7 s`, `~140 m`) and all 7 marks.

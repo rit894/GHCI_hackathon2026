@@ -8,7 +8,7 @@ Explore the relationships in **science diagrams and a linear mathematical graph*
 > - **Documentation:** [`docs/design-and-build-plan.md`](docs/design-and-build-plan.md) · [`docs/AUDIO_DEPLOYMENT.md`](docs/AUDIO_DEPLOYMENT.md) · [`docs/GHCI_Diagram_Walkthrough_Master_Plan.docx`](docs/GHCI_Diagram_Walkthrough_Master_Plan.docx)
 >
 > **Current status (30 December 2026 — `divendraa/phases-4-6`):**
-> - **Content & Audio:** All **3 graphs + 6 lesson packs (3 EN + 3 TA)** are approved under **`Aruna P. (Teacher, Amrita Vidyalayam), 28 Dec 2026`** (`r5.docx` + coordinator confirmation on 30 Dec 2026 for Tamil review) with **`130/130` MP3 narration clips** (`65` EN + `65` TA, `27.09 MB`) SHA-256 verified and staged outside Git via GitHub Release **`audio-assets-v1`** (`secrets.AUDIO_ARCHIVE_URL`).
+> - **Content & Audio:** All **3 graphs + 6 lesson packs (3 EN + 3 TA)** are approved under **`Aruna P. (Teacher, Amrita Vidyalayam), 28 Dec 2026`** (`r5.docx` + coordinator confirmation on 30 Dec 2026 for Tamil review; **no separate Tamil reviewer signature fabricated**) with **`130/130` AI-generated text-to-speech (TTS) MP3 clips** — *not human recordings* — (`65` EN + `65` TA, `27.09 MB`) SHA-256 verified and staged outside Git via GitHub Release **`audio-assets-v1`** (`secrets.AUDIO_ARCHIVE_URL`).
 > - **Application:** Implemented React/TypeScript/Vite PWA featuring a **public bilingual introductory landing page** (Sections A–F, scroll-triggered reveals, `prefers-reduced-motion`, Light / Dark / High-Contrast AAA), **authentication-first hash routing** (`#/` public → `#/login`, `#/signup`, `#/forgot`, `#/reset` → protected `#/dashboard` and `#/lessons`), **Supabase Auth & RLS schema** (`supabase/schema.sql`), guided/free navigation, Focus Mode, accessible numerical table, quizzes with targeted revision, `0.75×/1.0×/1.25×/1.5×` audio speed control, bundled offline fonts (`Mukta Malar` + `Atkinson Hyperlegible` + `JetBrains Mono`), and subpath-aware Service Worker (`/GHCI_hackathon2026/`).
 > - **Build & Tests:** `VITE_BASE_PATH=/GHCI_hackathon2026/ npm run build:release` → **`{ complete: true, packs: 6, expected: 130, found: 130 }`** · `pytest` **`105 passed, 1 skipped`** · all 7 TypeScript suites passing · Playwright verified **`130/130` MP3 decodes**, offline `Mukta Malar` `400/600/700`, offline HTTP `206` Range fetches, auth-first redirects, SW tamper detection, and `0` console/font errors.
 > - **Pending before public release:** Supabase project variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) + dedicated demo learner account & live two-account RLS test, visual printed-figure confirmation (`R2`, `M2`/`M3`/`M5`), PR merge to `main`, **physical Android TalkBack QA**, and consented learner pilot evaluation.
@@ -51,7 +51,7 @@ Explore the relationships in **science diagrams and a linear mathematical graph*
 | Guided & free exploration, *Where am I?*, cycle handling, English-term bridge | P0 | Implemented & verified |
 | Accessible numerical data table + separate image vs. math coordinates | P0 | Implemented & verified |
 | Relationship & math quizzes with targeted revision jump | P0 | Implemented & verified |
-| `130` bilingual MP3 clips + `0.75×/1.0×/1.25×/1.5×` playback speed | P0 / P1 | Verified (`130/130` decoded, HTTP `206` Range offline) |
+| `130` bilingual AI-generated TTS MP3 clips + `0.75×/1.0×/1.25×/1.5×` speed | P0 / P1 | Verified (`130/130` decoded, HTTP `206` Range offline; TTS, not human recordings) |
 | Focus Mode (**Off / Low / Medium / High**), Light / Dark / High-Contrast AAA, `100/115/130%` text | P1 | Implemented & verified |
 | Subpath-aware offline PWA (`Service Worker` + SHA-256 manifest + bundled fonts) | P0 | Verified under `/GHCI_hackathon2026/` |
 | TalkBack-aware haptic feedback | P2 (exp.) | Stripped from default production build (`VITE_HAPTICS=true` only) |
@@ -63,7 +63,7 @@ Explore the relationships in **science diagrams and a linear mathematical graph*
 | --- | --- |
 | Pipeline & calibration | Python 3.11+, Gemini VLM API, Pillow CV + deterministic linear calibration, `Pydantic >=2.10`, SHA-256 (`shared/canonicalHash.ts`), `pytest` |
 | Student app & offline PWA | React 19, TypeScript 5.8, Vite 8 (`base: '/GHCI_hackathon2026/'`), bundled OFL-1.1 fonts (`Mukta Malar`, `Atkinson Hyperlegible`, `JetBrains Mono`), Service Worker |
-| Auth & per-user sync | Supabase Auth + PostgreSQL RLS (`supabase/schema.sql`, public `anon` key only; `isServiceRoleJwt()` client guard) |
+| Auth & per-user sync | Supabase Auth + PostgreSQL RLS + explicit least-privilege grants (`supabase/schema.sql`; accepts `sb_publishable_...` / `anon` JWT, rejects `sb_secret_...` / `service_role` JWT) |
 | Hosting & CI/CD | GitHub Pages (`build_type: workflow`) + GitHub Actions (`.github/workflows/deploy-pages.yml`) + Release tag `audio-assets-v1` |
 
 ## Team Ownership
@@ -77,6 +77,7 @@ Explore the relationships in **science diagrams and a linear mathematical graph*
 ## Known Limitations & Honest Disclosures
 
 - **Review caveats retained from `r5.docx`:** Printed Fig. 6.2 junction (`R2`) and printed Fig. 4.11(c) outer grid edges/marks (`M2`/`M3`/`M5`) require visual confirmation against local scans; `human_blood_circulation` `q3_reverse` keeps `"Which side of the heart…"` / `"இதயப் பகுதி…"` to match recorded audio; `C4` keeps accurate oxygenation-colour wording; Page 15 separate Tamil-reviewer box was left blank (covered by coordinator confirmation on 30 Dec 2026).
+- **Audio provenance:** All 130 narration clips (65 EN + 65 TA) are **AI-generated text-to-speech (TTS)**, not human speaker recordings.
 - **3 minor Tamil pronunciation quirks** in `position_time_graph` (`ta`): abbreviated `வி` reads as `"vi"` instead of `"வினாடி"` in `overview.mp3` (`p-1.mp3`), `part_x_axis.mp3` (`p-2.mp3`), and `link_s6.mp3` label (`p-16.mp3`); full `வினாடி` reads cleanly elsewhere.
 - **Not yet executed externally:** Live Supabase multi-user signup/login/RLS test, live deployed GitHub Pages smoke test, physical Android TalkBack testing, and consented learner pilot evaluation.
 - **Skipped local-scan test:** `test_math_extractor_recovers_real_fig_4_11c_points` skips on clean clones (`data/raw_scans/` is gitignored).

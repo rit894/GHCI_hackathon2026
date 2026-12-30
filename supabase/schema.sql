@@ -19,20 +19,23 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- Force role = 'learner' on INSERT and prevent role escalation on UPDATE from client roles
+-- Force role = 'learner' on INSERT and prevent role escalation on UPDATE from client roles.
+-- Note: runs as SECURITY INVOKER (default) so current_user reflects the real calling role
+-- ('authenticated'/'anon') rather than the function owner.
 create or replace function public.enforce_learner_role()
 returns trigger
 language plpgsql
-security definer
 set search_path = public
 as $$
+declare
+  effective_role text := coalesce(current_setting('role', true), current_user);
 begin
   if tg_op = 'INSERT' then
-    if current_user in ('authenticated', 'anon') then
+    if effective_role in ('authenticated', 'anon') then
       new.role := 'learner';
     end if;
   elsif tg_op = 'UPDATE' then
-    if current_user in ('authenticated', 'anon') and new.role is distinct from old.role then
+    if effective_role in ('authenticated', 'anon') and new.role is distinct from old.role then
       raise exception 'Role changes require administrative privileges.';
     end if;
   end if;
@@ -137,6 +140,12 @@ using (auth.uid() = user_id);
 -- Performance index for dashboard queries
 create index if not exists idx_lesson_progress_user_recent
 on public.lesson_progress (user_id, last_visited_at desc);
+
+-- Explicit least-privilege database grants (defense-in-depth alongside RLS)
+grant usage on schema public to anon, authenticated;
+revoke all on table public.profiles, public.lesson_progress from anon, public;
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.lesson_progress to authenticated;
 
 -- Note: Enable email confirmation and rate limiting under
 -- Supabase Dashboard -> Authentication -> Providers -> Email and Rate Limits.

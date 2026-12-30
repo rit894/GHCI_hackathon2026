@@ -20,9 +20,12 @@ function isSafeSupabaseUrl(raw: string): boolean {
 
 /**
  * Defense-in-depth check so an accidentally pasted Supabase `service_role` JWT
- * is rejected before initializing a browser client.
+ * or `sb_secret_...` key is rejected before initializing a browser client.
+ * Explicitly allows public `sb_publishable_...` keys and legacy `anon` JWTs.
  */
 export function isServiceRoleJwt(token: string): boolean {
+  if (token.startsWith('sb_secret_')) return true;
+  if (token.startsWith('sb_publishable_')) return false;
   const parts = token.split('.');
   if (parts.length !== 3) return false;
   try {

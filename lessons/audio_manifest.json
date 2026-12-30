@@ -1,5 +1,7 @@
 {
   "manifest_version": "1.0",
+  "audio_source": "ai_generated_tts",
+  "audio_source_note": "All 130 clips (65 EN + 65 TA) are AI-generated text-to-speech (TTS), not human recordings.",
   "drive_root_folder_url": "https://drive.google.com/drive/folders/1ipqWyMUib1JUdPb301fnb-XQOk52T6GH",
   "total_clips": 130,
   "english_clips": 65,
