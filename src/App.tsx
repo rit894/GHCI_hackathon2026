@@ -41,13 +41,22 @@ interface CatalogEntry {
   result: LessonLoadResult;
 }
 
-function parseAppHash(): { view: AppRouteView; authMode?: AuthMode; moduleId?: BuiltInModuleId } | null {
+function parseAppHash(): {
+  view: AppRouteView;
+  authMode?: AuthMode;
+  moduleId?: BuiltInModuleId;
+  stopId?: string | null;
+  viewMode?: 'explore' | 'quiz';
+} | null {
   if (typeof window === 'undefined') return null;
   const raw = window.location.hash || '';
   if (!raw || raw === '#' || raw === '#/') return { view: 'home' };
   // Never consume Supabase recovery/token fragments.
   if (raw.includes('access_token=') || raw.includes('type=recovery')) return null;
-  const clean = raw.replace(/^#\/?/, '').split('?')[0].toLowerCase();
+  const stripped = raw.replace(/^#\/?/, '');
+  const qIdx = stripped.indexOf('?');
+  const clean = (qIdx >= 0 ? stripped.slice(0, qIdx) : stripped).toLowerCase();
+  const query = qIdx >= 0 ? stripped.slice(qIdx + 1) : '';
   if (clean === 'login') return { view: 'auth', authMode: 'login' };
   if (clean === 'signup') return { view: 'auth', authMode: 'signup' };
   if (clean === 'forgot') return { view: 'auth', authMode: 'forgot' };
@@ -61,7 +70,19 @@ function parseAppHash(): { view: AppRouteView; authMode?: AuthMode; moduleId?: B
       id === 'human_blood_circulation' ||
       id === 'position_time_graph'
     ) {
-      return { view: 'explore', moduleId: id };
+      let stopId: string | null = null;
+      let viewMode: 'explore' | 'quiz' = 'explore';
+      if (query) {
+        const params = new URLSearchParams(query);
+        if (params.get('view') === 'quiz') {
+          viewMode = 'quiz';
+        }
+        const rawStop = params.get('stop');
+        if (rawStop) {
+          stopId = rawStop;
+        }
+      }
+      return { view: 'explore', moduleId: id, stopId, viewMode };
     }
   }
   return { view: 'home' };
@@ -135,7 +156,11 @@ export function App() {
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [selectedModuleId, setSelectedModuleId] = useState<BuiltInModuleId | null>(null);
   const [initialItemId, setInitialItemId] = useState<string | null>(null);
+  const [initialWorkspaceView, setInitialWorkspaceView] = useState<'explore' | 'quiz'>('explore');
+  const [directRouteSeq, setDirectRouteSeq] = useState(0);
   const [activeView, setActiveView] = useState<AppRouteView>('home');
+  const selectedModuleIdRef = useRef<BuiltInModuleId | null>(null);
+  selectedModuleIdRef.current = selectedModuleId;
   const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [authResolved, setAuthResolved] = useState(false);
   const [redirectNotice, setRedirectNotice] = useState<string | null>(null);
@@ -261,7 +286,7 @@ export function App() {
   // Hash-based routing with offline-safe auth & explicit guest access
   useEffect(() => {
     if (!authResolved) return;
-    const applyHashRoute = () => {
+    const applyHashRoute = (fromHashEvent = false) => {
       const parsed = parseAppHash();
       if (!parsed) return;
       const hasAccessNow = Boolean(currentUser || guestMode || readGuestModeFlag());
@@ -276,7 +301,22 @@ export function App() {
         setActiveView('auth');
         setSelectedModuleId(null);
         setInitialItemId(null);
+        setInitialWorkspaceView('explore');
         writeAppHash('auth', 'login', null, true);
+        return;
+      }
+      const histState =
+        typeof window !== 'undefined'
+          ? (window.history.state as { dwLesson?: boolean } | null)
+          : null;
+      // In-lesson Back/Forward already restored exact state in LessonWorkspace via popstate.
+      if (
+        fromHashEvent &&
+        histState?.dwLesson === true &&
+        parsed.view === 'explore' &&
+        parsed.moduleId &&
+        selectedModuleIdRef.current === parsed.moduleId
+      ) {
         return;
       }
       setRedirectNotice(null);
@@ -284,18 +324,26 @@ export function App() {
       if (parsed.authMode) setAuthMode(parsed.authMode);
       if (parsed.view === 'explore' && parsed.moduleId) {
         setSelectedModuleId(parsed.moduleId);
+        setInitialItemId(parsed.stopId ?? null);
+        setInitialWorkspaceView(parsed.viewMode ?? 'explore');
+        if (fromHashEvent && histState?.dwLesson !== true) {
+          setDirectRouteSeq((n) => n + 1);
+        }
       } else {
         setSelectedModuleId(null);
+        setInitialItemId(null);
+        setInitialWorkspaceView('explore');
       }
     };
     // Only apply initial hash once after auth resolves so state transitions like
     // clicking "Continue without signing in" aren't overwritten by the old #/login hash.
     if (!hashInitDoneRef.current) {
       hashInitDoneRef.current = true;
-      applyHashRoute();
+      applyHashRoute(false);
     }
-    window.addEventListener('hashchange', applyHashRoute);
-    return () => window.removeEventListener('hashchange', applyHashRoute);
+    const onHashChange = () => applyHashRoute(true);
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, [authResolved, currentUser, guestMode, language]);
 
   // Keep URL hash synchronized with active view (pushState preserves Android Back)
@@ -391,12 +439,14 @@ export function App() {
       setActiveView('auth');
       setSelectedModuleId(null);
       setInitialItemId(null);
+      setInitialWorkspaceView('explore');
       return;
     }
     setRedirectNotice(null);
     setActiveView(view);
     setSelectedModuleId(null);
     setInitialItemId(null);
+    setInitialWorkspaceView('explore');
   };
 
   const handleContinueWithoutSignIn = () => {
@@ -405,6 +455,7 @@ export function App() {
     setRedirectNotice(null);
     setSelectedModuleId(null);
     setInitialItemId(null);
+    setInitialWorkspaceView('explore');
     setProgress(loadLocalProgress(null));
     setSyncStatus('local-guest');
     setActiveView('explore');
@@ -415,6 +466,7 @@ export function App() {
     setAuthMode(mode);
     setSelectedModuleId(null);
     setInitialItemId(null);
+    setInitialWorkspaceView('explore');
     setActiveView('auth');
   };
 
@@ -423,8 +475,19 @@ export function App() {
       handleOpenAuth('login');
       return;
     }
+    // Push the lesson URL synchronously BEFORE mounting LessonWorkspace so its mount
+    // replaceState attaches history state to the new lesson entry instead of overwriting
+    // the originating #/lessons or #/dashboard entry.
+    const targetHash = resumeItemId
+      ? `#/lessons/${moduleId}?stop=${encodeURIComponent(resumeItemId)}`
+      : `#/lessons/${moduleId}`;
+    if (typeof window !== 'undefined' && window.location.hash !== targetHash) {
+      window.history.pushState(null, '', targetHash);
+    }
+    replaceNextHashRef.current = false;
     setSelectedModuleId(moduleId);
     setInitialItemId(resumeItemId);
+    setInitialWorkspaceView('explore');
     setActiveView('explore');
     persistProgress((prev) =>
       recordModuleOpenOrVisit(prev, moduleId, resumeItemId, 0)
@@ -542,11 +605,14 @@ export function App() {
             />
           ) : hasAppAccess && activeEntry && activeEntry.result.ok ? (
             <LessonWorkspace
+              key={`${activeEntry.id}:${directRouteSeq}`}
               lesson={activeEntry.result.lesson}
               initialItemId={initialItemId}
+              initialWorkspaceView={initialWorkspaceView}
               onExitToLessonList={() => {
                 setSelectedModuleId(null);
                 setInitialItemId(null);
+                setInitialWorkspaceView('explore');
               }}
               onVisitItem={(itemId, totalStops) =>
                 persistProgress((prev) =>

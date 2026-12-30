@@ -32,6 +32,7 @@ import {
 interface LessonWorkspaceProps {
   lesson: LoadedLessonPackage;
   initialItemId?: string | null;
+  initialWorkspaceView?: 'explore' | 'quiz';
   onExitToLessonList: () => void;
   onVisitItem?: (itemId: string | null, totalStops: number) => void;
   onQuizComplete?: (resolvedCount: number, firstTryCount: number, totalQuestions: number) => void;
@@ -71,6 +72,7 @@ function formatLessonHash(
 export function LessonWorkspace({
   lesson,
   initialItemId = null,
+  initialWorkspaceView = 'explore',
   onExitToLessonList,
   onVisitItem,
   onQuizComplete,
@@ -85,7 +87,9 @@ export function LessonWorkspace({
   const latestLessonRef = useRef(lesson);
   latestLessonRef.current = lesson;
 
-  const [workspaceView, setWorkspaceView] = useState<'explore' | 'quiz'>('explore');
+  const [workspaceView, setWorkspaceView] = useState<'explore' | 'quiz'>(() =>
+    initialWorkspaceView === 'quiz' && lesson.pack.quiz.length > 0 ? 'quiz' : 'explore'
+  );
   // null = Lesson Overview screen; string = active part / axis / point ID
   const [activeItemId, setActiveItemId] = useState<string | null>(() =>
     initialItemId && initialItemId in lesson.pack.parts ? initialItemId : null
@@ -173,10 +177,12 @@ export function LessonWorkspace({
   // Seed initial lesson history entry on mount/module change and sync Android/browser Back (popstate).
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const safeInitialView: 'explore' | 'quiz' =
+      initialWorkspaceView === 'quiz' && lesson.pack.quiz.length > 0 ? 'quiz' : 'explore';
     const initialEntry: LessonHistoryState = {
       dwLesson: true,
       diagramId: lesson.diagramId,
-      workspaceView: 'explore',
+      workspaceView: safeInitialView,
       activeItemId: initialItemId && initialItemId in lesson.pack.parts ? initialItemId : null,
       historyStack: [],
       revisionContext: null,
@@ -186,7 +192,7 @@ export function LessonWorkspace({
     window.history.replaceState(
       initialEntry,
       '',
-      formatLessonHash(lesson.diagramId, 'explore', initialEntry.activeItemId),
+      formatLessonHash(lesson.diagramId, safeInitialView, initialEntry.activeItemId),
     );
 
     const onPopState = (event: PopStateEvent) => {
