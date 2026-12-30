@@ -6,14 +6,13 @@ Three-person team plan · written 25 December 2026 · updated 26 December 2026
 
 Diagram Walkthrough enables blind and low-vision Tamil-speaking Class 9–10 students to independently explore, navigate, and understand **three representative educational modules** — sequential biological diagrams, cyclic biological diagrams, and a linear Cartesian mathematical graph — offline, using a shared structured JSON representation with Tamil as the primary demonstration language, English scientific/mathematical terminology support, and future extensibility to other Indian languages. AI drafts each lesson, qualified human reviewers verify every relationship and numerical value, and the student’s phone runs only approved offline content.
 
-> **Repository implementation status (updated 27 December 2026 — `yashika/phases-1-3` w/ `930d9e1` + Phase 3 code):**
-> - **`main` (`3e665502` / `5caa4e6`):** PR #3 merged as internal development baseline (Phases 1–2).
-> - **`yashika/phases-1-3` (`54fa394` + uncommitted Phase 3 tooling awaiting review):**
->   - **Phase 1 (4/5 = 80%):** `pipeline/{__init__,hashing,schemas,validator}.py` (`v1.0`/`v1.1` `content_kind`, `MathSpec`, `image.sha256`, `AUDIT-01`–`12`, `NEW-01`–`10`), `shared/canonicalHash.ts`, `lessons/glossary/ta_terms.json`, unapproved draft reference packs for all 3 modules, `docs/{content-scope,format-notes}.md`. Pending: confirmed teacher/tester outreach & Divendraa schema freeze.
->   - **Phase 2 (5/5 = 100% draft — hardened in `60d5ff1e` & `930d9e1`):** `pipeline/{image_prep,prompts,extractor,math_extractor,evaluator,review_app,run_phase2_eval}.py`, `pytest.ini`, `tests/test_phase2_pipeline.py`, `tests/test_phase2_audit_regressions.py`, 5 live Gemini `initial_ai_raw` reports + 1 `raw_vs_snapped_metrics.json`, and 5 raw AI drafts. `930d9e1` added relation-type-aware link metrics (`typed_link_*`), separated `metadata_change_count`, removed the undetected `y_min` fallback (omitting undetected ticks & flagging spanning segments), and documented the Pillow `<= 13.0.0` advisory (`GHSA-rr9w-vmjp-9cg9`, mitigated: `PIL.ImageMath` unused).
->   - **Phase 3 (code & live `--dev-draft` test complete; human sign-off & audio pending):** `pipeline/{approval,lesson_generator,export_handover,run_phase3}.py`, `docs/handover-phase3.md`, `tests/test_phase3_pipeline.py`, and 6 live `--dev-draft` EN/TA packs in `lessons/generated/` (`gemini-3.5-flash-lite`, zero internal-ID prose leaks, 100% `english_term` preserved, 4 quiz types, Py↔TS hashes matched, student-mode rejection verified, `0/130` audio clips recorded). **ALL reference triples, drafts, and generated packs remain strictly unapproved (`status: "draft"`, `is_dev_draft_only: true`).**
->   - **Verified test results:** `pytest` **`100 passed, 1 skipped, 0 failed`** (`99 passed, 1 skipped, 1 deselected` clean-clone); **`10/10` Node/TS hash interop groups passed**; git secret scan clean.
->   - **Still pending:** Human/teacher approvals on all 3 reference graphs, bilingual EN/TA review, `130` audio clips (`65` EN + `65` TA), optional P2 DBpedia lookup, Divendraa `v1.1` schema confirmation, and Phases 4–9. Raw NCERT scans remain local and gitignored.
+> **Repository implementation status (updated 30 December 2026 — `divendraa/phases-4-6`):**
+> - **Content & Audio (Phases 1–3 integrated):** All **3 graphs + 6 lesson packs (3 EN + 3 TA)** in `lessons/reference/` are approved under `Aruna P. (Teacher, Amrita Vidyalayam), 28 Dec 2026` (`r5.docx` + coordinator confirmation on 30 Dec 2026 for Tamil review). All **`130/130` MP3 clips** (`65` EN + `65` TA, `27.09 MB`) are SHA-256 verified (`lessons/audio_manifest.json`) and packaged outside Git as `audio_assets_130.tar.gz` (`audio-assets-v1` GitHub Release, `secrets.AUDIO_ARCHIVE_URL`). Pristine pre-approval draft fixtures are preserved in `tests/fixtures/draft_reference/`.
+> - **Frontend, Auth & Deployment (Phases 4–6 implemented):** Public bilingual introductory landing page (`src/components/LandingPage.tsx`), **authentication-first hash routing** (`#/` public → `#/login`, `#/signup`, `#/forgot`, `#/reset` → protected `#/dashboard` & `#/lessons`), Supabase Auth & PostgreSQL RLS schema (`supabase/schema.sql`), guided/free exploration, *Where am I?*, Focus Mode, accessible HTML math data table, quizzes & targeted revision, `0.75×/1.0×/1.25×/1.5×` audio speed control, bundled offline fonts (`Mukta Malar`, `Atkinson Hyperlegible`, `JetBrains Mono`), and subpath-aware Service Worker deployed via **GitHub Pages** (`.github/workflows/deploy-pages.yml` → `https://rit894.github.io/GHCI_hackathon2026/`).
+> - **Verified release results:** `VITE_BASE_PATH=/GHCI_hackathon2026/ npm run build:release` → **`{ complete: true, packs: 6, expected: 130, found: 130 }`** · `pytest` **`105 passed, 1 skipped`** · all 7 TypeScript suites passing · Playwright subpath verification **`130/130` MP3 decodes**, offline HTTP `206` Range fetches, offline `Mukta Malar` `400/600/700`, auth-first redirects, SW tamper detection, and `0` console/font errors.
+> - **Still pending:** Live Supabase project variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) + dedicated demo Gmail learner account & two-account RLS test, visual printed-figure checks (`R2`, `M2`/`M3`/`M5`), PR merge to `main`, **physical Android TalkBack QA**, and consented learner pilot evaluation.
+>
+> *Historical 27 December 2026 baseline note (superseded above):* PR #3 merged Phases 1–2 (`3e665502`), `60d5ff1e`/`930d9e1` hardened evaluation & `review_app.py`, and Phase 3 tooling (`approval.py`, `lesson_generator.py`, `export_handover.py`, `run_phase3.py`) generated 6 dev-draft packs (`lessons/generated/`).
 
 ## Design principles
 
@@ -181,13 +180,16 @@ Frontend must use actual rendered image dimensions and offsets (not container di
 | Lesson pipeline | Python 3.11+, Gemini VLM API (`google-genai`), lightweight OCR/CV + deterministic numerical calibration (for math graphs), `Pillow`, `Pydantic >=2.10`, SHA-256 hashing (`shared/canonicalHash.ts`), `pytest` |
 | Multilingual enrichment (P2, opt.) | DBpedia (or Wikidata alternative) during authoring only — cached into language packs; no graph DB, no mandatory SPARQL server, no runtime dependency |
 | Lesson data | Two-file JSON (`*.graph.json` with `content_kind: "science_diagram" | "math_graph"` + `*.<lang>.json` packs) |
-| Student app | React, TypeScript, and Vite (installable offline PWA over HTTPS) |
+| Student app | React 19, TypeScript 5.8, and Vite 8 (`base: '/GHCI_hackathon2026/'` installable offline PWA) |
+| Hosting & CI/CD | GitHub Pages (`build_type: workflow`) + GitHub Actions (`.github/workflows/deploy-pages.yml`) + Release tag `audio-assets-v1` (`secrets.AUDIO_ARCHIVE_URL`) |
+| Auth & per-user progress | Supabase Auth + PostgreSQL RLS (`supabase/schema.sql`, public `anon` key only; `isServiceRoleJwt()` guard). *Note: replaces earlier guest-first/no-account plan; initial login requires internet; GitHub Pages serves public static assets (client login gates UI/progress, not static file confidentiality).* |
+| Offline fonts | Bundled OFL-1.1 `@fontsource/mukta-malar` (`400/600/700`), `@fontsource/atkinson-hyperlegible`, `@fontsource/jetbrains-mono` |
 | Audio playback speed (P1) | `HTMLMediaElement.playbackRate` (`0.75x`, `1.0x`, `1.25x`, `1.5x`) for recorded clips only |
 | Overlays / Focus Mode (P1) | Responsive SVG or CSS bounding-box/point/segment overlay with non-colour outline |
-| Haptics (P2, exp.) | Browser Vibration API where supported (no native dependencies; PWA unchanged) |
-| Offline | Service Worker caching app shell, all 3 approved lesson JSONs, spatial descriptions, numerical tables, and audio |
-| Review | Simple local page to inspect, edit, and approve parts, links, axes, scales, points, coordinates, and text |
-| Out of scope | Accounts, database, graph database, mandatory SPARQL server, runtime server, model fine-tuning, live chatbot, live AI translation, AI segmentation model |
+| Haptics (P2, exp.) | Browser Vibration API where supported (stripped from default production build unless `VITE_HAPTICS=true`) |
+| Offline | Subpath-aware Service Worker (`scripts/worker.js`) caching app shell, all 3 approved lessons, fonts, tables, spatial text, and 130 MP3s |
+| Review | Simple local page (`pipeline/review_app.py`) to inspect, edit, and approve parts, links, axes, scales, points, coordinates, and text |
+| Out of scope | Graph database, mandatory SPARQL server, runtime AI server, model fine-tuning, live chatbot, live AI translation, AI segmentation model |
 
 ## Proposed internal development schedule (26 December 2026 – 3 January 2027)
 

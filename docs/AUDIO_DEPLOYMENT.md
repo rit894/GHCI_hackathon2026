@@ -1,56 +1,50 @@
 # Audio Asset Deployment & Known Limitations
 
-The **130 approved MP3 narration clips** (65 English + 65 Tamil, `~27.1 MB` total) are kept **outside Git** (`/lessons/audio/` is listed in `.gitignore`) so the repository remains lightweight. All 130 clips — including exact relative paths, byte sizes, SHA-256 digests, and Google Drive file IDs — are indexed in [`lessons/audio_manifest.json`](../lessons/audio_manifest.json).
+The **130 approved MP3 narration clips** (65 English + 65 Tamil, `27.09 MB` uncompressed) are kept **outside Git** (`/lessons/audio/` is listed in `.gitignore`) so the repository stays lean. Every clip's relative path, byte size, SHA-256 digest, source folder, and original Tamil filename are indexed in [`lessons/audio_manifest.json`](../lessons/audio_manifest.json).
 
-## Source Folder
+## Delivery Archive for GitHub Actions
 
-- Google Drive: <https://drive.google.com/drive/folders/1ipqWyMUib1JUdPb301fnb-XQOk52T6GH>
-  - `English_75/` — 65 English clips (original schema filenames: `overview.mp3`, `part_*.mp3`, `link_*.mp3`, `quiz_*.mp3`).
-  - `tamil_audio/` — 65 Tamil clips (renamed deterministically from `r-1..r-20`, `h-1..h-25`, `p-1..p-20` into schema filenames; exact mapping recorded in `lessons/audio_manifest.json`).
+- **GitHub Release Tag:** `audio-assets-v1` on `rit894/GHCI_hackathon2026`
+- **Archive file:** `audio_assets_130.tar.gz` (`26.17 MB`, SHA-256: `4822f2bdcdb21f6037c94a96efd06b099fb69fececb15cd8006ada6c557aefc9`)
+- **Archive layout:** `en/<module>/*.mp3` and `ta/<module>/*.mp3` at archive root (extracts directly into `lessons/audio/` via `tar -xzf audio_assets_130.tar.gz -C lessons/audio`).
+- **GitHub Actions Secret:** `AUDIO_ARCHIVE_URL` points to the release asset download URL (`https://github.com/rit894/GHCI_hackathon2026/releases/download/audio-assets-v1/audio_assets_130.tar.gz`). Optional `AUDIO_ARCHIVE_TOKEN` is supported if you ever move the archive to authenticated private storage.
+- **Original Drive backup:** <https://drive.google.com/drive/folders/1ipqWyMUib1JUdPb301fnb-XQOk52T6GH> (`English_75/` + `tamil_audio/`).
 
-## Local Release Build
+## Automated GitHub Pages Deployment
 
-1. Stage the 130 MP3 files into `lessons/audio/` (or any directory pointed to by `AUDIO_ROOT`):
-   - Using an authenticated `gdrive` CLI:
-     ```bash
-     python scripts/verify_audio_assets.py --fetch-gdrive
-     ```
-   - Or verify already-staged files:
-     ```bash
-     python scripts/verify_audio_assets.py
-     ```
-2. Run the strict student release build:
-   ```bash
-   npm run build:release
-   ```
-   Expected output from `scripts/offline.ts --release`:
+The workflow [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) runs on every push to `main` (or manual `workflow_dispatch`):
+
+1. Runs `pytest -q` and all TypeScript checks (`test:hash`, `test:phase4`, `test:boundaries`, `test:phase5`, `test:auth`).
+2. Downloads `audio_assets_130.tar.gz` from `secrets.AUDIO_ARCHIVE_URL` into `lessons/audio/`.
+3. Verifies all **130/130** extracted files by byte size and SHA-256 via `python scripts/verify_audio_assets.py --audio-root lessons/audio`.
+4. Builds with `VITE_BASE_PATH=/GHCI_hackathon2026/`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY` via `npm run build:release` — must print:
    ```text
    { complete: true, packs: 6, expected: 130, found: 130 }
    ```
-   `scripts/offline.ts` copies all 130 verified recordings into `dist/clips/` and records SHA-256 hashes for every asset (HTML, JS, CSS, bundled offline fonts, and all 130 MP3s) in `dist/offline-manifest.json`.
+5. Runs `test:phase6`, `test:prod`, and `pipeline.run_phase3 --export-only --require-complete-assets --audio-root lessons/audio`.
+6. Deploys `dist/` to **`https://rit894.github.io/GHCI_hackathon2026/`** via `actions/upload-pages-artifact@v3` + `actions/deploy-pages@v4`.
 
-## Vercel / CI Deployment (Outside Git)
+## Local Release Build
 
-Because Vercel builds from Git and `/lessons/audio/` is gitignored, supply the 130 verified MP3 files during deployment using **either**:
+```bash
+python scripts/verify_audio_assets.py --audio-root lessons/audio   # or --fetch-gdrive
+VITE_BASE_PATH=/GHCI_hackathon2026/ npm run build:release
+```
 
-1. **Recommended (CLI / prebuilt deploy):** Build locally (where `lessons/audio/` is verified with `scripts/verify_audio_assets.py`) using `npm run build:release`, then deploy the resulting `dist/` output directly (for example `vercel deploy --prebuilt` or uploading `dist/` to static hosting) so `dist/clips/` and `dist/offline-manifest.json` ship together with matching Service Worker digests.
-2. **CI / external object storage:** Sync the 130 MP3 files from your private release bucket/archive into `$AUDIO_ROOT` before building, verify with `python scripts/verify_audio_assets.py --audio-root "$AUDIO_ROOT"`, and run `AUDIO_ROOT="$AUDIO_ROOT" npm run build:release`.
+Do **not** commit `.mp3` binaries or put unapproved audio inside `public/clips/` (`scripts/offline.ts` intentionally rejects `public/clips/`).
 
-Do **not** place unapproved audio inside `public/clips/` — `scripts/offline.ts` intentionally rejects `public/clips/`.
+## Review Record & Caveats
 
-## Review Record
-
-- **Science/Maths & Tamil approval:** `Aruna P. (Teacher, Amrita Vidyalayam)`, signed `28 December 2026` via `r5.docx` (annotated against v1 PDF `93d0cfe`; wording edits aligned to `2664e19`), with project coordinator Rithwik's explicit confirmation on `30 December 2026` that Aruna P. reviewed the Tamil content as well (the separate Tamil Reviewer box on Page 15 of `r5.docx` was left blank).
-- **Retained external verification notes from `r5.docx`:**
-  - `reflex_arc` (`R2`): Branch arrow `l7` starts at `spinal_cord`; verify the printed Fig. 6.2 junction before attributing it to a specific neuron.
-  - `position_time_graph` (`M2`, `M3`, `M5`): Keep `0–6 s` and `0–120 m` for measured data; verify the outer grid edge (`~7 s`, `~140 m`) and printed marks against Fig. 4.11(c).
-  - `human_blood_circulation` (`C4`): Red/blue colours denote oxygenation level, not actual blood colour (correcting the reviewer's `"Both are red"` typo).
-  - `human_blood_circulation` (`q3_reverse`): Retains `"Which side of the heart…"` / `"இதயப் பகுதி…"` so text stays synchronized with recorded audio.
+- **Science/Maths & Tamil approval:** `Aruna P. (Teacher, Amrita Vidyalayam)`, signed `28 December 2026` via `r5.docx` (`93d0cfe` → aligned to `2664e19`), with coordinator confirmation on `30 December 2026` that Aruna P. reviewed the Tamil content as well (Page 15 separate Tamil Reviewer box was left blank).
+- **Retained external visual checks:**
+  - `reflex_arc` (`R2`): Verify printed Fig. 6.2 junction for `l7` (`spinal_cord` vs. `relay_neuron`).
+  - `position_time_graph` (`M2`, `M3`, `M5`): Verify printed Fig. 4.11(c) outer grid edges (`~7 s`, `~140 m`) and all 7 marks.
+- **Minor notes:** `human_blood_circulation` `C4` keeps accurate oxygenation-colour wording (correcting `"Both are red"`); `q3_reverse` retains `"Which side of the heart…"` / `"இதயப் பகுதி…"` matching recorded audio.
 
 ## Known Limitations — Minor Tamil Pronunciation (3 Clips)
 
-The following three clips in `position_time_graph` (`ta`) read the abbreviated unit **`வி`** as **`"vi"`** instead of **`"வினாடி"`** (seconds). Full `வினாடி` occurrences elsewhere in all modules read clearly:
+Abbreviated **`வி`** is read as **`"vi"`** instead of **`"வினாடி"`** in three `position_time_graph` (`ta`) clips (full `வினாடி` elsewhere reads cleanly):
 
-1. `ta/position_time_graph/overview.mp3` (source `p-1.mp3`) — opening summary says `"0 vi முதல் 6 vi வரை"`; ending count reads `"வினாடி"` cleanly.
+1. `ta/position_time_graph/overview.mp3` (source `p-1.mp3`) — opening summary; ending count reads `"வினாடி"` cleanly.
 2. `ta/position_time_graph/part_x_axis.mp3` (source `p-2.mp3`) — label/note say `"வி"` as `"vi"`.
-3. `ta/position_time_graph/link_s6.mp3` (source `p-16.mp3`) — short label says `"5 vi முதல் 6 vi வரை"`; explanation reads `"5 வினாடி முதல் 6 வினாடி வரை"` cleanly.
+3. `ta/position_time_graph/link_s6.mp3` (source `p-16.mp3`) — label says `"5 vi முதல் 6 vi வரை"`; explanation reads `"5 வினாடி முதல் 6 வினாடி வரை"` cleanly.
