@@ -22,6 +22,7 @@ interface AuthViewsProps {
   syncStatus: SyncStatus;
   preferences: UserPreferences;
   redirectNotice?: string | null;
+  onContinueWithoutSignIn: () => void;
   onBackToHome: () => void;
   onOpenDashboard: () => void;
   onSignOut: () => Promise<void>;
@@ -37,6 +38,7 @@ export function AuthViews({
   syncStatus,
   preferences,
   redirectNotice,
+  onContinueWithoutSignIn,
   onBackToHome,
   onOpenDashboard,
   onSignOut,
@@ -649,6 +651,16 @@ export function AuthViews({
                         : 'Log In'}
             </button>
 
+            {(mode === 'login' || mode === 'signup') && (
+              <button
+                id="btn-auth-guest"
+                type="button"
+                className="btn"
+                onClick={onContinueWithoutSignIn}
+              >
+                {ta ? 'உள்நுழையாமல் தொடரவும்' : 'Continue without signing in'}
+              </button>
+            )}
             <button
               id="btn-auth-home"
               type="button"

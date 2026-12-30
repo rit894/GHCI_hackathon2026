@@ -154,6 +154,28 @@ export function detectPasswordRecoveryInUrl(href: string): boolean {
   }
 }
 
+export function isOfflineOrNetworkError(error: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return true;
+  }
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { name?: unknown; status?: unknown; message?: unknown };
+  const name = typeof err.name === 'string' ? err.name : '';
+  const message = typeof err.message === 'string' ? err.message.toLowerCase() : '';
+  const status = typeof err.status === 'number' ? err.status : null;
+  // Never treat real HTTP auth rejections (401/403/400) as offline network errors.
+  if (status !== null && status >= 400 && status < 500) return false;
+  if (name === 'AuthRetryableFetchError' || status === 0) return true;
+  return (
+    message.includes('failed to fetch') ||
+    message.includes('network') ||
+    message.includes('fetch failed') ||
+    message.includes('load failed') ||
+    message.includes('offline') ||
+    message.includes('timeout')
+  );
+}
+
 export function createSupabaseAuthAdapter(
   supabase: import('@supabase/supabase-js').SupabaseClient
 ): AuthProviderClient {
@@ -174,9 +196,25 @@ export function createSupabaseAuthAdapter(
 
   return {
     async getCurrentUser() {
-      const { data, error } = await supabase.auth.getUser();
-      if (error || !data.user) return null;
-      return mapUser(data.user);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const cachedUser = sessionData?.session?.user ?? null;
+      // Offline startup: preserve persisted local session without forcing sign-out.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return mapUser(cachedUser);
+      }
+      try {
+        const { data, error } = await supabase.auth.getUser();
+        if (!error && data.user) return mapUser(data.user);
+        if (error && isOfflineOrNetworkError(error)) {
+          return mapUser(cachedUser);
+        }
+        return null;
+      } catch (err) {
+        if (isOfflineOrNetworkError(err)) {
+          return mapUser(cachedUser);
+        }
+        return null;
+      }
     },
     onAuthChange(cb) {
       const { data } = supabase.auth.onAuthStateChange((event, session) => {

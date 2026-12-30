@@ -19,6 +19,7 @@ interface AccessibilityToolbarProps {
   activeView: AppRouteView;
   onNavigateView: (view: AppRouteView) => void;
   currentUser: AuthUserProfile | null;
+  guestMode?: boolean;
   ui: UiStrings;
 }
 
@@ -35,9 +36,11 @@ export function AccessibilityToolbar({
   activeView,
   onNavigateView,
   currentUser,
+  guestMode = false,
   ui,
 }: AccessibilityToolbarProps) {
   const ta = language === 'ta';
+  const hasAppAccess = Boolean(currentUser || guestMode);
 
   return (
     <header className="top-header">
@@ -47,7 +50,7 @@ export function AccessibilityToolbar({
             id="btn-brand-home"
             type="button"
             className="brand-button"
-            onClick={() => onNavigateView(currentUser ? 'dashboard' : 'home')}
+            onClick={() => onNavigateView(hasAppAccess ? 'dashboard' : 'home')}
           >
             <img
               src={`${import.meta.env.BASE_URL}icon.svg`}
@@ -67,7 +70,7 @@ export function AccessibilityToolbar({
             className="primary-nav"
             aria-label={ta ? 'முதன்மை வழிசெலுத்தல்' : 'Primary navigation'}
           >
-            {currentUser ? (
+            {hasAppAccess ? (
               <>
                 <button
                   id="btn-nav-dashboard"
@@ -96,10 +99,14 @@ export function AccessibilityToolbar({
                 >
                   <span
                     className="status-dot"
-                    data-signed-in="true"
+                    data-signed-in={currentUser ? 'true' : 'false'}
                     aria-hidden="true"
                   />
-                  {currentUser.displayName || (ta ? 'என் கணக்கு' : 'Account')}
+                  {currentUser
+                    ? currentUser.displayName || (ta ? 'என் கணக்கு' : 'Account')
+                    : ta
+                      ? 'விருந்தினர் · உள்நுழை'
+                      : 'Guest · Sign In'}
                 </button>
               </>
             ) : (

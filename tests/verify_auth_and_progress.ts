@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {
   type AuthProviderClient,
   type AuthUserProfile,
+  createSupabaseAuthAdapter,
   detectPasswordRecoveryInUrl,
+  isOfflineOrNetworkError,
   mapAuthErrorToMessage,
   performSignUp,
   validateDisplayName,
@@ -278,6 +280,60 @@ let groups = 0;
 
   storage.setItem(GUEST_PROGRESS_KEY, '{not-valid-json');
   assert.equal(loadLocalProgress(null, storage).lastModuleId, null);
+  groups++;
+}
+
+// 7. P0 regression: offline startup preserves cached Supabase session; real 401 still signs out
+{
+  assert.equal(isOfflineOrNetworkError({ name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 }), true);
+  assert.equal(isOfflineOrNetworkError(new Error('Network request failed')), true);
+  assert.equal(isOfflineOrNetworkError({ name: 'AuthApiError', message: 'Invalid JWT', status: 401 }), false);
+  assert.equal(isOfflineOrNetworkError({ name: 'AuthApiError', message: 'Forbidden', status: 403 }), false);
+
+  const cachedSupaUser = {
+    id: 'offline-learner-1',
+    email: 'learner@example.com',
+    email_confirmed_at: '2026-12-30T10:00:00Z',
+    user_metadata: { display_name: 'Kavya' },
+  };
+  const makeFakeClient = (getUserImpl: () => Promise<unknown>) =>
+    ({
+      auth: {
+        async getSession() {
+          return { data: { session: { user: cachedSupaUser } }, error: null };
+        },
+        getUser: getUserImpl,
+      },
+    }) as unknown as import('@supabase/supabase-js').SupabaseClient;
+
+  // Transient network error (returned error) -> preserves cached session
+  const offlineErrAdapter = createSupabaseAuthAdapter(
+    makeFakeClient(async () => ({
+      data: { user: null },
+      error: { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' },
+    })),
+  );
+  const keptOnErr = await offlineErrAdapter.getCurrentUser();
+  assert.equal(keptOnErr?.id, 'offline-learner-1');
+  assert.equal(keptOnErr?.role, 'learner');
+
+  // Thrown network exception -> preserves cached session
+  const offlineThrowAdapter = createSupabaseAuthAdapter(
+    makeFakeClient(async () => {
+      throw new TypeError('Failed to fetch');
+    }),
+  );
+  const keptOnThrow = await offlineThrowAdapter.getCurrentUser();
+  assert.equal(keptOnThrow?.id, 'offline-learner-1');
+
+  // Real 401 revoked/expired token -> MUST return null (never keep revoked session)
+  const revokedAdapter = createSupabaseAuthAdapter(
+    makeFakeClient(async () => ({
+      data: { user: null },
+      error: { name: 'AuthApiError', status: 401, message: 'Invalid JWT' },
+    })),
+  );
+  assert.equal(await revokedAdapter.getCurrentUser(), null);
   groups++;
 }
 

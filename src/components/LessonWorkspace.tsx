@@ -47,6 +47,27 @@ interface ActiveRevisionContext {
   targetLinkId: string | null;
 }
 
+interface LessonHistoryState {
+  dwLesson: true;
+  diagramId: string;
+  workspaceView: 'explore' | 'quiz';
+  activeItemId: string | null;
+  historyStack: string[];
+  revisionContext: ActiveRevisionContext | null;
+  depth: number;
+}
+
+function formatLessonHash(
+  diagramId: string,
+  view: 'explore' | 'quiz',
+  itemId: string | null,
+): string {
+  const base = `#/lessons/${diagramId}`;
+  if (view === 'quiz') return `${base}?view=quiz`;
+  if (itemId) return `${base}?stop=${encodeURIComponent(itemId)}`;
+  return base;
+}
+
 export function LessonWorkspace({
   lesson,
   initialItemId = null,
@@ -58,6 +79,11 @@ export function LessonWorkspace({
   ui,
 }: LessonWorkspaceProps) {
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const historyDepthRef = useRef(0);
+  const latestUiRef = useRef(ui);
+  latestUiRef.current = ui;
+  const latestLessonRef = useRef(lesson);
+  latestLessonRef.current = lesson;
 
   const [workspaceView, setWorkspaceView] = useState<'explore' | 'quiz'>('explore');
   // null = Lesson Overview screen; string = active part / axis / point ID
@@ -119,12 +145,103 @@ export function LessonWorkspace({
     }
   }, [activeItemId, lesson.diagramId, workspaceView]);
 
+  const pushLessonHistory = (
+    nextView: 'explore' | 'quiz',
+    nextItemId: string | null,
+    nextStack: string[],
+    nextRevision: ActiveRevisionContext | null,
+  ) => {
+    if (typeof window === 'undefined') return;
+    const nextDepth = historyDepthRef.current + 1;
+    historyDepthRef.current = nextDepth;
+    const entry: LessonHistoryState = {
+      dwLesson: true,
+      diagramId: lesson.diagramId,
+      workspaceView: nextView,
+      activeItemId: nextItemId,
+      historyStack: nextStack,
+      revisionContext: nextRevision,
+      depth: nextDepth,
+    };
+    window.history.pushState(
+      entry,
+      '',
+      formatLessonHash(lesson.diagramId, nextView, nextItemId),
+    );
+  };
+
+  // Seed initial lesson history entry on mount/module change and sync Android/browser Back (popstate).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const initialEntry: LessonHistoryState = {
+      dwLesson: true,
+      diagramId: lesson.diagramId,
+      workspaceView: 'explore',
+      activeItemId: initialItemId && initialItemId in lesson.pack.parts ? initialItemId : null,
+      historyStack: [],
+      revisionContext: null,
+      depth: 0,
+    };
+    historyDepthRef.current = 0;
+    window.history.replaceState(
+      initialEntry,
+      '',
+      formatLessonHash(lesson.diagramId, 'explore', initialEntry.activeItemId),
+    );
+
+    const onPopState = (event: PopStateEvent) => {
+      const st = event.state as Partial<LessonHistoryState> | null;
+      if (!st || st.dwLesson !== true || st.diagramId !== latestLessonRef.current.diagramId) {
+        return;
+      }
+      historyDepthRef.current = typeof st.depth === 'number' ? st.depth : 0;
+      const nextView = st.workspaceView === 'quiz' ? 'quiz' : 'explore';
+      const nextItem =
+        st.activeItemId && st.activeItemId in latestLessonRef.current.pack.parts
+          ? st.activeItemId
+          : null;
+      setWorkspaceView(nextView);
+      setActiveItemId(nextItem);
+      setHistoryStack(Array.isArray(st.historyStack) ? st.historyStack : []);
+      setRevisionContext(st.revisionContext ?? null);
+      setEnglishTermBanner(null);
+
+      const curLesson = latestLessonRef.current;
+      const curUi = latestUiRef.current;
+      if (nextView === 'quiz') {
+        setLiveAnnouncement(
+          `${curUi.quizProgressLabel} ${curLesson.pack.quiz.length}`,
+        );
+      } else if (nextItem === null) {
+        setLiveAnnouncement(curUi.overviewHeading);
+      } else if (
+        curLesson.contentKind === 'math_graph' &&
+        nextItem !== 'x_axis' &&
+        nextItem !== 'y_axis'
+      ) {
+        const nar = buildVerifiedMathPointNarration(curLesson, nextItem, curUi);
+        setLiveAnnouncement(nar ?? curLesson.pack.parts[nextItem]?.label ?? nextItem);
+      } else {
+        setLiveAnnouncement(curLesson.pack.parts[nextItem]?.label ?? nextItem);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+    // Intentionally keyed only on diagramId so TA/EN switching preserves exact history.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson.diagramId]);
+
   const navigateToItem = (targetId: string, customAnnouncement?: string) => {
     if (!(targetId in lesson.pack.parts)) return;
+    const nextStack =
+      activeItemId && activeItemId !== targetId
+        ? [...historyStack, activeItemId]
+        : historyStack;
+    if (workspaceView !== 'explore' || activeItemId !== targetId) {
+      pushLessonHistory('explore', targetId, nextStack, revisionContext);
+    }
     setWorkspaceView('explore');
-    setHistoryStack((prev) =>
-      activeItemId && activeItemId !== targetId ? [...prev, activeItemId] : prev
-    );
+    setHistoryStack(nextStack);
     setActiveItemId(targetId);
     setEnglishTermBanner(null);
     onVisitItem?.(targetId, getAllNavigableIds(lesson.graph, lesson.pack).length);
@@ -151,6 +268,11 @@ export function LessonWorkspace({
   };
 
   const handleBack = () => {
+    // Keep in-app Back and Android hardware/gesture Back 100% synchronized.
+    if (typeof window !== 'undefined' && historyDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
     if (historyStack.length === 0) {
       setActiveItemId(null);
       setEnglishTermBanner(null);
@@ -165,9 +287,13 @@ export function LessonWorkspace({
   };
 
   const handleReturnToOverview = () => {
+    if (workspaceView !== 'explore' || activeItemId !== null) {
+      pushLessonHistory('explore', null, [], null);
+    }
     setWorkspaceView('explore');
     setActiveItemId(null);
     setHistoryStack([]);
+    setRevisionContext(null);
     setEnglishTermBanner(null);
     setLiveAnnouncement(ui.overviewHeading);
   };
@@ -230,6 +356,9 @@ export function LessonWorkspace({
   };
 
   const handleOpenQuiz = () => {
+    if (workspaceView !== 'quiz') {
+      pushLessonHistory('quiz', activeItemId, historyStack, revisionContext);
+    }
     setWorkspaceView('quiz');
     const qCount = lesson.pack.quiz.length;
     if (qCount > 0) {
@@ -245,17 +374,19 @@ export function LessonWorkspace({
     question: QuizQuestion,
     target: ResolvedRevisionTarget
   ) => {
-    setRevisionContext({
+    const nextRev: ActiveRevisionContext = {
       questionIndex,
       questionId: question.id,
       targetPartId: target.targetItemId,
       targetLinkId: target.targetLinkId,
-    });
-    setHistoryStack((prev) =>
+    };
+    const nextStack =
       activeItemId && activeItemId !== target.targetItemId
-        ? [...prev, activeItemId]
-        : prev
-    );
+        ? [...historyStack, activeItemId]
+        : historyStack;
+    pushLessonHistory('explore', target.targetItemId, nextStack, nextRev);
+    setRevisionContext(nextRev);
+    setHistoryStack(nextStack);
     setActiveItemId(target.targetItemId);
     setWorkspaceView('explore');
     setEnglishTermBanner(null);
@@ -268,7 +399,7 @@ export function LessonWorkspace({
 
   const handleReturnToQuizFromRevision = () => {
     if (!revisionContext) {
-      setWorkspaceView('quiz');
+      handleOpenQuiz();
       return;
     }
     const qIdx = revisionContext.questionIndex;
@@ -277,6 +408,7 @@ export function LessonWorkspace({
       currentIndex: qIdx,
       showSummary: false,
     }));
+    pushLessonHistory('quiz', activeItemId, historyStack, null);
     setRevisionContext(null);
     setWorkspaceView('quiz');
     setLiveAnnouncement(
@@ -472,6 +604,10 @@ export function LessonWorkspace({
               onReviseTarget={handleReviseFromQuiz}
               onQuizComplete={onQuizComplete}
               onExitQuiz={() => {
+                if (typeof window !== 'undefined' && historyDepthRef.current > 0) {
+                  window.history.back();
+                  return;
+                }
                 setWorkspaceView('explore');
                 setLiveAnnouncement(
                   activeItemId
