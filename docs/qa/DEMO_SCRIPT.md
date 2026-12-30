@@ -1,0 +1,22 @@
+# Demo video script (target 4:00)
+
+Round 2 asks for 3 to 5 minutes, MP4, at most 100 MB. Record only what works on the phone that day. Use "Continue without signing in" so no login appears on screen.
+
+| Time | Screen | Say |
+|---|---|---|
+| 0:00-0:25 | A textbook diagram, then a screen reader on its caption only | "A caption names a diagram. It does not tell a blind student what connects to what, or where a point lies on a graph." |
+| 0:25-0:45 | App home | "Diagram Walkthrough lets students explore those relationships in Tamil or English." |
+| 0:45-1:30 | Laptop: pipeline and review app | "AI drafts structure and text. Code checks the links and calculates graph values from the axis calibration. A person reviews it. Students cannot open unapproved drafts." |
+| 1:30-2:15 | Phone, TalkBack on: reflex arc, guided route, Where am I, English term | Let TalkBack speak. "Each step says what it connects to." |
+| 2:15-2:45 | Blood circulation: complete the cycle, one quiz answer, revise | "A wrong answer takes the student back to the missed step." |
+| 2:45-3:30 | Airplane mode shown on, app closed and reopened; graph: axes, a point, data table | "Saved on the phone, it works without a connection." |
+| 3:30-3:45 | Narration play, speed change; low-vision dimming and zoom | "Narration is AI-generated speech with adjustable speed." |
+| 3:45-4:00 | Limitations slide | "Three lessons so far, and learner testing is at an early stage." Change this to match what you really did. |
+
+## Before recording
+- Online, open the lesson list and wait for "All lessons and recordings saved offline" before turning on airplane mode. The landing page alone does not save them.
+- Record only after the TalkBack and airplane-mode checks pass on the phone.
+- Do Not Disturb on, notifications cleared, battery above 50%.
+- TalkBack speech and narration both audible in the screen recording (test 10 seconds first).
+- Add captions.
+- Drop the airplane-mode segment if offline restart has not passed, and do not claim offline use.
