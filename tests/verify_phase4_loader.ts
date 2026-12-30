@@ -19,20 +19,21 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const refDir = path.resolve(__dirname, '..', 'lessons', 'reference');
+const draftRefDir = path.resolve(__dirname, 'fixtures', 'draft_reference');
 
 const moduleIds = ['reflex_arc', 'human_blood_circulation', 'position_time_graph'] as const;
 const languages = ['ta', 'en'] as const;
 
 let checks = 0;
 
-// 1. All 3 reference modules load cleanly in Dev Draft mode (both TA & EN) and block in Strict Student mode
+// 1a. All 3 preserved draft fixtures load in Dev Draft mode and block in Strict Student mode
 for (const id of moduleIds) {
-  const graph = JSON.parse(fs.readFileSync(path.join(refDir, `${id}.graph.json`), 'utf-8'));
+  const graph = JSON.parse(fs.readFileSync(path.join(draftRefDir, `${id}.graph.json`), 'utf-8'));
   for (const lang of languages) {
-    const pack = JSON.parse(fs.readFileSync(path.join(refDir, `${id}.${lang}.json`), 'utf-8'));
+    const pack = JSON.parse(fs.readFileSync(path.join(draftRefDir, `${id}.${lang}.json`), 'utf-8'));
 
     const draftRes = await loadAndVerifyLessonPackage(graph, pack, { allowDevDrafts: true });
-    assert.equal(draftRes.ok, true, `${id}.${lang} should load in allowDevDrafts mode`);
+    assert.equal(draftRes.ok, true, `${id}.${lang} draft should load in allowDevDrafts mode`);
     if (draftRes.ok) {
       assert.equal(draftRes.lesson.integrity.hashesValid, true);
       assert.equal(draftRes.lesson.integrity.isApprovedForStudents, false);
@@ -43,16 +44,26 @@ for (const id of moduleIds) {
     if (!strictRes.ok) {
       assert.equal(strictRes.error.code, 'UNAPPROVED_FOR_STUDENTS');
     }
+
+    // 1b. All 3 live approved release packs load cleanly in Strict Student mode (both TA & EN)
+    const liveGraph = JSON.parse(fs.readFileSync(path.join(refDir, `${id}.graph.json`), 'utf-8'));
+    const livePack = JSON.parse(fs.readFileSync(path.join(refDir, `${id}.${lang}.json`), 'utf-8'));
+    const liveStrict = await loadAndVerifyLessonPackage(liveGraph, livePack, { allowDevDrafts: false });
+    assert.equal(liveStrict.ok, true, `${id}.${lang} live release MUST load in Strict Student mode`);
+    if (liveStrict.ok) {
+      assert.equal(liveStrict.lesson.integrity.hashesValid, true);
+      assert.equal(liveStrict.lesson.integrity.isApprovedForStudents, true);
+    }
     checks++;
   }
 }
 
 // 2. Tampering with graph coordinates or math values MUST fail even in Dev Draft mode
 const mathGraph = JSON.parse(
-  fs.readFileSync(path.join(refDir, 'position_time_graph.graph.json'), 'utf-8')
+  fs.readFileSync(path.join(draftRefDir, 'position_time_graph.graph.json'), 'utf-8')
 );
 const mathTa = JSON.parse(
-  fs.readFileSync(path.join(refDir, 'position_time_graph.ta.json'), 'utf-8')
+  fs.readFileSync(path.join(draftRefDir, 'position_time_graph.ta.json'), 'utf-8')
 );
 const tamperedMath = structuredClone(mathGraph);
 tamperedMath.math_spec.points[2].math_y = 45;
@@ -103,7 +114,7 @@ checks++;
 
 // 5. Nested bounding-box ordering (NEW-09: relay_neuron inside spinal_cord renders AFTER spinal_cord)
 const reflexGraph = JSON.parse(
-  fs.readFileSync(path.join(refDir, 'reflex_arc.graph.json'), 'utf-8')
+  fs.readFileSync(path.join(draftRefDir, 'reflex_arc.graph.json'), 'utf-8')
 );
 const reflexVp = computeContainedImageViewport(800, 600, 1340, 920);
 const reflexBoxes = reflexGraph.parts
@@ -123,10 +134,10 @@ checks++;
 // 6. Regression checks for P4-BUG-01 loader validation hardening
 {
   const circGraph = JSON.parse(
-    fs.readFileSync(path.join(refDir, 'human_blood_circulation.graph.json'), 'utf-8')
+    fs.readFileSync(path.join(draftRefDir, 'human_blood_circulation.graph.json'), 'utf-8')
   );
   const circTa = JSON.parse(
-    fs.readFileSync(path.join(refDir, 'human_blood_circulation.ta.json'), 'utf-8')
+    fs.readFileSync(path.join(draftRefDir, 'human_blood_circulation.ta.json'), 'utf-8')
   );
 
   // 6a. Unsupported language code rejected (no silent coercion to 'en')
@@ -141,7 +152,7 @@ checks++;
   // 6b. Missing / non-string english_term malformed type rejected
   const badTermPack = structuredClone(reflexGraph);
   const reflexTa = JSON.parse(
-    fs.readFileSync(path.join(refDir, 'reflex_arc.ta.json'), 'utf-8')
+    fs.readFileSync(path.join(draftRefDir, 'reflex_arc.ta.json'), 'utf-8')
   );
   const badEnglishTerm = structuredClone(reflexTa);
   badEnglishTerm.parts.stimulus.english_term = 123;

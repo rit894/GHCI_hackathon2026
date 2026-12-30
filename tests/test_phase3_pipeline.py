@@ -38,6 +38,7 @@ from pipeline.validator import (
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REF_DIR = REPO_ROOT / "lessons" / "reference"
+DRAFT_REF_DIR = REPO_ROOT / "tests" / "fixtures" / "draft_reference"
 MODULES = ("reflex_arc", "human_blood_circulation", "position_time_graph")
 
 
@@ -105,7 +106,7 @@ def _pack_to_mock_draft_json(pack: LanguagePack) -> str:
 
 def test_approval_gate_blocks_draft_stale_and_flagged_graphs() -> None:
     for mod in MODULES:
-        graph, _ = load_and_validate_graph_file(REF_DIR / f"{mod}.graph.json")
+        graph, _ = load_and_validate_graph_file(DRAFT_REF_DIR / f"{mod}.graph.json")
         assert graph is not None
 
         # Draft graphs strictly blocked without allow_dev_draft
@@ -141,9 +142,9 @@ def test_approval_gate_blocks_draft_stale_and_flagged_graphs() -> None:
 
 
 def test_language_pack_approval_and_invalidation() -> None:
-    graph, _ = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
+    graph, _ = load_and_validate_graph_file(DRAFT_REF_DIR / "reflex_arc.graph.json")
     assert graph is not None
-    en_pack, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.en.json", graph=graph)
+    en_pack, _ = load_and_validate_language_pack_file(DRAFT_REF_DIR / "reflex_arc.en.json", graph=graph)
     assert en_pack is not None
 
     # Cannot approve pack when graph is still draft
@@ -175,10 +176,10 @@ def test_language_pack_approval_and_invalidation() -> None:
 
 @pytest.mark.parametrize("mod", MODULES)
 def test_mocked_en_and_ta_generation_all_three_modules(mod: str) -> None:
-    graph, _ = load_and_validate_graph_file(REF_DIR / f"{mod}.graph.json")
+    graph, _ = load_and_validate_graph_file(DRAFT_REF_DIR / f"{mod}.graph.json")
     assert graph is not None
-    ref_en, _ = load_and_validate_language_pack_file(REF_DIR / f"{mod}.en.json", graph=graph)
-    ref_ta, _ = load_and_validate_language_pack_file(REF_DIR / f"{mod}.ta.json", graph=graph)
+    ref_en, _ = load_and_validate_language_pack_file(DRAFT_REF_DIR / f"{mod}.en.json", graph=graph)
+    ref_ta, _ = load_and_validate_language_pack_file(DRAFT_REF_DIR / f"{mod}.ta.json", graph=graph)
     assert ref_en is not None and ref_ta is not None
 
     # Verify prompt-injection fences are present in system prompts
@@ -216,10 +217,10 @@ def test_mocked_en_and_ta_generation_all_three_modules(mod: str) -> None:
 
 
 def test_generator_rejects_hallucinated_ids_and_quiz_tampering() -> None:
-    graph, _ = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
+    graph, _ = load_and_validate_graph_file(DRAFT_REF_DIR / "reflex_arc.graph.json")
     assert graph is not None
-    ref_en, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.en.json", graph=graph)
-    ref_ta, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.ta.json", graph=graph)
+    ref_en, _ = load_and_validate_language_pack_file(DRAFT_REF_DIR / "reflex_arc.en.json", graph=graph)
+    ref_ta, _ = load_and_validate_language_pack_file(DRAFT_REF_DIR / "reflex_arc.ta.json", graph=graph)
     assert ref_en is not None and ref_ta is not None
 
     # Invented part ID rejected
@@ -266,10 +267,10 @@ def test_handover_export_dev_draft_and_approved_modes(tmp_path: Path) -> None:
     total_expected_audio = 0
     manifests = []
     for mod in MODULES:
-        graph, _ = load_and_validate_graph_file(REF_DIR / f"{mod}.graph.json")
+        graph, _ = load_and_validate_graph_file(DRAFT_REF_DIR / f"{mod}.graph.json")
         assert graph is not None
-        en_pack, _ = load_and_validate_language_pack_file(REF_DIR / f"{mod}.en.json", graph=graph)
-        ta_pack, _ = load_and_validate_language_pack_file(REF_DIR / f"{mod}.ta.json", graph=graph)
+        en_pack, _ = load_and_validate_language_pack_file(DRAFT_REF_DIR / f"{mod}.en.json", graph=graph)
+        ta_pack, _ = load_and_validate_language_pack_file(DRAFT_REF_DIR / f"{mod}.ta.json", graph=graph)
         assert en_pack is not None and ta_pack is not None
         total_expected_audio += count_expected_audio_clips(en_pack)[1]
         total_expected_audio += count_expected_audio_clips(ta_pack)[1]
@@ -295,10 +296,10 @@ def test_handover_export_dev_draft_and_approved_modes(tmp_path: Path) -> None:
     assert index["total_expected_audio_clips"] == 130
 
     # Approved EN+TA WITHOUT audio MUST NOT be classified as student-ready
-    g_raw, _ = load_and_validate_graph_file(REF_DIR / "reflex_arc.graph.json")
+    g_raw, _ = load_and_validate_graph_file(DRAFT_REF_DIR / "reflex_arc.graph.json")
     assert g_raw is not None
-    en_raw, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.en.json", graph=g_raw)
-    ta_raw, _ = load_and_validate_language_pack_file(REF_DIR / "reflex_arc.ta.json", graph=g_raw)
+    en_raw, _ = load_and_validate_language_pack_file(DRAFT_REF_DIR / "reflex_arc.en.json", graph=g_raw)
+    ta_raw, _ = load_and_validate_language_pack_file(DRAFT_REF_DIR / "reflex_arc.ta.json", graph=g_raw)
     assert en_raw is not None and ta_raw is not None
     g_app = approve_graph(_clear_flags_for_temp_approval(g_raw), reviewer_name="Science Teacher")
     en_app = approve_language_pack(en_raw, g_app, approved_by="English Reviewer")
@@ -440,7 +441,18 @@ def test_handover_export_dev_draft_and_approved_modes(tmp_path: Path) -> None:
 
 def test_run_phase3_cli_export_gate(tmp_path: Path) -> None:
     blocked = subprocess.run(
-        [sys.executable, "-m", "pipeline.run_phase3", "--module", "reflex_arc", "--export-only", "--export-dir", str(tmp_path / "out1")],
+        [
+            sys.executable,
+            "-m",
+            "pipeline.run_phase3",
+            "--module",
+            "reflex_arc",
+            "--graph-dir",
+            str(DRAFT_REF_DIR),
+            "--export-only",
+            "--export-dir",
+            str(tmp_path / "out1"),
+        ],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -449,7 +461,19 @@ def test_run_phase3_cli_export_gate(tmp_path: Path) -> None:
     assert "BLOCKED" in blocked.stdout
 
     ok = subprocess.run(
-        [sys.executable, "-m", "pipeline.run_phase3", "--module", "all", "--export-only", "--dev-draft", "--export-dir", str(tmp_path / "out2")],
+        [
+            sys.executable,
+            "-m",
+            "pipeline.run_phase3",
+            "--module",
+            "all",
+            "--graph-dir",
+            str(DRAFT_REF_DIR),
+            "--export-only",
+            "--dev-draft",
+            "--export-dir",
+            str(tmp_path / "out2"),
+        ],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

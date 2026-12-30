@@ -63,8 +63,8 @@
       ],
       "role": "chamber_group",
       "confidence": null,
-      "needs_attention": true,
-      "uncertainty_note": "Central heart chambers are drawn without separate text labels in Fig. 5.11; cross-reference Fig. 5.10 for left atrium and left ventricle. Teacher should confirm grouping.",
+      "needs_attention": false,
+      "uncertainty_note": null,
       "spatial_description": "Right half of the central heart on screen, representing the body's anatomical left side."
     },
     {
@@ -159,8 +159,8 @@
       ],
       "role": "chamber_group",
       "confidence": null,
-      "needs_attention": true,
-      "uncertainty_note": "Central heart chambers are drawn without separate text labels in Fig. 5.11; cross-reference Fig. 5.10 for right atrium and right ventricle. Teacher should confirm grouping.",
+      "needs_attention": false,
+      "uncertainty_note": null,
       "spatial_description": "Left half of the central heart on screen, representing the body's anatomical right side."
     },
     {
@@ -311,10 +311,10 @@
     "is_cycle": true
   },
   "structure_review": {
-    "status": "draft",
-    "reviewer_name": null,
-    "reviewed_at": null,
-    "notes": "Hand-encoded against NCERT Fig. 5.11 (p. 92, Reprint 2026-2027). Internal team review edits applied from Yashika N's 27 Dec 2026 review sheet (INTERNAL TEAM REVIEW ONLY — NOT independent teacher certification). Printed NCERT artwork comparison and independent teacher/Tamil sign-off still pending.",
-    "content_hash": "d0e2b8167203261ec34947345c02cc624a0df48faff6c1944554e7a2b66ddd15"
+    "status": "approved",
+    "reviewer_name": "Aruna P. (Teacher, Amrita Vidyalayam)",
+    "reviewed_at": "2026-12-28T00:00:00+05:30",
+    "notes": "Approved by Aruna P. (Teacher, Amrita Vidyalayam) on 28 Dec 2026 via signed packet r5.docx (annotated against v1 PDF 93d0cfe; wording edits applied in 2664e19). C1: all 10 links form the correct closed double-circulation cycle; 'body arteries'/'body veins' wording applied. C2/C3: left and right heart chamber groups approved (atria receive, ventricles pump). C4/C5: pulmonary exception and anatomical left/right preserved; red/blue colour-coding denotes oxygenation level (not actual blood colour).",
+    "content_hash": "f3aca1d077b4fa11242fcdb79934073302165e7f615f6c1d816983c2a0d57d0b"
   }
 }

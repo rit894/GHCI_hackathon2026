@@ -34,6 +34,7 @@ from pipeline.validator import load_and_validate_graph_file, validate_language_p
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REF_DIR = REPO_ROOT / "lessons" / "reference"
+DRAFT_REF_DIR = REPO_ROOT / "tests" / "fixtures" / "draft_reference"
 SCANS_DIR = REPO_ROOT / "data" / "raw_scans"
 
 
@@ -264,7 +265,7 @@ def test_science_and_math_evaluators_and_iou() -> None:
 
 
 def test_local_review_app_edit_reset_and_audit10_gate(tmp_path: Path) -> None:
-    src_graph = json.loads((REF_DIR / "position_time_graph.graph.json").read_text(encoding="utf-8"))
+    src_graph = json.loads((DRAFT_REF_DIR / "position_time_graph.graph.json").read_text(encoding="utf-8"))
     graph_file = tmp_path / "position_time_graph.graph.json"
     graph_file.write_text(json.dumps(src_graph, indent=2), encoding="utf-8")
 

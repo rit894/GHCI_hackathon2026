@@ -25,7 +25,7 @@ from pipeline.validator import (
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-REF_DIR = REPO_ROOT / "lessons" / "reference"
+REF_DIR = REPO_ROOT / "tests" / "fixtures" / "draft_reference"
 REFLEX_GRAPH = REF_DIR / "reflex_arc.graph.json"
 REFLEX_EN = REF_DIR / "reflex_arc.en.json"
 BLOOD_GRAPH = REF_DIR / "human_blood_circulation.graph.json"

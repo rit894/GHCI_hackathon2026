@@ -2,98 +2,106 @@
   "schema_version": "1.0",
   "diagram_id": "reflex_arc",
   "language": "en",
-  "linked_graph_hash": "1bdbdedb1c1ddd75452012cca1d48c92a33e08b48c615bc7df7dbe416c1b4dbb",
+  "linked_graph_hash": "0e5fe528a5512ef748a5cbd5d1060a36aff59da5b5e3d48636a7800bbe380965",
   "overview": {
     "title": "Reflex Arc",
     "summary": "This sequential diagram shows how the body reacts quickly to touching a hot vessel by sending a signal through a relay neuron inside the spinal cord to the arm muscle, while also sending a message upward to the brain.",
     "part_count_text": "There are 8 stops (7 along the main reflex arc path from stimulus to effector, plus 1 branch stop for the message to the brain) connected by 7 links.",
-    "audio_file": null
+    "audio_file": "en/reflex_arc/overview.mp3"
   },
   "parts": {
     "stimulus": {
       "label": "Heat from the hot vessel (stimulus)",
       "english_term": "Stimulus",
       "explanation": "Contact heat from touching the hot vessel starts the reflex action. (The vessel is the source of heat; it is not an organ.)",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/part_stimulus.mp3",
+      "spatial_description": null
     },
     "receptor": {
       "label": "Heat and pain receptors in the skin",
       "english_term": "Receptor",
       "explanation": "Special nerve endings in the skin of the hand that detect heat or pain and start an electrical signal.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/part_receptor.mp3",
+      "spatial_description": null
     },
     "sensory_neuron": {
       "label": "Sensory neuron",
       "english_term": "Sensory neuron",
       "explanation": "The nerve cell carrying the incoming signal from the skin receptors towards the spinal cord.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/part_sensory_neuron.mp3",
+      "spatial_description": null
     },
     "spinal_cord": {
       "label": "Spinal cord (CNS)",
       "english_term": "Spinal cord (CNS)",
       "explanation": "Part of the central nervous system that receives the incoming signal, houses the relay neuron, and sends a message upward toward the brain.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/part_spinal_cord.mp3",
+      "spatial_description": null
     },
     "relay_neuron": {
       "label": "Relay neuron",
       "english_term": "Relay neuron",
       "explanation": "A connecting neuron inside the spinal cord that passes the signal straight from the sensory pathway to the motor neuron.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/part_relay_neuron.mp3",
+      "spatial_description": null
     },
     "message_to_brain": {
       "label": "Message to brain",
       "english_term": "Message to brain",
       "explanation": "A branch signal from the spinal cord informing the brain about the heat or pain. (Pathway signal, not an organ.)",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/part_message_to_brain.mp3",
+      "spatial_description": null
     },
     "motor_neuron": {
       "label": "Motor neuron",
       "english_term": "Motor neuron",
       "explanation": "The nerve cell carrying the response command from the spinal cord to the arm muscle.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/part_motor_neuron.mp3",
+      "spatial_description": null
     },
     "effector": {
       "label": "Effector = Muscle in arm",
       "english_term": "Effector",
       "explanation": "The muscle in the arm that contracts when activated, pulling the hand away from the hot vessel.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/part_effector.mp3",
+      "spatial_description": null
     }
   },
   "links": {
     "l1": {
       "label": "triggers",
       "explanation": "Contact heat from the hot vessel triggers the heat and pain receptors in the skin.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/link_l1.mp3"
     },
     "l2": {
       "label": "sends signal to",
       "explanation": "The skin receptors send an electrical signal into the sensory neuron.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/link_l2.mp3"
     },
     "l3": {
       "label": "sends signal to",
       "explanation": "The sensory neuron carries the incoming signal into the spinal cord.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/link_l3.mp3"
     },
     "l4": {
       "label": "contains",
       "explanation": "Inside the spinal cord, the incoming signal reaches the relay neuron located there (this link describes location inside the cord, not a separate nerve jump).",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/link_l4.mp3"
     },
     "l5": {
       "label": "sends signal to",
       "explanation": "The relay neuron passes the response command straight to the motor neuron.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/link_l5.mp3"
     },
     "l6": {
       "label": "activates",
       "explanation": "The motor neuron carries the command to the arm muscle to activate the effector.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/link_l6.mp3"
     },
     "l7": {
       "label": "sends signal to",
       "explanation": "A branch signal travels upward from the spinal cord as a message to the brain.",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/link_l7.mp3"
     }
   },
   "quiz": [
@@ -121,7 +129,7 @@
       "feedback_wrong": "Not quite. Check which neuron carries the signal away from the skin receptors.",
       "revisit_link_id": "l2",
       "revisit_part_id": "receptor",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/quiz_q1_direct.mp3"
     },
     {
       "id": "q2_two_step",
@@ -147,7 +155,7 @@
       "feedback_wrong": "Follow the signal through the spinal cord and relay neuron to the outgoing nerve cell.",
       "revisit_link_id": "l5",
       "revisit_part_id": "relay_neuron",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/quiz_q2_two_step.mp3"
     },
     {
       "id": "q3_reverse",
@@ -173,7 +181,7 @@
       "feedback_wrong": "Trace one step backward from the effector muscle in the arm.",
       "revisit_link_id": "l6",
       "revisit_part_id": "effector",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/quiz_q3_reverse.mp3"
     },
     {
       "id": "q4_ordering",
@@ -193,7 +201,7 @@
       "feedback_wrong": "Start at the skin. Which part receives the signal next? Repeat that step until you reach the arm muscle.",
       "revisit_link_id": "l4",
       "revisit_part_id": "spinal_cord",
-      "audio_file": null
+      "audio_file": "en/reflex_arc/quiz_q4_ordering.mp3"
     }
   ],
   "provenance": {
@@ -203,12 +211,12 @@
     "created_at": null
   },
   "review": {
-    "status": "draft",
-    "is_dev_draft_only": true,
-    "approved_by": null,
-    "approved_at": null,
-    "terminology_reference": null,
-    "notes": "Phase 1 reference draft (NCERT Fig. 6.2, p. 103, Reprint 2026-2027). Internal team review edits applied from Yashika N's 27 Dec 2026 review sheet (INTERNAL TEAM REVIEW ONLY — NOT independent teacher certification). Printed NCERT artwork comparison and independent teacher/Tamil sign-off still pending.",
-    "content_hash": "dd72ba22fc77de1cd3cf92ed86f0713fd402f7085b21b564127f037b55b4fe86"
+    "status": "approved",
+    "is_dev_draft_only": false,
+    "approved_by": "Aruna P. (Teacher, Amrita Vidyalayam)",
+    "approved_at": "2026-12-28T00:00:00+05:30",
+    "terminology_reference": "Signed review packet r5.docx (Aruna P., Amrita Vidyalayam, 28 Dec 2026); edits aligned to 2664e19",
+    "notes": "English lesson pack approved per Aruna P. (Teacher, Amrita Vidyalayam), signed 28 Dec 2026 (r5.docx; edits aligned to 2664e19). 20/20 English MP3 clips verified on disk (lessons/audio/en/reflex_arc/).",
+    "content_hash": "b801fe5e1838eabc71c1094c501ced82ab7159118e694b608636c005143b4228"
   }
 }
