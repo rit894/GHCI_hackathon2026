@@ -427,6 +427,21 @@ export function LessonWorkspace({
 
   const allIds = getAllNavigableIds(lesson.graph, lesson.pack);
   const lang = lesson.language;
+  // The approved intercept_note is English only. In Tamil, show a fixed sentence,
+  // and only when that segment really touches (0, 0).
+  const interceptText = (segmentId: string | null | undefined): string | null => {
+    const spec = lesson.graph.math_spec;
+    const seg = spec?.segments.find((s) => s.id === segmentId);
+    if (!spec || !seg?.intercept_note) return null;
+    if (lang === 'en') return seg.intercept_note;
+    const touchesOrigin = spec.points.some(
+      (p) =>
+        p.math_x === 0 &&
+        p.math_y === 0 &&
+        (p.id === seg.from_point_id || p.id === seg.to_point_id),
+    );
+    return touchesOrigin ? ui.mathInterceptOrigin : null;
+  };
   const quizCount = lesson.pack.quiz.length;
   const hasStartedQuiz = Object.values(quizSession.attempts).some(
     (a) => a.attemptCount > 0 || a.selectedOptionId !== null || a.selectedOrder.length > 0
@@ -568,10 +583,10 @@ export function LessonWorkspace({
                   </p>
                 )}
 
-                {lang === 'en' && activeRevisionTarget.interceptNote && (
-                  <p className="notice-body" lang="en">
+                {interceptText(activeRevisionTarget.targetLinkId) && (
+                  <p className="notice-body" lang={lang}>
                     <strong>{ui.mathInterceptLabel}</strong>{' '}
-                    {activeRevisionTarget.interceptNote}
+                    {interceptText(activeRevisionTarget.targetLinkId)}
                   </p>
                 )}
 
@@ -789,12 +804,14 @@ export function LessonWorkspace({
                 showSpatialNote,
                 ui
               );
-              const mathInterceptNote =
-                lang === 'en' && !isAxis
-                  ? mathConnections.outgoing.find((s) => s.intercept_note)?.intercept_note ??
-                    mathConnections.incoming.find((s) => s.intercept_note)?.intercept_note ??
-                    null
-                  : null;
+              const mathInterceptNote = isAxis
+                ? null
+                : interceptText(
+                    (
+                      mathConnections.outgoing.find((s) => s.intercept_note) ??
+                      mathConnections.incoming.find((s) => s.intercept_note)
+                    )?.id,
+                  );
 
               const handleAnnounceEnglishTerm = () => {
                 const term = itemText.english_term;

@@ -157,17 +157,25 @@ export function Access({
     if (import.meta.env.DEV) return;
     let live = true;
     const channel = new MessageChannel();
-    const timeout = setTimeout(() => {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const fail = () => {
       if (live) setState('failed');
-    }, 60000);
+    };
     channel.port1.onmessage = (e) => {
       clearTimeout(timeout);
       if (live) setState(e.data);
     };
     async function verify() {
       const base = import.meta.env.BASE_URL;
-      await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+      const first = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+      const installing = first.installing;
+      installing?.addEventListener('statechange', () => {
+        if (installing.state === 'redundant' && !first.active) fail();
+      });
+      // The first install downloads every recording and can take minutes,
+      // so the time limit starts only after the worker is ready.
       const reg = await navigator.serviceWorker.ready;
+      if (live) timeout = setTimeout(fail, 60000);
       if (live)
         (navigator.serviceWorker.controller ?? reg.active!).postMessage(
           'verify',
