@@ -23,9 +23,18 @@ export interface AuthActionResult {
 export interface AuthProviderClient {
   getCurrentUser(): Promise<AuthUserProfile | null>;
   onAuthChange(cb: (user: AuthUserProfile | null, event: string) => void): () => void;
-  signUp(email: string, password: string, displayName: string): Promise<AuthActionResult>;
+  signUp(
+    email: string,
+    password: string,
+    displayName: string,
+    emailRedirectTo?: string
+  ): Promise<AuthActionResult>;
   signIn(email: string, password: string): Promise<AuthActionResult>;
   signOut(): Promise<void>;
+  resendConfirmationEmail?(
+    email: string,
+    emailRedirectTo: string
+  ): Promise<AuthActionResult>;
   sendPasswordReset(email: string, redirectTo: string): Promise<AuthActionResult>;
   updatePassword(newPassword: string): Promise<AuthActionResult>;
   updateDisplayName(userId: string, displayName: string): Promise<AuthActionResult>;
@@ -97,6 +106,16 @@ export function mapAuthErrorToMessage(rawMessage: string, lang: LanguageCode): s
       ? 'பல முயற்சிகள் செய்யப்பட்டன. சிறிது நேரம் கழித்து முயலவும்.'
       : 'Too many attempts. Please wait a moment and try again.';
   }
+  if (lower.includes('otp_expired') || lower.includes('expired')) {
+    return lang === 'ta'
+      ? 'இந்தச் சரிபார்ப்பு இணைப்பு காலாவதியாகிவிட்டது. புதிய இணைப்பைக் கோரவும்.'
+      : 'This verification link has expired. Please request a new confirmation email.';
+  }
+  if (lower.includes('already confirmed') || lower.includes('already verified')) {
+    return lang === 'ta'
+      ? 'இந்த மின்னஞ்சல் ஏற்கனவே சரிபார்க்கப்பட்டுள்ளது. நீங்கள் உள்நுழையலாம்.'
+      : 'This email address is already verified. You can sign in directly.';
+  }
   if (lower.includes('failed to fetch') || lower.includes('network')) {
     return lang === 'ta'
       ? 'இணைய இணைப்பு இல்லை. விருந்தினர் நிலையில் தொடர்ந்து கற்கலாம்.'
@@ -113,7 +132,13 @@ export function mapAuthErrorToMessage(rawMessage: string, lang: LanguageCode): s
  */
 export async function performSignUp(
   provider: AuthProviderClient,
-  input: { email: string; password: string; confirmPassword: string; displayName: string },
+  input: {
+    email: string;
+    password: string;
+    confirmPassword: string;
+    displayName: string;
+    emailRedirectTo?: string;
+  },
   lang: LanguageCode
 ): Promise<AuthActionResult> {
   const emailErr = validateEmail(input.email, lang);
@@ -135,7 +160,8 @@ export async function performSignUp(
   const res = await provider.signUp(
     input.email.trim(),
     input.password,
-    input.displayName.trim()
+    input.displayName.trim(),
+    input.emailRedirectTo
   );
   if (!res.ok && res.error) {
     return { ...res, error: mapAuthErrorToMessage(res.error, lang) };
@@ -143,15 +169,127 @@ export async function performSignUp(
   return res;
 }
 
-export function detectPasswordRecoveryInUrl(href: string): boolean {
+export type EmailVerificationStatus =
+  | 'none'
+  | 'verifying'
+  | 'verified'
+  | 'expired'
+  | 'already_used'
+  | 'invalid';
+
+export interface AuthCallbackInfo {
+  kind: 'none' | 'recovery' | 'verification' | 'error';
+  status: EmailVerificationStatus;
+  hasTokenOrCode: boolean;
+  errorCode: string | null;
+  errorDescription: string | null;
+}
+
+/**
+ * Builds the clean origin + base path URL (no hash, no query) so Supabase appends
+ * #access_token=...&type=signup or ?code=... cleanly on GitHub Pages subpaths
+ * without double-hash corruption or 404 responses.
+ */
+export function buildAuthCallbackBaseUrl(origin: string, baseUrl: string): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  let cleanBase = (baseUrl || '/').split('#')[0].split('?')[0];
+  if (!cleanBase.startsWith('/')) cleanBase = `/${cleanBase}`;
+  if (!cleanBase.endsWith('/')) cleanBase = `${cleanBase}/`;
+  return `${cleanOrigin}${cleanBase}`;
+}
+
+export function inspectAuthCallbackInUrl(href: string): AuthCallbackInfo {
   try {
     const parsed = new URL(href);
-    if (parsed.searchParams.get('type') === 'recovery') return true;
-    const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
-    return hashParams.get('type') === 'recovery';
+    const rawHash = parsed.hash.replace(/^#/, '');
+    const hashParams = new URLSearchParams(
+      rawHash.startsWith('/') ? '' : rawHash
+    );
+    const getParam = (key: string): string | null =>
+      hashParams.get(key) ?? parsed.searchParams.get(key);
+
+    const err = getParam('error');
+    const errCode = getParam('error_code');
+    const errDesc = getParam('error_description');
+    if (err || errCode) {
+      const descLower = `${err ?? ''} ${errCode ?? ''} ${errDesc ?? ''}`.toLowerCase();
+      let status: EmailVerificationStatus = 'invalid';
+      if (errCode === 'otp_expired' || descLower.includes('expired')) {
+        status = 'expired';
+      } else if (
+        descLower.includes('already') ||
+        descLower.includes('confirmed') ||
+        descLower.includes('used')
+      ) {
+        status = 'already_used';
+      }
+      return {
+        kind: 'error',
+        status,
+        hasTokenOrCode: false,
+        errorCode: errCode,
+        errorDescription: errDesc,
+      };
+    }
+
+    const type = (getParam('type') ?? '').toLowerCase();
+    if (type === 'recovery') {
+      return {
+        kind: 'recovery',
+        status: 'none',
+        hasTokenOrCode: Boolean(getParam('access_token') || getParam('code')),
+        errorCode: null,
+        errorDescription: null,
+      };
+    }
+
+    const hasToken = Boolean(getParam('access_token'));
+    const hasCode = Boolean(parsed.searchParams.get('code'));
+    const isVerifyType =
+      type === 'signup' ||
+      type === 'email' ||
+      type === 'email_change' ||
+      type === 'magiclink';
+    if (isVerifyType || hasToken || hasCode) {
+      return {
+        kind: 'verification',
+        status: hasToken || hasCode ? 'verifying' : 'invalid',
+        hasTokenOrCode: hasToken || hasCode,
+        errorCode: null,
+        errorDescription: null,
+      };
+    }
+
+    return {
+      kind: 'none',
+      status: 'none',
+      hasTokenOrCode: false,
+      errorCode: null,
+      errorDescription: null,
+    };
   } catch {
-    return false;
+    return {
+      kind: 'none',
+      status: 'none',
+      hasTokenOrCode: false,
+      errorCode: null,
+      errorDescription: null,
+    };
   }
+}
+
+export function scrubAuthParamsFromUrl(targetHash = '#/verify'): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const cleanUrl = `${window.location.pathname}${targetHash}`;
+    window.history.replaceState(null, '', cleanUrl);
+  } catch {
+    /* ignore restricted history */
+  }
+}
+
+export function detectPasswordRecoveryInUrl(href: string): boolean {
+  return inspectAuthCallbackInUrl(href).kind === 'recovery';
 }
 
 export const OFFLINE_CACHED_USER_KEY = 'dw:offline:user:v1';
@@ -265,7 +403,10 @@ export function createSupabaseAuthAdapter(
       const storage = getDefaultStorage();
       const offlineNow =
         typeof navigator !== 'undefined' && navigator.onLine === false;
-      const sessionTimeoutMs = offlineNow ? 200 : 2500;
+      const pendingCallback =
+        typeof window !== 'undefined' &&
+        inspectAuthCallbackInUrl(window.location.href).hasTokenOrCode;
+      const sessionTimeoutMs = offlineNow ? 200 : pendingCallback ? 5000 : 2500;
       const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
         new Promise<T>((resolve, reject) => {
           const timer = setTimeout(
@@ -357,14 +498,18 @@ export function createSupabaseAuthAdapter(
       });
       return () => data.subscription.unsubscribe();
     },
-    async signUp(email, password, displayName) {
+    async signUp(email, password, displayName, emailRedirectTo) {
+      const options: { data: { display_name: string }; emailRedirectTo?: string } = {
+        // Minimal PII only; never pass a role claim from the browser.
+        data: { display_name: displayName.slice(0, 60) },
+      };
+      if (emailRedirectTo) {
+        options.emailRedirectTo = emailRedirectTo;
+      }
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: {
-          // Minimal PII only; never pass a role claim from the browser.
-          data: { display_name: displayName.slice(0, 60) },
-        },
+        options,
       });
       if (error) return { ok: false, error: error.message };
       const mapped = mapUser(data.user);
@@ -374,6 +519,15 @@ export function createSupabaseAuthAdapter(
         user: mapped,
         needsEmailVerification: needsVerification,
       };
+    },
+    async resendConfirmationEmail(email, emailRedirectTo) {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo },
+      });
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
     },
     async signIn(email, password) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });

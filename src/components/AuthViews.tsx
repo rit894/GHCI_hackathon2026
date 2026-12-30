@@ -2,6 +2,8 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   type AuthProviderClient,
   type AuthUserProfile,
+  buildAuthCallbackBaseUrl,
+  type EmailVerificationStatus,
   mapAuthErrorToMessage,
   performSignUp,
   validateDisplayName,
@@ -10,8 +12,9 @@ import {
 } from '../lib/authService.ts';
 import type { SyncStatus, UserPreferences } from '../lib/progressStore.ts';
 import type { LanguageCode } from '../types/lesson.ts';
+import { EmailVerificationView } from './EmailVerificationView.tsx';
 
-export type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
+export type AuthMode = 'login' | 'signup' | 'forgot' | 'reset' | 'verify';
 
 interface AuthViewsProps {
   language: LanguageCode;
@@ -22,6 +25,7 @@ interface AuthViewsProps {
   syncStatus: SyncStatus;
   preferences: UserPreferences;
   redirectNotice?: string | null;
+  verificationStatus?: EmailVerificationStatus;
   onContinueWithoutSignIn: () => void;
   onBackToHome: () => void;
   onOpenDashboard: () => void;
@@ -38,6 +42,7 @@ export function AuthViews({
   syncStatus,
   preferences,
   redirectNotice,
+  verificationStatus = 'none',
   onContinueWithoutSignIn,
   onBackToHome,
   onOpenDashboard,
@@ -95,6 +100,21 @@ export function AuthViews({
           : ta
             ? 'விருந்தினர் — இந்தச் சாதனத்தில் மட்டும் சேமிக்கப்பட்டது'
             : 'Guest — stored locally on this device';
+
+  // ---------------- EMAIL VERIFICATION CONFIRMATION SCREEN ----------------
+  if (mode === 'verify') {
+    return (
+      <EmailVerificationView
+        language={language}
+        status={verificationStatus}
+        authClient={authClient}
+        currentUser={currentUser}
+        onContinueToSignIn={() => onModeChange('login')}
+        onContinueToDashboard={onOpenDashboard}
+        onBackToHome={onBackToHome}
+      />
+    );
+  }
 
   // ---------------- SIGNED-IN ACCOUNT PROFILE VIEW (except password recovery) ----------------
   if (currentUser && mode !== 'reset') {
@@ -384,9 +404,13 @@ export function AuthViews({
       }
       setBusy(true);
       try {
+        const emailRedirectTo = buildAuthCallbackBaseUrl(
+          window.location.origin,
+          import.meta.env.BASE_URL
+        );
         const res = await performSignUp(
           authClient,
-          { email, password, confirmPassword, displayName },
+          { email, password, confirmPassword, displayName, emailRedirectTo },
           language
         );
         if (!res.ok) {

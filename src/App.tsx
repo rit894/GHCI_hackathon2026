@@ -16,7 +16,9 @@ import { UI_STRINGS } from './i18n/uiStrings.ts';
 import {
   type AuthUserProfile,
   createSupabaseAuthAdapter,
-  detectPasswordRecoveryInUrl,
+  type EmailVerificationStatus,
+  inspectAuthCallbackInUrl,
+  scrubAuthParamsFromUrl,
 } from './lib/authService.ts';
 import { type BuiltInModuleId, loadBuiltInCatalog } from './lib/lessonCatalog.ts';
 import {
@@ -51,8 +53,19 @@ function parseAppHash(): {
   if (typeof window === 'undefined') return null;
   const raw = window.location.hash || '';
   if (!raw || raw === '#' || raw === '#/') return { view: 'home' };
-  // Never consume Supabase recovery/token fragments.
-  if (raw.includes('access_token=') || raw.includes('type=recovery')) return null;
+  // Never consume Supabase recovery/verification/error callback fragments.
+  if (
+    raw.includes('access_token=') ||
+    raw.includes('refresh_token=') ||
+    raw.includes('error=') ||
+    raw.includes('error_code=') ||
+    raw.includes('type=recovery') ||
+    raw.includes('type=signup') ||
+    raw.includes('type=email') ||
+    raw.includes('type=magiclink')
+  ) {
+    return null;
+  }
   const stripped = raw.replace(/^#\/?/, '');
   const qIdx = stripped.indexOf('?');
   const clean = (qIdx >= 0 ? stripped.slice(0, qIdx) : stripped).toLowerCase();
@@ -61,6 +74,7 @@ function parseAppHash(): {
   if (clean === 'signup') return { view: 'auth', authMode: 'signup' };
   if (clean === 'forgot') return { view: 'auth', authMode: 'forgot' };
   if (clean === 'reset') return { view: 'auth', authMode: 'reset' };
+  if (clean === 'verify' || clean === 'verified') return { view: 'auth', authMode: 'verify' };
   if (clean === 'dashboard') return { view: 'dashboard' };
   if (clean === 'lessons') return { view: 'explore' };
   if (clean.startsWith('lessons/')) {
@@ -116,7 +130,17 @@ function writeAppHash(
 ): void {
   if (typeof window === 'undefined') return;
   const current = window.location.hash || '';
-  if (current.includes('access_token=')) return;
+  const search = window.location.search || '';
+  if (
+    current.includes('access_token=') ||
+    current.includes('error=') ||
+    current.includes('error_code=') ||
+    search.includes('code=') ||
+    search.includes('error=') ||
+    search.includes('error_code=')
+  ) {
+    return;
+  }
   let next = '#/';
   if (view === 'auth') {
     next = `#/${authMode}`;
@@ -158,10 +182,37 @@ export function App() {
   const [initialItemId, setInitialItemId] = useState<string | null>(null);
   const [initialWorkspaceView, setInitialWorkspaceView] = useState<'explore' | 'quiz'>('explore');
   const [directRouteSeq, setDirectRouteSeq] = useState(0);
-  const [activeView, setActiveView] = useState<AppRouteView>('home');
+  const initialCallback = useMemo(
+    () =>
+      typeof window !== 'undefined'
+        ? inspectAuthCallbackInUrl(window.location.href)
+        : {
+            kind: 'none' as const,
+            status: 'none' as EmailVerificationStatus,
+            hasTokenOrCode: false,
+            errorCode: null,
+            errorDescription: null,
+          },
+    []
+  );
+  const [activeView, setActiveView] = useState<AppRouteView>(() =>
+    initialCallback.kind === 'none' ? 'home' : 'auth'
+  );
   const selectedModuleIdRef = useRef<BuiltInModuleId | null>(null);
   selectedModuleIdRef.current = selectedModuleId;
-  const [authMode, setAuthMode] = useState<AuthMode>('login');
+  const [authMode, setAuthMode] = useState<AuthMode>(() =>
+    initialCallback.kind === 'recovery'
+      ? 'reset'
+      : initialCallback.kind === 'verification' || initialCallback.kind === 'error'
+        ? 'verify'
+        : 'login'
+  );
+  const [verificationStatus, setVerificationStatus] = useState<EmailVerificationStatus>(
+    () => (initialCallback.kind === 'verification' || initialCallback.kind === 'error' ? initialCallback.status : 'none')
+  );
+  const pendingVerificationRef = useRef<boolean>(
+    initialCallback.kind === 'verification' && initialCallback.hasTokenOrCode
+  );
   const [authResolved, setAuthResolved] = useState(false);
   const [showAuthRedirectNotice, setShowAuthRedirectNotice] = useState(false);
   const [guestMode, setGuestMode] = useState<boolean>(() => readGuestModeFlag());
@@ -238,13 +289,18 @@ export function App() {
     };
   }, [language, allowDevDrafts]);
 
-  // Subscribe to managed auth session & password-recovery URLs
+  // Subscribe to managed auth session, email-verification, and password-recovery URLs
   useEffect(() => {
-    if (typeof window !== 'undefined' && detectPasswordRecoveryInUrl(window.location.href)) {
-      setAuthMode('reset');
-      setActiveView('auth');
+    if (initialCallback.kind === 'error' || (initialCallback.kind === 'verification' && !initialCallback.hasTokenOrCode)) {
+      replaceNextHashRef.current = true;
+      scrubAuthParamsFromUrl('#/verify');
     }
     if (!authClient) {
+      if (pendingVerificationRef.current) {
+        pendingVerificationRef.current = false;
+        setVerificationStatus('invalid');
+        scrubAuthParamsFromUrl('#/verify');
+      }
       setAuthResolved(true);
       return;
     }
@@ -255,11 +311,27 @@ export function App() {
       .then((user) => {
         if (!mounted) return;
         setCurrentUser(user);
+        if (pendingVerificationRef.current) {
+          pendingVerificationRef.current = false;
+          setVerificationStatus(user?.emailVerified ? 'verified' : 'invalid');
+          setAuthMode('verify');
+          setActiveView('auth');
+          replaceNextHashRef.current = true;
+          scrubAuthParamsFromUrl('#/verify');
+        }
         setAuthResolved(true);
       })
       .catch(() => {
         if (!mounted) return;
         setCurrentUser(null);
+        if (pendingVerificationRef.current) {
+          pendingVerificationRef.current = false;
+          setVerificationStatus('invalid');
+          setAuthMode('verify');
+          setActiveView('auth');
+          replaceNextHashRef.current = true;
+          scrubAuthParamsFromUrl('#/verify');
+        }
         setAuthResolved(true);
       });
 
@@ -277,8 +349,17 @@ export function App() {
       }
       setAuthResolved(true);
       if (event === 'PASSWORD_RECOVERY') {
+        pendingVerificationRef.current = false;
+        setVerificationStatus('none');
         setAuthMode('reset');
         setActiveView('auth');
+      } else if (pendingVerificationRef.current && user?.emailVerified) {
+        pendingVerificationRef.current = false;
+        setVerificationStatus('verified');
+        setAuthMode('verify');
+        setActiveView('auth');
+        replaceNextHashRef.current = true;
+        scrubAuthParamsFromUrl('#/verify');
       }
     });
 
@@ -286,7 +367,7 @@ export function App() {
       mounted = false;
       unsub();
     };
-  }, [authClient]);
+  }, [authClient, initialCallback]);
 
   // Hash-based routing with offline-safe auth & explicit guest access
   useEffect(() => {
@@ -340,12 +421,14 @@ export function App() {
     // clicking "Continue without signing in" aren't overwritten by the old #/login hash.
     if (!hashInitDoneRef.current) {
       hashInitDoneRef.current = true;
-      applyHashRoute(false);
+      if (initialCallback.kind === 'none') {
+        applyHashRoute(false);
+      }
     }
     const onHashChange = () => applyHashRoute(true);
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [authResolved, currentUser, guestMode, language]);
+  }, [authResolved, currentUser, guestMode, initialCallback.kind]);
 
   // Keep URL hash synchronized with active view (pushState preserves Android Back)
   useEffect(() => {
@@ -569,12 +652,16 @@ export function App() {
             <AuthViews
               language={language}
               mode={authMode}
-              onModeChange={setAuthMode}
+              onModeChange={(nextMode) => {
+                if (nextMode !== 'verify') setVerificationStatus('none');
+                setAuthMode(nextMode);
+              }}
               authClient={authClient}
               currentUser={currentUser}
               syncStatus={syncStatus}
               preferences={currentPrefs}
               redirectNotice={redirectNotice}
+              verificationStatus={verificationStatus}
               onContinueWithoutSignIn={handleContinueWithoutSignIn}
               onBackToHome={() => handleNavigateView('home')}
               onOpenDashboard={() => {

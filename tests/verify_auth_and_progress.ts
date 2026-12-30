@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import {
   type AuthProviderClient,
   type AuthUserProfile,
+  buildAuthCallbackBaseUrl,
   createSupabaseAuthAdapter,
   detectPasswordRecoveryInUrl,
+  inspectAuthCallbackInUrl,
   isOfflineOrNetworkError,
   mapAuthErrorToMessage,
   OFFLINE_CACHED_USER_KEY,
@@ -461,6 +463,132 @@ let groups = 0;
       delete (globalThis as Record<string, unknown>).localStorage;
     }
   }
+  groups++;
+}
+
+// 9. Email verification callback URL parsing, emailRedirectTo forwarding & resend
+{
+  assert.equal(
+    buildAuthCallbackBaseUrl('https://rit894.github.io', '/GHCI_hackathon2026/'),
+    'https://rit894.github.io/GHCI_hackathon2026/'
+  );
+  assert.equal(
+    buildAuthCallbackBaseUrl('https://rit894.github.io/', 'GHCI_hackathon2026#old'),
+    'https://rit894.github.io/GHCI_hackathon2026/'
+  );
+  assert.equal(
+    buildAuthCallbackBaseUrl('http://localhost:5173', '/'),
+    'http://localhost:5173/'
+  );
+
+  // Implicit signup confirmation token
+  const imp = inspectAuthCallbackInUrl(
+    'https://rit894.github.io/GHCI_hackathon2026/#access_token=abc&type=signup'
+  );
+  assert.equal(imp.kind, 'verification');
+  assert.equal(imp.status, 'verifying');
+  assert.equal(imp.hasTokenOrCode, true);
+
+  // PKCE code callback
+  const pkce = inspectAuthCallbackInUrl(
+    'https://rit894.github.io/GHCI_hackathon2026/?code=pkce-code-123'
+  );
+  assert.equal(pkce.kind, 'verification');
+  assert.equal(pkce.status, 'verifying');
+  assert.equal(pkce.hasTokenOrCode, true);
+
+  // Fake ?type=signup with NO token/code MUST be rejected as invalid
+  const fake = inspectAuthCallbackInUrl(
+    'https://rit894.github.io/GHCI_hackathon2026/?type=signup'
+  );
+  assert.equal(fake.kind, 'verification');
+  assert.equal(fake.status, 'invalid');
+  assert.equal(fake.hasTokenOrCode, false);
+
+  // Expired OTP link
+  const exp = inspectAuthCallbackInUrl(
+    'https://rit894.github.io/GHCI_hackathon2026/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'
+  );
+  assert.equal(exp.kind, 'error');
+  assert.equal(exp.status, 'expired');
+
+  // Already-used / already-confirmed link
+  const used = inspectAuthCallbackInUrl(
+    'https://rit894.github.io/GHCI_hackathon2026/?error=access_denied&error_description=Email+already+confirmed'
+  );
+  assert.equal(used.kind, 'error');
+  assert.equal(used.status, 'already_used');
+
+  // Generic invalid error
+  const bad = inspectAuthCallbackInUrl(
+    'https://rit894.github.io/GHCI_hackathon2026/#error=server_error&error_description=bad+token'
+  );
+  assert.equal(bad.kind, 'error');
+  assert.equal(bad.status, 'invalid');
+
+  // Recovery link preserved cleanly
+  const rec = inspectAuthCallbackInUrl(
+    'https://rit894.github.io/GHCI_hackathon2026/#access_token=xyz&type=recovery'
+  );
+  assert.equal(rec.kind, 'recovery');
+  assert.equal(detectPasswordRecoveryInUrl('https://rit894.github.io/GHCI_hackathon2026/#access_token=xyz&type=recovery'), true);
+
+  // Direct #/verify URL with no params -> neutral 'none' (never fake success!)
+  const direct = inspectAuthCallbackInUrl(
+    'https://rit894.github.io/GHCI_hackathon2026/#/verify'
+  );
+  assert.equal(direct.kind, 'none');
+  assert.equal(direct.status, 'none');
+
+  // Verify emailRedirectTo is forwarded on signUp and resendConfirmationEmail uses type:'signup'
+  let capturedSignUpOpts: Record<string, unknown> | null = null;
+  let capturedResendArgs: Record<string, unknown> | null = null;
+  const supaVerifyAdapter = createSupabaseAuthAdapter({
+    auth: {
+      async getSession() {
+        return { data: { session: null }, error: null };
+      },
+      async getUser() {
+        return { data: { user: null }, error: null };
+      },
+      async signUp(args: { options?: Record<string, unknown> }) {
+        capturedSignUpOpts = args.options ?? null;
+        return { data: { user: null, session: null }, error: null };
+      },
+      async resend(args: Record<string, unknown>) {
+        capturedResendArgs = args;
+        return { error: null };
+      },
+    },
+  } as unknown as import('@supabase/supabase-js').SupabaseClient);
+
+  await performSignUp(
+    supaVerifyAdapter,
+    {
+      email: 'newlearner@example.com',
+      password: 'strongpassword',
+      confirmPassword: 'strongpassword',
+      displayName: 'Divya',
+      emailRedirectTo: 'https://rit894.github.io/GHCI_hackathon2026/',
+    },
+    'en'
+  );
+  assert.equal(
+    capturedSignUpOpts?.emailRedirectTo,
+    'https://rit894.github.io/GHCI_hackathon2026/'
+  );
+  assert.equal('role' in (capturedSignUpOpts?.data as Record<string, unknown>), false);
+
+  const resendRes = await supaVerifyAdapter.resendConfirmationEmail?.(
+    'newlearner@example.com',
+    'https://rit894.github.io/GHCI_hackathon2026/'
+  );
+  assert.equal(resendRes?.ok, true);
+  assert.equal(capturedResendArgs?.type, 'signup');
+  assert.equal(
+    (capturedResendArgs?.options as Record<string, unknown>)?.emailRedirectTo,
+    'https://rit894.github.io/GHCI_hackathon2026/'
+  );
   groups++;
 }
 

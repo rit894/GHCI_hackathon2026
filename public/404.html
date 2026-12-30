@@ -9,14 +9,20 @@
         var base = '/GHCI_hackathon2026/';
         var loc = window.location;
         var hash = loc.hash || '';
-        // Preserve Supabase recovery/auth hash fragments if present.
-        if (hash && (hash.indexOf('access_token=') !== -1 || hash.indexOf('type=recovery') !== -1)) {
-          loc.replace(base + hash);
+        var search = loc.search || '';
+        // Preserve Supabase auth/verification/recovery fragments and PKCE params verbatim.
+        var authParamRe = /(access_token=|refresh_token=|type=(signup|email|email_change|recovery|magiclink)|error=|error_code=|error_description=|code=)/i;
+        if (hash && authParamRe.test(hash)) {
+          loc.replace(base + search + hash);
           return;
         }
         var rel = loc.pathname.indexOf(base) === 0 ? loc.pathname.slice(base.length) : '';
         rel = rel.replace(/^\/+|\/+$/g, '');
-        var target = rel ? base + '#/' + rel + loc.search : base + loc.search + hash;
+        if (search && authParamRe.test(search)) {
+          loc.replace(base + search + hash);
+          return;
+        }
+        var target = rel ? base + '#/' + rel + search : base + search + hash;
         loc.replace(target);
       })();
     </script>
