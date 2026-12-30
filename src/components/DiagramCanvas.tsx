@@ -1,3 +1,4 @@
+import {zoomOrigin} from '../lib/access.ts';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import {
@@ -76,17 +77,22 @@ export function DiagramCanvas({
 
     const updateSizes = () => {
       const rect = el.getBoundingClientRect();
+      // CSS magnification must never alter the source coordinate system.
+      const transform = getComputedStyle(el).transform;
+      const matrixMatch = /^matrix\(([^,]+),/.exec(transform);
+      const parsedScale = matrixMatch ? Number(matrixMatch[1]) : 1;
+      const scale = Number.isFinite(parsedScale) && parsedScale > 0 ? parsedScale : 1;
       if (rect.width > 0 && rect.height > 0) {
-        setStageSize({ width: rect.width, height: rect.height });
+        setStageSize({ width: rect.width / scale, height: rect.height / scale });
       }
       if (imgRef.current && hasRealImage) {
         const imgRect = imgRef.current.getBoundingClientRect();
         if (imgRect.width > 0 && imgRect.height > 0) {
           setMeasuredImgRect({
-            offsetX: imgRect.left - rect.left,
-            offsetY: imgRect.top - rect.top,
-            renderedWidth: imgRect.width,
-            renderedHeight: imgRect.height,
+            offsetX: (imgRect.left - rect.left) / scale,
+            offsetY: (imgRect.top - rect.top) / scale,
+            renderedWidth: imgRect.width / scale,
+            renderedHeight: imgRect.height / scale,
           });
         }
       }
@@ -284,10 +290,13 @@ export function DiagramCanvas({
     ];
   }, [activeItemId, coordMode, lesson, sortedBoxes, srcHeight, srcWidth, viewport]);
 
+  const [zoom,setZoom]=useState(false);
+  const region=activeSpotlights[0];
+  useEffect(()=>setZoom(false),[lesson.diagramId,activeItemId]);
   const dimAlpha = activeItemId ? DIM_OPACITY[focusDim] : 0;
 
   return (
-    <aside className="panel-card" aria-label={ui.visualStageHeading}>
+    <aside className="panel-card canvas-panel" aria-label={ui.visualStageHeading}>
       <div
         style={{
           display: 'flex',
@@ -295,7 +304,7 @@ export function DiagramCanvas({
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '0.5rem',
-          marginBottom: '0.75rem',
+          marginBottom: '0.7rem',
         }}
       >
         <h2 className="section-heading" style={{ margin: 0 }}>
@@ -303,33 +312,48 @@ export function DiagramCanvas({
         </h2>
       </div>
 
-      {/* Focus Mode Dimming Selector (P1) */}
-      <div
-        className="control-group"
-        role="group"
-        aria-label={ui.focusDimLabel}
-        style={{ marginBottom: '0.8rem', flexWrap: 'wrap' }}
-      >
-        <span className="control-group-label">{ui.focusDimLabel}</span>
-        {(['off', 'low', 'medium', 'high'] as const).map((lvl) => (
-          <button
-            key={lvl}
-            id={`btn-dim-${lvl}`}
-            type="button"
-            className="btn-chip"
-            aria-pressed={focusDim === lvl}
-            onClick={() => onFocusDimChange(lvl)}
-          >
-            {ui.dimLabels[lvl]}
-          </button>
-        ))}
-      </div>
+      {/* Focus Mode Dimming Selector & Region Zoom */}
+      <div className="canvas-toolbar">
+        <div
+          className="control-group"
+          role="group"
+          aria-label={ui.focusDimLabel}
+        >
+          <span className="control-group-label">{ui.focusDimLabel}</span>
+          {(['off', 'low', 'medium', 'high'] as const).map((lvl) => (
+            <button
+              key={lvl}
+              id={`btn-dim-${lvl}`}
+              type="button"
+              className="btn-chip"
+              aria-pressed={focusDim === lvl}
+              onClick={() => onFocusDimChange(lvl)}
+            >
+              {ui.dimLabels[lvl]}
+            </button>
+          ))}
+        </div>
 
+        {region && (
+          <button
+            className="btn btn-compact"
+            type="button"
+            aria-pressed={zoom}
+            onClick={() => setZoom((v) => !v)}
+          >
+            {lesson.language === 'ta'
+              ? 'தேர்ந்த பகுதியைப் பெரிதாக்கு'
+              : 'Zoom selected region'}{' '}
+            2×
+          </button>
+        )}
+      </div>
+      <div style={{ overflow: 'hidden', borderRadius: 'var(--radius-md)' }}>
       {/* Aspect-ratio-locked responsive coordinate stage */}
       <div
         ref={stageRef}
         className="canvas-stage-wrapper"
-        style={{ aspectRatio: `${aspectRatio}` }}
+        style={{ transform:zoom && region?'scale(2)':undefined, transformOrigin:region?zoomOrigin(region):undefined, aspectRatio: `${aspectRatio}` }}
       >
         {/* Optional local NCERT crop if placed in public/diagrams/<filename> */}
         {localDiagramUrl && (
@@ -504,13 +528,17 @@ export function DiagramCanvas({
                     <text
                       x={pt.renderedX + dx}
                       y={Math.min(
-                        stageSize.height - 6,
-                        Math.max(14, pt.renderedY + dy)
+                        stageSize.height - 10,
+                        Math.max(15, pt.renderedY + dy)
                       )}
                       textAnchor={anchor}
                       fontSize="11"
                       fontWeight="700"
                       fill="var(--text-primary)"
+                      stroke="var(--canvas-bg)"
+                      strokeWidth="3.5"
+                      strokeLinejoin="round"
+                      style={{ paintOrder: 'stroke' }}
                     >
                       {shortLabel}
                     </text>
@@ -859,7 +887,7 @@ export function DiagramCanvas({
                   top: `${box.top}px`,
                   width: `${box.width}px`,
                   height: `${box.height}px`,
-                  zIndex: index + 2,
+                  zIndex: isSelected ? sortedBoxes.length + 3 : index + 2,
                 }}
               />
             );
@@ -867,6 +895,7 @@ export function DiagramCanvas({
         </div>
       </div>
 
+      </div>
       {!hasRealImage && (
         <p className="module-meta" style={{ marginTop: '0.65rem' }}>
           {ui.schematicNotice}

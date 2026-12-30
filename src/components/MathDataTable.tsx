@@ -1,3 +1,4 @@
+import {speak} from '../lib/access.ts';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import type { LoadedLessonPackage } from '../types/lesson.ts';
 
@@ -59,12 +60,14 @@ export function MathDataTable({
                   )}
                 </th>
                 <td className="mono">
-                  {pt.math_x}
-                  {xUnit}
+                  <span aria-hidden="true">{pt.math_x}
+                  {xUnit}</span>
+                  <span className="sr-only">{speak(String(pt.math_x)+' '+(spec.axes.x.unit ?? ''),lesson.language)}</span>
                 </td>
                 <td className="mono">
-                  {pt.math_y}
-                  {yUnit}
+                  <span aria-hidden="true">{pt.math_y}
+                  {yUnit}</span>
+                  <span className="sr-only">{speak(String(pt.math_y)+' '+(spec.axes.y.unit ?? ''),lesson.language)}</span>
                 </td>
                 <td>
                   {incomingSeg

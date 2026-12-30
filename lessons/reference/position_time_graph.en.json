@@ -2,75 +2,75 @@
   "schema_version": "1.1",
   "diagram_id": "position_time_graph",
   "language": "en",
-  "linked_graph_hash": "56a5072a383fe97145d2433d9679d24298710bdcad3a8aaef5f3afdd9060d0a2",
+  "linked_graph_hash": "31b5901151cc9c2622e8272a3d53cd9db957764e1b3a2d8ebf148d2c35ee1350",
   "overview": {
     "title": "Position–Time Graph (Uniform Motion)",
     "summary": "This straight-line Cartesian graph shows how position increases by 20 metres every second from 0 s to 6 s. Starting at the origin (0 s, 0 m), the slope stays constant at +20 m/s, representing a constant positive velocity of 20 m/s (speed 20 m/s). A straight line on a position–time graph shows constant velocity — it does not mean the physical road is straight.",
     "part_count_text": "There are 2 axes (Time in seconds and Position in metres) and 7 plotted points from (0 s, 0 m) to (6 s, 120 m).",
-    "audio_file": null
+    "audio_file": "en/position_time_graph/overview.mp3"
   },
   "parts": {
     "x_axis": {
       "label": "Time (s)",
       "english_term": "X-axis — Time (s)",
       "explanation": "Horizontal axis measuring time in seconds from left to right. Labelled data ticks cover 0, 1, 2, 3, 4, 5, and 6 seconds (1 second apart); the outer grid border appears to extend slightly past 6 s (about 7 s), with no data point plotted there.",
-      "audio_file": null,
+      "audio_file": "en/position_time_graph/part_x_axis.mp3",
       "spatial_description": "Runs horizontally along the bottom edge of the green grid from the origin toward the right arrow."
     },
     "y_axis": {
       "label": "Position (m)",
       "english_term": "Y-axis — Position (m)",
       "explanation": "Vertical axis measuring position in metres from bottom to top. Labelled data ticks cover 0, 20, 40, 60, 80, 100, and 120 metres (20 metres apart); the outer grid border appears to extend slightly past 120 m (about 140 m), with no data point plotted there.",
-      "audio_file": null,
+      "audio_file": "en/position_time_graph/part_y_axis.mp3",
       "spatial_description": "Runs vertically along the left edge of the green grid from the origin upward to the top arrow."
     },
     "p0": {
       "label": "(0 s, 0 m) — Origin",
       "english_term": "Origin (0, 0)",
       "explanation": "At time 0 seconds, the position is 0 metres. Both the X-axis and Y-axis start here, and the straight line begins at this point.",
-      "audio_file": null,
+      "audio_file": "en/position_time_graph/part_p0.mp3",
       "spatial_description": "Located at the bottom-left corner of the grid where the two axes meet."
     },
     "p1": {
       "label": "(1 s, 20 m)",
       "english_term": "Point (1 s, 20 m)",
       "explanation": "At time 1 second, the position is 20 metres — 20 metres higher than at 0 seconds.",
-      "audio_file": null,
+      "audio_file": "en/position_time_graph/part_p1.mp3",
       "spatial_description": "One major square right of the origin and one major square up."
     },
     "p2": {
       "label": "(2 s, 40 m)",
       "english_term": "Point (2 s, 40 m)",
       "explanation": "At time 2 seconds, the position is 40 metres — 20 metres higher than at 1 second.",
-      "audio_file": null,
+      "audio_file": "en/position_time_graph/part_p2.mp3",
       "spatial_description": "Two major squares right of the origin and two major squares up."
     },
     "p3": {
       "label": "(3 s, 60 m)",
       "english_term": "Point (3 s, 60 m)",
       "explanation": "At time 3 seconds, the position is 60 metres — halfway along the labelled points.",
-      "audio_file": null,
+      "audio_file": "en/position_time_graph/part_p3.mp3",
       "spatial_description": "Three major squares right and three major squares up from the origin, near the middle of the plotted line."
     },
     "p4": {
       "label": "(4 s, 80 m)",
       "english_term": "Point (4 s, 80 m)",
       "explanation": "At time 4 seconds, the position is 80 metres — 20 metres higher than at 3 seconds.",
-      "audio_file": null,
+      "audio_file": "en/position_time_graph/part_p4.mp3",
       "spatial_description": "Four major squares right and four major squares up from the origin."
     },
     "p5": {
       "label": "(5 s, 100 m)",
       "english_term": "Point (5 s, 100 m)",
       "explanation": "At time 5 seconds, the position is 100 metres — 20 metres higher than at 4 seconds.",
-      "audio_file": null,
+      "audio_file": "en/position_time_graph/part_p5.mp3",
       "spatial_description": "Five major squares right and five major squares up from the origin."
     },
     "p6": {
       "label": "(6 s, 120 m)",
       "english_term": "Point (6 s, 120 m)",
       "explanation": "At time 6 seconds, the position is 120 metres — the last labelled point on the graph.",
-      "audio_file": null,
+      "audio_file": "en/position_time_graph/part_p6.mp3",
       "spatial_description": "Six major squares right and six major squares up from the origin, near the upper-right of the grid."
     }
   },
@@ -78,32 +78,32 @@
     "s1": {
       "label": "increases steadily (0 s to 1 s)",
       "explanation": "From 0 seconds to 1 second, position increases from 0 metres to 20 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/link_s1.mp3"
     },
     "s2": {
       "label": "increases steadily (1 s to 2 s)",
       "explanation": "From 1 second to 2 seconds, position increases from 20 metres to 40 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/link_s2.mp3"
     },
     "s3": {
       "label": "increases steadily (2 s to 3 s)",
       "explanation": "From 2 seconds to 3 seconds, position increases from 40 metres to 60 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/link_s3.mp3"
     },
     "s4": {
       "label": "increases steadily (3 s to 4 s)",
       "explanation": "From 3 seconds to 4 seconds, position increases from 60 metres to 80 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/link_s4.mp3"
     },
     "s5": {
       "label": "increases steadily (4 s to 5 s)",
       "explanation": "From 4 seconds to 5 seconds, position increases from 80 metres to 100 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/link_s5.mp3"
     },
     "s6": {
       "label": "increases steadily (5 s to 6 s)",
       "explanation": "From 5 seconds to 6 seconds, position increases from 100 metres to 120 metres (+20 m in 1 s, constant positive velocity of 20 m/s).",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/link_s6.mp3"
     }
   },
   "quiz": [
@@ -131,7 +131,7 @@
       "feedback_wrong": "Listen to the time and position pairs again. When you hear 3 seconds, listen for the position that follows.",
       "revisit_link_id": "s3",
       "revisit_part_id": "p3",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/quiz_q1_direct.mp3"
     },
     {
       "id": "q2_two_step",
@@ -157,7 +157,7 @@
       "feedback_wrong": "Start at the 2-second pair, step forward through two 1-second intervals, and compare the new position with the starting position.",
       "revisit_link_id": "s4",
       "revisit_part_id": "p4",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/quiz_q2_two_step.mp3"
     },
     {
       "id": "q3_reverse",
@@ -183,7 +183,7 @@
       "feedback_wrong": "Replay the time and position pairs. Which time comes with a position of 100 metres?",
       "revisit_link_id": "s5",
       "revisit_part_id": "p5",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/quiz_q3_reverse.mp3"
     },
     {
       "id": "q4_ordering",
@@ -202,7 +202,7 @@
       "feedback_wrong": "Replay the guided time and position pairs starting from the origin (0 s, 0 m).",
       "revisit_link_id": "s1",
       "revisit_part_id": "p0",
-      "audio_file": null
+      "audio_file": "en/position_time_graph/quiz_q4_ordering.mp3"
     }
   ],
   "provenance": {
@@ -212,12 +212,12 @@
     "created_at": null
   },
   "review": {
-    "status": "draft",
-    "is_dev_draft_only": true,
-    "approved_by": null,
-    "approved_at": null,
-    "terminology_reference": null,
-    "notes": "Phase 1 reference draft (NCERT Exploration Grade 9 Science Fig. 4.11(c), p. 58, First Edition April 2026). Internal team review edits applied from Yashika N's 27 Dec 2026 review sheet (INTERNAL TEAM REVIEW ONLY — NOT independent teacher certification). Printed NCERT artwork comparison and independent teacher/Tamil sign-off still pending.",
-    "content_hash": "88abc93a291a6c0507782fadc3495d7d00351f1f2a9509fb0d91eb1887718e3c"
+    "status": "approved",
+    "is_dev_draft_only": false,
+    "approved_by": "Aruna P. (Teacher, Amrita Vidyalayam)",
+    "approved_at": "2026-12-28T00:00:00+05:30",
+    "terminology_reference": "Signed review packet r5.docx (Aruna P., Amrita Vidyalayam, 28 Dec 2026); edits aligned to 2664e19",
+    "notes": "English lesson pack approved per Aruna P. (Teacher, Amrita Vidyalayam), signed 28 Dec 2026 (r5.docx; edits aligned to 2664e19). 20/20 English MP3 clips verified on disk (lessons/audio/en/position_time_graph/).",
+    "content_hash": "92cf3e3cad576d0b58d57f39cbd999c19b0ee2e4480e59702f43ed1c9c13b2fb"
   }
 }

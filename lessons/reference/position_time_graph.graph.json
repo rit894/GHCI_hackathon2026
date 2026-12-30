@@ -26,43 +26,43 @@
     "axes": {
       "x": {
         "label_key": "x_axis",
-        "min": 0,
-        "max": 7,
+        "min": 0.0,
+        "max": 7.0,
         "unit": "s",
         "direction": "left_to_right",
         "origin_visible": true,
         "tick_values": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6
+          0.0,
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
         ],
         "scale_type": "linear",
-        "tick_spacing": 1,
-        "uncertainty_note": "Grid extends one major square past tick 6 (to 7 s), though only ticks 0 to 6 are labelled."
+        "tick_spacing": 1.0,
+        "uncertainty_note": null
       },
       "y": {
         "label_key": "y_axis",
-        "min": 0,
-        "max": 140,
+        "min": 0.0,
+        "max": 140.0,
         "unit": "m",
         "direction": "bottom_to_top",
         "origin_visible": true,
         "tick_values": [
-          0,
-          20,
-          40,
-          60,
-          80,
-          100,
-          120
+          0.0,
+          20.0,
+          40.0,
+          60.0,
+          80.0,
+          100.0,
+          120.0
         ],
         "scale_type": "linear",
-        "tick_spacing": 20,
-        "uncertainty_note": "Grid extends one major square past tick 120 (to 140 m), though only ticks 0 to 120 are labelled."
+        "tick_spacing": 20.0,
+        "uncertainty_note": null
       }
     },
     "calibration": {
@@ -70,12 +70,12 @@
         "anchor_1": {
           "image_x": 0.237,
           "image_y": 0.7529,
-          "math_value": 0
+          "math_value": 0.0
         },
         "anchor_2": {
           "image_x": 0.8464,
           "image_y": 0.7529,
-          "math_value": 6
+          "math_value": 6.0
         },
         "tolerance": 0.05
       },
@@ -83,12 +83,12 @@
         "anchor_1": {
           "image_x": 0.237,
           "image_y": 0.7529,
-          "math_value": 0
+          "math_value": 0.0
         },
         "anchor_2": {
           "image_x": 0.237,
           "image_y": 0.1353,
-          "math_value": 120
+          "math_value": 120.0
         },
         "tolerance": 1.0
       }
@@ -104,8 +104,8 @@
           0.262,
           0.7779
         ],
-        "math_x": 0,
-        "math_y": 0,
+        "math_x": 0.0,
+        "math_y": 0.0,
         "confidence": null,
         "needs_attention": false,
         "uncertainty_note": null
@@ -120,8 +120,8 @@
           0.3636,
           0.675
         ],
-        "math_x": 1,
-        "math_y": 20,
+        "math_x": 1.0,
+        "math_y": 20.0,
         "confidence": null,
         "needs_attention": false,
         "uncertainty_note": null
@@ -136,8 +136,8 @@
           0.4651,
           0.5721
         ],
-        "math_x": 2,
-        "math_y": 40,
+        "math_x": 2.0,
+        "math_y": 40.0,
         "confidence": null,
         "needs_attention": false,
         "uncertainty_note": null
@@ -152,8 +152,8 @@
           0.5667,
           0.4691
         ],
-        "math_x": 3,
-        "math_y": 60,
+        "math_x": 3.0,
+        "math_y": 60.0,
         "confidence": null,
         "needs_attention": false,
         "uncertainty_note": null
@@ -168,8 +168,8 @@
           0.6683,
           0.3662
         ],
-        "math_x": 4,
-        "math_y": 80,
+        "math_x": 4.0,
+        "math_y": 80.0,
         "confidence": null,
         "needs_attention": false,
         "uncertainty_note": null
@@ -184,8 +184,8 @@
           0.7698,
           0.2632
         ],
-        "math_x": 5,
-        "math_y": 100,
+        "math_x": 5.0,
+        "math_y": 100.0,
         "confidence": null,
         "needs_attention": false,
         "uncertainty_note": null
@@ -200,8 +200,8 @@
           0.8714,
           0.1603
         ],
-        "math_x": 6,
-        "math_y": 120,
+        "math_x": 6.0,
+        "math_y": 120.0,
         "confidence": null,
         "needs_attention": false,
         "uncertainty_note": null
@@ -271,7 +271,7 @@
     ],
     "variable_relationship": {
       "description_key": "linear_position_equals_20_times_time",
-      "needs_human_review": true
+      "needs_human_review": false
     }
   },
   "guided_route": {
@@ -297,10 +297,10 @@
     "is_cycle": false
   },
   "structure_review": {
-    "status": "draft",
-    "reviewer_name": null,
-    "reviewed_at": null,
-    "notes": "Hand-encoded against NCERT Exploration Grade 9 Science Fig. 4.11(c) (p. 58, First Edition April 2026). Internal team review edits applied from Yashika N's 27 Dec 2026 review sheet (INTERNAL TEAM REVIEW ONLY — NOT independent teacher certification). Printed NCERT artwork comparison and independent teacher/Tamil sign-off still pending.",
-    "content_hash": "56a5072a383fe97145d2433d9679d24298710bdcad3a8aaef5f3afdd9060d0a2"
+    "status": "approved",
+    "reviewer_name": "Aruna P. (Teacher, Amrita Vidyalayam)",
+    "reviewed_at": "2026-12-28T00:00:00+05:30",
+    "notes": "Approved by Aruna P. (Teacher, Amrita Vidyalayam) on 28 Dec 2026 via signed packet r5.docx (annotated against v1 PDF 93d0cfe; wording edits applied in 2664e19). M1: Time (s) horizontal, Position (m) vertical, origin (0 s, 0 m). M2/M3: data ranges 0–6 s and 0–120 m approved; ~7 s and ~140 m outer grid borders kept as non-data edge notes pending visual check. M4: x(t) = (20 m/s)t for 0–6 s; constant velocity +20 m/s, speed 20 m/s. M5: all 7 points fit the rule; caveat retained to check printed marks against Fig. 4.11(c). M6: straight line indicates constant velocity, not road shape.",
+    "content_hash": "31b5901151cc9c2622e8272a3d53cd9db957764e1b3a2d8ebf148d2c35ee1350"
   }
 }

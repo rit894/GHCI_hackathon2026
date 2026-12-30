@@ -27,9 +27,9 @@ from pipeline.validator import (
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-REF_DIR = REPO_ROOT / "lessons" / "reference"
-GRAPH_PATH = REF_DIR / "reflex_arc.graph.json"
-EN_PATH = REF_DIR / "reflex_arc.en.json"
+DRAFT_REF_DIR = REPO_ROOT / "tests" / "fixtures" / "draft_reference"
+GRAPH_PATH = DRAFT_REF_DIR / "reflex_arc.graph.json"
+EN_PATH = DRAFT_REF_DIR / "reflex_arc.en.json"
 FIXTURE_PATH = REPO_ROOT / "tests" / "fixtures" / "hash_interop_fixtures.json"
 
 

@@ -2,98 +2,106 @@
   "schema_version": "1.0",
   "diagram_id": "reflex_arc",
   "language": "ta",
-  "linked_graph_hash": "1bdbdedb1c1ddd75452012cca1d48c92a33e08b48c615bc7df7dbe416c1b4dbb",
+  "linked_graph_hash": "0e5fe528a5512ef748a5cbd5d1060a36aff59da5b5e3d48636a7800bbe380965",
   "overview": {
     "title": "அனிச்சை வில்",
     "summary": "சூடான பாத்திரத்தைத் தொடும்போது, தண்டுவடத்தின் உள்ளே இருக்கும் இணைப்பு நரம்பணு வழியாகக் கைத் தசைக்கு உடனடிக் கட்டளை செல்லும் வழியையும், அதே நேரம் மூளைக்குச் செய்தி செல்லும் கிளை வழியையும் இந்த வரிசைப் படம் காட்டுகிறது.",
     "part_count_text": "இங்கு 8 நிறுத்தங்கள் (தூண்டல் முதல் விளைவுறுப்பு வரை முக்கியப் பாதையில் 7 நிறுத்தங்கள், மற்றும் மூளைக்குச் செல்லும் செய்திக் கிளை நிறுத்தம் 1) 7 இணைப்புகளால் இணைக்கப்பட்டுள்ளன.",
-    "audio_file": null
+    "audio_file": "ta/reflex_arc/overview.mp3"
   },
   "parts": {
     "stimulus": {
       "label": "சூடான பாத்திரத்திலிருந்து வரும் வெப்பம் (தூண்டல்)",
       "english_term": "Stimulus",
       "explanation": "சூடான பாத்திரத்தைத் தொடும்போது ஏற்படும் தொடு வெப்பம் அனிச்சைச் செயலைத் தொடங்குகிறது. (பாத்திரம் வெப்பத்தின் மூலம்; அது உடல் உறுப்பு அல்ல.)",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/part_stimulus.mp3",
+      "spatial_description": null
     },
     "receptor": {
       "label": "தோலில் உள்ள வெப்ப மற்றும் வலி உணர்வேற்பிகள்",
       "english_term": "Receptor",
       "explanation": "கையின் தோலில் உள்ள சிறப்பு நரம்பு முனைகள் வெப்பம் அல்லது வலியை உணர்ந்து மின் சமிக்ஞையைத் தொடங்குகின்றன.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/part_receptor.mp3",
+      "spatial_description": null
     },
     "sensory_neuron": {
       "label": "உணர்வு நரம்பணு",
       "english_term": "Sensory neuron",
       "explanation": "தோல் உணர்வேற்பிகளிலிருந்து தண்டுவடத்தை நோக்கிச் செய்தியை எடுத்துச் செல்லும் நரம்பு செல்.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/part_sensory_neuron.mp3",
+      "spatial_description": null
     },
     "spinal_cord": {
       "label": "தண்டுவடம் (மைய நரம்பு மண்டலம்)",
       "english_term": "Spinal cord (CNS)",
       "explanation": "வரும் சமிக்ஞையைப் பெற்று, இணைப்பு நரம்பணுவைக் கொண்டிருந்து, மூளைக்கும் மேல்நோக்கிச் செய்தி அனுப்பும் மைய நரம்பு மண்டலப் பகுதி.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/part_spinal_cord.mp3",
+      "spatial_description": null
     },
     "relay_neuron": {
       "label": "இணைப்பு நரம்பணு",
       "english_term": "Relay neuron",
       "explanation": "தண்டுவடத்தின் உள்ளே இருந்து, உணர்வுப் பாதையிலிருந்து இயக்க நரம்பணுவுக்குச் சமிக்ஞையை நேரடியாக மாற்றும் இணைப்பு நரம்பு செல்.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/part_relay_neuron.mp3",
+      "spatial_description": null
     },
     "message_to_brain": {
       "label": "மூளைக்குச் செல்லும் செய்தி",
       "english_term": "Message to brain",
       "explanation": "வெப்பம் அல்லது வலி குறித்த தகவலை மூளைக்குத் தெரிவிக்க தண்டுவடத்திலிருந்து செல்லும் கிளைச் சமிக்ஞை. (இது பாதைச் செய்தி; உடல் உறுப்பு அல்ல.)",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/part_message_to_brain.mp3",
+      "spatial_description": null
     },
     "motor_neuron": {
       "label": "இயக்க நரம்பணு",
       "english_term": "Motor neuron",
       "explanation": "தண்டுவடத்திலிருந்து கைத் தசைக்குப் பதில் கட்டளையை எடுத்துச் செல்லும் நரம்பு செல்.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/part_motor_neuron.mp3",
+      "spatial_description": null
     },
     "effector": {
       "label": "விளைவுறுப்பு (கைத் தசை)",
       "english_term": "Effector",
       "explanation": "கட்டளையைப் பெற்று சுருங்கி, சூடான பாத்திரத்திலிருந்து கையைப் பின்னுக்கு இழுக்கும் கைத் தசை.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/part_effector.mp3",
+      "spatial_description": null
     }
   },
   "links": {
     "l1": {
       "label": "தூண்டுகிறது",
       "explanation": "சூடான பாத்திரத்தைத் தொடும் வெப்பம் தோலில் உள்ள வெப்ப மற்றும் வலி உணர்வேற்பிகளைத் தூண்டுகிறது.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/link_l1.mp3"
     },
     "l2": {
       "label": "சமிக்ஞையை அனுப்புகிறது",
       "explanation": "தோல் உணர்வேற்பிகள் மின் சமிக்ஞையை உணர்வு நரம்பணுவுக்கு அனுப்புகின்றன.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/link_l2.mp3"
     },
     "l3": {
       "label": "சமிக்ஞையை அனுப்புகிறது",
       "explanation": "உணர்வு நரம்பணு சமிக்ஞையைத் தண்டுவடத்திற்குள் எடுத்துச் செல்கிறது.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/link_l3.mp3"
     },
     "l4": {
       "label": "கொண்டிருக்கிறது",
       "explanation": "தண்டுவடத்திற்குள் நுழையும் சமிக்ஞை அதில் உள்ள இணைப்பு நரம்பணுவை அடைகிறது (இந்த இணைப்பு தண்டுவடத்தின் உள்ளே உள்ள அமைவிடத்தைக் குறிக்கிறது).",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/link_l4.mp3"
     },
     "l5": {
       "label": "சமிக்ஞையை அனுப்புகிறது",
       "explanation": "இணைப்பு நரம்பணு பதில் கட்டளையை நேரடியாக இயக்க நரம்பணுவுக்கு அனுப்புகிறது.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/link_l5.mp3"
     },
     "l6": {
       "label": "இயக்குகிறது",
       "explanation": "இயக்க நரம்பணு கட்டளையைக் கைத் தசைக்கு எடுத்துச் சென்று விளைவுறுப்பை இயக்குகிறது.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/link_l6.mp3"
     },
     "l7": {
       "label": "சமிக்ஞையை அனுப்புகிறது",
       "explanation": "ஒரு கிளைச் சமிக்ஞை தண்டுவடத்திலிருந்து மேல்நோக்கி மூளைக்குச் செல்லும் செய்தியாகச் செல்கிறது.",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/link_l7.mp3"
     }
   },
   "quiz": [
@@ -121,7 +129,7 @@
       "feedback_wrong": "மீண்டும் பாருங்கள். தோல் உணர்வேற்பிகளிலிருந்து செய்தி செல்லும் நரம்பணு எது?",
       "revisit_link_id": "l2",
       "revisit_part_id": "receptor",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/quiz_q1_direct.mp3"
     },
     {
       "id": "q2_two_step",
@@ -147,7 +155,7 @@
       "feedback_wrong": "தண்டுவடம் மற்றும் இணைப்பு நரம்பணு வழியாக வெளியே செல்லும் நரம்பணுவைப் பாருங்கள்.",
       "revisit_link_id": "l5",
       "revisit_part_id": "relay_neuron",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/quiz_q2_two_step.mp3"
     },
     {
       "id": "q3_reverse",
@@ -173,7 +181,7 @@
       "feedback_wrong": "கைத் தசையிலிருந்து ஒரு படி பின்னே பாருங்கள்.",
       "revisit_link_id": "l6",
       "revisit_part_id": "effector",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/quiz_q3_reverse.mp3"
     },
     {
       "id": "q4_ordering",
@@ -193,7 +201,7 @@
       "feedback_wrong": "தோலில் இருந்து தொடங்குங்கள். அடுத்து சமிக்ஞையைப் பெறும் பகுதி எது? கைத் தசையை அடையும் வரை ஒவ்வொரு படியையும் தொடருங்கள்.",
       "revisit_link_id": "l4",
       "revisit_part_id": "spinal_cord",
-      "audio_file": null
+      "audio_file": "ta/reflex_arc/quiz_q4_ordering.mp3"
     }
   ],
   "provenance": {
@@ -203,12 +211,12 @@
     "created_at": null
   },
   "review": {
-    "status": "draft",
-    "is_dev_draft_only": true,
-    "approved_by": null,
-    "approved_at": null,
-    "terminology_reference": "lessons/glossary/ta_terms.json; DIKSHA Class 10 Tamil science §6.1.1 (pending independent Tamil reviewer check)",
-    "notes": "Phase 1 reference draft (NCERT Fig. 6.2, p. 103, Reprint 2026-2027). Internal team review edits applied from Yashika N's 27 Dec 2026 review sheet (INTERNAL TEAM REVIEW ONLY — NOT independent teacher certification). Printed NCERT artwork comparison and independent teacher/Tamil sign-off still pending.",
-    "content_hash": "66b91f48f709457873a0d7cc643ad506d79a87b0f107f86fe6f1f12cd880eed2"
+    "status": "approved",
+    "is_dev_draft_only": false,
+    "approved_by": "Aruna P. (Teacher, Amrita Vidyalayam)",
+    "approved_at": "2026-12-28T00:00:00+05:30",
+    "terminology_reference": "Signed review packet r5.docx (Aruna P., Amrita Vidyalayam, 28 Dec 2026) + project coordinator confirmation of Tamil review (30 Dec 2026); DIKSHA Class 10 Tamil science §6.1.1 (L1 Option A)",
+    "notes": "Approved per signed review packet r5.docx (Aruna P., Teacher, Amrita Vidyalayam, 28 Dec 2026; annotated on v1 PDF 93d0cfe with wording edits aligned to 2664e19) and project coordinator Rithwik's explicit confirmation on 30 Dec 2026 that Aruna P. reviewed the Tamil content as well (note: separate Tamil Reviewer box on Page 15 of r5.docx was left blank). L1 Option A ('அனிச்சை வில்') confirmed against DIKSHA Class 10 Tamil science §6.1.1. 20/20 new Tamil MP3 clips (tamil_audio/reflex_arc/r-1..r-20) verified and mapped on disk.",
+    "content_hash": "c7024bc48917791fa3ffa567e026ed6d40c5f5b7395bbf41592b6856bccb34c2"
   }
 }

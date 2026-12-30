@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirecting — Diagram Walkthrough</title>
+    <script>
+      (function () {
+        var base = '/GHCI_hackathon2026/';
+        var loc = window.location;
+        var hash = loc.hash || '';
+        var search = loc.search || '';
+        // Preserve Supabase auth/verification/recovery fragments and PKCE params verbatim.
+        var authParamRe = /(access_token=|refresh_token=|type=(signup|email|email_change|recovery|magiclink)|error=|error_code=|error_description=|code=)/i;
+        if (hash && authParamRe.test(hash)) {
+          loc.replace(base + search + hash);
+          return;
+        }
+        var rel = loc.pathname.indexOf(base) === 0 ? loc.pathname.slice(base.length) : '';
+        rel = rel.replace(/^\/+|\/+$/g, '');
+        if (search && authParamRe.test(search)) {
+          loc.replace(base + search + hash);
+          return;
+        }
+        var target = rel ? base + '#/' + rel + search : base + search + hash;
+        loc.replace(target);
+      })();
+    </script>
+  </head>
+  <body>
+    <p>Redirecting to <a href="/GHCI_hackathon2026/">Diagram Walkthrough</a>…</p>
+  </body>
+</html>

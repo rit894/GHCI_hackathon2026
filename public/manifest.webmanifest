@@ -2,14 +2,15 @@
   "name": "Diagram Walkthrough — வரைபட வழிகாட்டி",
   "short_name": "DiagramWalk",
   "description": "TalkBack-first offline walkthrough for NCERT science diagrams and linear mathematical graphs in Tamil and English.",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#FAF7F0",
-  "theme_color": "#132033",
+  "background_color": "#FAF6EE",
+  "theme_color": "#0A4F61",
   "lang": "ta",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
