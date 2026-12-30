@@ -1,7 +1,27 @@
 const digest = '__DIGEST__',
   prefix = 'diagram-walkthrough-',
   name = prefix + digest;
-const manifest = '/offline-manifest.json';
+const baseUrl = new URL('./', self.location.href);
+const basePath = baseUrl.pathname.endsWith('/')
+  ? baseUrl.pathname
+  : baseUrl.pathname + '/';
+const manifestUrl = basePath + 'offline-manifest.json';
+
+function toFetchUrl(canonicalPath) {
+  return basePath + canonicalPath.replace(/^\/+/, '');
+}
+
+function toCanonicalPath(pathname) {
+  if (pathname.startsWith(basePath)) {
+    const rest = pathname.slice(basePath.length);
+    return '/' + (rest === '' ? 'index.html' : rest);
+  }
+  if (pathname === '/' || pathname === basePath.slice(0, -1)) {
+    return '/index.html';
+  }
+  return pathname;
+}
+
 async function checked(response, expected) {
   if (!response || response.status !== 200) throw Error('Missing asset');
   const bytes = await response.clone().arrayBuffer();
@@ -12,22 +32,24 @@ async function checked(response, expected) {
   if (actual !== expected) throw Error('Asset mismatch');
   return response;
 }
+
 async function verify(install) {
   const cache = await caches.open(name);
-  async function load(url, sha) {
+  async function load(canonicalKey, sha) {
     const r = await checked(
       install
-        ? await fetch(url, { cache: 'no-store' })
-        : await cache.match(url),
+        ? await fetch(toFetchUrl(canonicalKey), { cache: 'no-store' })
+        : await cache.match(canonicalKey),
       sha,
     );
-    if (install) await cache.put(url, r.clone());
+    if (install) await cache.put(canonicalKey, r.clone());
     return r;
   }
-  const data = await (await load(manifest, digest)).json();
+  const data = await (await load('/offline-manifest.json', digest)).json();
   for (const f of data.files) await load(f.url, f.sha256);
   return data.complete ? 'ready' : 'partial';
 }
+
 self.addEventListener('install', (event) =>
   event.waitUntil(
     verify(true).catch(async (err) => {
@@ -36,6 +58,7 @@ self.addEventListener('install', (event) =>
     }),
   ),
 );
+
 self.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {
@@ -45,6 +68,7 @@ self.addEventListener('activate', (event) =>
     })(),
   ),
 );
+
 self.addEventListener('message', (e) => {
   if (e.data === 'verify' && e.ports[0])
     e.waitUntil(
@@ -53,14 +77,14 @@ self.addEventListener('message', (e) => {
         .then((s) => e.ports[0].postMessage(s)),
     );
 });
+
 async function serve(req, url) {
   const cache = await caches.open(name);
-  const r = await cache.match(
-    url.pathname === '/' ? '/index.html' : url.pathname,
-  );
+  const key = toCanonicalPath(url.pathname);
+  const r = await cache.match(key);
   if (!r) return fetch(req);
   const range = req.headers.get('range');
-  if (!range || !url.pathname.startsWith('/clips/')) return r;
+  if (!range || !key.startsWith('/clips/')) return r;
   const match = /^bytes=(\d*)-(\d*)$/.exec(range);
   const data = await r.arrayBuffer(),
     size = data.byteLength;
@@ -85,8 +109,14 @@ async function serve(req, url) {
     },
   });
 }
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (url.origin === location.origin && e.request.method === 'GET')
+  if (
+    url.origin === location.origin &&
+    e.request.method === 'GET' &&
+    (url.pathname.startsWith(basePath) || url.pathname === basePath.slice(0, -1))
+  ) {
     e.respondWith(serve(e.request, url));
+  }
 });

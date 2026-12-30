@@ -4,7 +4,7 @@ import type { ContrastTheme, FontScale } from '../lib/progressStore.ts';
 import type { LanguageCode } from '../types/lesson.ts';
 
 export type { ContrastTheme, FontScale };
-export type AppRouteView = 'explore' | 'dashboard' | 'auth';
+export type AppRouteView = 'home' | 'explore' | 'dashboard' | 'auth';
 
 interface AccessibilityToolbarProps {
   language: LanguageCode;
@@ -47,10 +47,10 @@ export function AccessibilityToolbar({
             id="btn-brand-home"
             type="button"
             className="brand-button"
-            onClick={() => onNavigateView('explore')}
+            onClick={() => onNavigateView(currentUser ? 'dashboard' : 'home')}
           >
             <img
-              src="/icon.svg"
+              src={`${import.meta.env.BASE_URL}icon.svg`}
               alt=""
               width="40"
               height="40"
@@ -67,42 +67,68 @@ export function AccessibilityToolbar({
             className="primary-nav"
             aria-label={ta ? 'முதன்மை வழிசெலுத்தல்' : 'Primary navigation'}
           >
-            <button
-              id="btn-nav-modules"
-              type="button"
-              className="nav-tab"
-              aria-current={activeView === 'explore' ? 'page' : undefined}
-              onClick={() => onNavigateView('explore')}
-            >
-              {ta ? 'பாடங்கள்' : 'Lessons'}
-            </button>
-            <button
-              id="btn-nav-dashboard"
-              type="button"
-              className="nav-tab"
-              aria-current={activeView === 'dashboard' ? 'page' : undefined}
-              onClick={() => onNavigateView('dashboard')}
-            >
-              {ta ? 'என் முன்னேற்றம்' : 'My Progress'}
-            </button>
-            <button
-              id="btn-nav-account"
-              type="button"
-              className="nav-tab nav-tab-account"
-              aria-current={activeView === 'auth' ? 'page' : undefined}
-              onClick={() => onNavigateView('auth')}
-            >
-              <span
-                className="status-dot"
-                data-signed-in={currentUser ? 'true' : 'false'}
-                aria-hidden="true"
-              />
-              {currentUser
-                ? currentUser.displayName || (ta ? 'என் கணக்கு' : 'Account')
-                : ta
-                  ? 'விருந்தினர் · உள்நுழை'
-                  : 'Guest · Sign In'}
-            </button>
+            {currentUser ? (
+              <>
+                <button
+                  id="btn-nav-dashboard"
+                  type="button"
+                  className="nav-tab"
+                  aria-current={activeView === 'dashboard' ? 'page' : undefined}
+                  onClick={() => onNavigateView('dashboard')}
+                >
+                  {ta ? 'முகப்பு பலகை' : 'Dashboard'}
+                </button>
+                <button
+                  id="btn-nav-modules"
+                  type="button"
+                  className="nav-tab"
+                  aria-current={activeView === 'explore' ? 'page' : undefined}
+                  onClick={() => onNavigateView('explore')}
+                >
+                  {ta ? 'பாடங்கள்' : 'Lessons'}
+                </button>
+                <button
+                  id="btn-nav-account"
+                  type="button"
+                  className="nav-tab nav-tab-account"
+                  aria-current={activeView === 'auth' ? 'page' : undefined}
+                  onClick={() => onNavigateView('auth')}
+                >
+                  <span
+                    className="status-dot"
+                    data-signed-in="true"
+                    aria-hidden="true"
+                  />
+                  {currentUser.displayName || (ta ? 'என் கணக்கு' : 'Account')}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  id="btn-nav-home"
+                  type="button"
+                  className="nav-tab"
+                  aria-current={activeView === 'home' ? 'page' : undefined}
+                  onClick={() => onNavigateView('home')}
+                >
+                  {ta ? 'அறிமுகம்' : 'Overview'}
+                </button>
+                <button
+                  id="btn-nav-account"
+                  type="button"
+                  className="nav-tab nav-tab-account"
+                  aria-current={activeView === 'auth' ? 'page' : undefined}
+                  onClick={() => onNavigateView('auth')}
+                >
+                  <span
+                    className="status-dot"
+                    data-signed-in="false"
+                    aria-hidden="true"
+                  />
+                  {ta ? 'உள்நுழை' : 'Sign In'}
+                </button>
+              </>
+            )}
           </nav>
         </div>
 

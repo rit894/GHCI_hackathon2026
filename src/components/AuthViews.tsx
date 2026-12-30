@@ -21,7 +21,8 @@ interface AuthViewsProps {
   currentUser: AuthUserProfile | null;
   syncStatus: SyncStatus;
   preferences: UserPreferences;
-  onContinueAsGuest: () => void;
+  redirectNotice?: string | null;
+  onBackToHome: () => void;
   onOpenDashboard: () => void;
   onSignOut: () => Promise<void>;
   onProfileUpdated: (displayName: string) => void;
@@ -35,7 +36,8 @@ export function AuthViews({
   currentUser,
   syncStatus,
   preferences,
-  onContinueAsGuest,
+  redirectNotice,
+  onBackToHome,
   onOpenDashboard,
   onSignOut,
   onProfileUpdated,
@@ -274,7 +276,7 @@ export function AuthViews({
             : 'Set a New Password'
           : ta
             ? 'உள்நுழைக'
-            : 'Log In to Save Progress';
+            : 'Sign In to Diagram Walkthrough';
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -291,14 +293,14 @@ export function AuthViews({
       if (!authClient) {
         setFormError(
           ta
-            ? 'கணக்குச் சேவை இந்தப் பதிப்பில் இணைக்கப்படவில்லை. விருந்தினர் நிலையில் தொடர்ந்து கற்கலாம்.'
-            : 'Cloud accounts are not connected on this build yet. You can continue as a guest offline.'
+            ? 'கணக்குச் சேவை இந்தப் பதிப்பில் இணைக்கப்படவில்லை.'
+            : 'Cloud authentication is not configured on this build yet.'
         );
         return;
       }
       setBusy(true);
       try {
-        const redirectTo = `${window.location.origin}/#type=recovery`;
+        const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}#type=recovery`;
         const res = await authClient.sendPasswordReset(email.trim(), redirectTo);
         if (!res.ok) {
           setFormError(mapAuthErrorToMessage(res.error ?? '', language));
@@ -373,8 +375,8 @@ export function AuthViews({
         setFormError(
           firstErr ??
             (ta
-              ? 'கணக்குச் சேவை இன்னும் இணைக்கப்படவில்லை (VITE_SUPABASE_URL). விருந்தினர் நிலையில் தொடர்ந்து கற்கலாம்.'
-              : 'Cloud accounts are not connected on this build yet (VITE_SUPABASE_URL not set). You can continue as a guest offline.')
+              ? 'கணக்குச் சேவை இந்தப் பதிப்பில் இணைக்கப்படவில்லை (VITE_SUPABASE_URL).'
+              : 'Cloud authentication is not configured on this build yet (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY missing).')
         );
         return;
       }
@@ -420,8 +422,8 @@ export function AuthViews({
     if (!authClient) {
       setFormError(
         ta
-          ? 'கணக்குச் சேவை இன்னும் இணைக்கப்படவில்லை (VITE_SUPABASE_URL). விருந்தினர் நிலையில் தொடர்ந்து கற்கலாம்.'
-          : 'Cloud accounts are not connected on this build yet (VITE_SUPABASE_URL not set). You can continue as a guest offline.'
+          ? 'கணக்குச் சேவை இந்தப் பதிப்பில் இணைக்கப்படவில்லை (VITE_SUPABASE_URL). நிர்வாகியிடம் Supabase உள்ளமைவை உறுதிப்படுத்தவும்.'
+          : 'Cloud authentication is not configured on this build yet (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY missing).'
       );
       return;
     }
@@ -475,21 +477,27 @@ export function AuthViews({
         </h1>
         <p className="module-meta" style={{ marginTop: '-0.3rem' }}>
           {ta
-            ? 'கற்றுக்கொள்ள கணக்கு கட்டாயமில்லை. விருந்தினர் நிலையில் அனைத்து அங்கீகரிக்கப்பட்ட பாடங்களையும் ஆஃப்லைனில் படிக்கலாம்.'
-            : 'An account is completely optional. Guest learners can explore every approved lesson offline with local progress.'}
+            ? 'உங்கள் கற்றல் பலகை, பாடங்கள் மற்றும் ஒலிப்பதிவுகளைத் திறக்க உள்நுழையவும். முதல் பதிவும் உள்நுழைவும் இணைய இணைப்புடன் நடைபெறும்; பின்னர் பதிவிறக்கிய பாடங்கள் ஆஃப்லைனில் இயங்கும்.'
+            : 'Sign in to access your personal dashboard, verified lessons, and saved progress. Initial sign-up and login require an internet connection.'}
         </p>
+
+        {redirectNotice && (
+          <div className="notice-banner notice-draft" role="status">
+            <p className="notice-body">{redirectNotice}</p>
+          </div>
+        )}
 
         {!authClient && (
           <div className="notice-banner notice-draft" role="status">
             <p className="notice-title">
               {ta
                 ? 'கிளவுடு கணக்கு சேவை இணைக்கப்படவில்லை'
-                : 'Optional cloud sync not connected on this build'}
+                : 'Supabase authentication not yet configured on this build'}
             </p>
             <p className="notice-body">
               {ta
-                ? 'Supabase Auth சாவிகள் இன்னும் அமைக்கப்படவில்லை. விருந்தினர் நிலையில் தொடர்ந்து அனைத்துப் பாடங்களையும் ஆஃப்லைனில் பயன்படுத்தலாம்.'
-                : 'Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (and run supabase/schema.sql) to enable multi-user cloud login. Guest mode works fully offline right now.'}
+                ? 'இந்த GitHub Pages / உள்ளூர் பதிப்பில் VITE_SUPABASE_URL மற்றும் VITE_SUPABASE_ANON_KEY இன்னும் அமைக்கப்படவில்லை.'
+                : 'Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (and run supabase/schema.sql) to enable live learner accounts.'}
             </p>
           </div>
         )}
@@ -642,12 +650,12 @@ export function AuthViews({
             </button>
 
             <button
-              id="btn-auth-guest"
+              id="btn-auth-home"
               type="button"
               className="btn"
-              onClick={onContinueAsGuest}
+              onClick={onBackToHome}
             >
-              {ta ? 'விருந்தினராகத் தொடரவும்' : 'Continue as Guest'}
+              {ta ? '← அறிமுகப் பக்கம்' : '← Back to Overview'}
             </button>
           </div>
         </form>

@@ -8,6 +8,7 @@ import {
 } from './components/AccessibilityToolbar.tsx';
 import { type AuthMode, AuthViews } from './components/AuthViews.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { LandingPage } from './components/LandingPage.tsx';
 import { LessonListScreen } from './components/LessonListScreen.tsx';
 import { LessonWorkspace } from './components/LessonWorkspace.tsx';
 import { StudentDashboard } from './components/StudentDashboard.tsx';
@@ -40,6 +41,49 @@ interface CatalogEntry {
   result: LessonLoadResult;
 }
 
+function parseAppHash(): { view: AppRouteView; authMode?: AuthMode; moduleId?: BuiltInModuleId } | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.location.hash || '';
+  if (!raw || raw === '#' || raw === '#/') return { view: 'home' };
+  // Never consume Supabase recovery/token fragments.
+  if (raw.includes('access_token=') || raw.includes('type=recovery')) return null;
+  const clean = raw.replace(/^#\/?/, '').split('?')[0].toLowerCase();
+  if (clean === 'login') return { view: 'auth', authMode: 'login' };
+  if (clean === 'signup') return { view: 'auth', authMode: 'signup' };
+  if (clean === 'forgot') return { view: 'auth', authMode: 'forgot' };
+  if (clean === 'reset') return { view: 'auth', authMode: 'reset' };
+  if (clean === 'dashboard') return { view: 'dashboard' };
+  if (clean === 'lessons') return { view: 'explore' };
+  if (clean.startsWith('lessons/')) {
+    const id = clean.slice('lessons/'.length);
+    if (
+      id === 'reflex_arc' ||
+      id === 'human_blood_circulation' ||
+      id === 'position_time_graph'
+    ) {
+      return { view: 'explore', moduleId: id };
+    }
+  }
+  return { view: 'home' };
+}
+
+function writeAppHash(view: AppRouteView, authMode: AuthMode, moduleId: BuiltInModuleId | null): void {
+  if (typeof window === 'undefined') return;
+  const current = window.location.hash || '';
+  if (current.includes('access_token=')) return;
+  let next = '#/';
+  if (view === 'auth') {
+    next = `#/${authMode}`;
+  } else if (view === 'dashboard') {
+    next = '#/dashboard';
+  } else if (view === 'explore') {
+    next = moduleId ? `#/lessons/${moduleId}` : '#/lessons';
+  }
+  if (window.location.hash !== next) {
+    window.history.replaceState(null, '', next);
+  }
+}
+
 export function App() {
   const isDevBuild = Boolean(import.meta.env.DEV);
   const initialPrefs = useMemo(() => loadLocalPreferences(), []);
@@ -58,10 +102,12 @@ export function App() {
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [selectedModuleId, setSelectedModuleId] = useState<BuiltInModuleId | null>(null);
   const [initialItemId, setInitialItemId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<AppRouteView>('explore');
+  const [activeView, setActiveView] = useState<AppRouteView>('home');
   const [authMode, setAuthMode] = useState<AuthMode>('login');
+  const [authResolved, setAuthResolved] = useState(false);
+  const [redirectNotice, setRedirectNotice] = useState<string | null>(null);
 
-  // Optional Supabase Auth (null when VITE_SUPABASE_URL/ANON_KEY are not configured)
+  // Managed Supabase Auth (null when VITE_SUPABASE_URL/ANON_KEY are not configured)
   const supabase = useMemo(() => getSupabaseClient(), []);
   const authClient = useMemo(
     () => (supabase ? createSupabaseAuthAdapter(supabase) : null),
@@ -137,21 +183,29 @@ export function App() {
       setAuthMode('reset');
       setActiveView('auth');
     }
-    if (!authClient) return;
+    if (!authClient) {
+      setAuthResolved(true);
+      return;
+    }
 
     let mounted = true;
     authClient
       .getCurrentUser()
       .then((user) => {
-        if (mounted) setCurrentUser(user);
+        if (!mounted) return;
+        setCurrentUser(user);
+        setAuthResolved(true);
       })
       .catch(() => {
-        if (mounted) setCurrentUser(null);
+        if (!mounted) return;
+        setCurrentUser(null);
+        setAuthResolved(true);
       });
 
     const unsub = authClient.onAuthChange((user, event) => {
       if (!mounted) return;
       setCurrentUser(user);
+      setAuthResolved(true);
       if (event === 'PASSWORD_RECOVERY') {
         setAuthMode('reset');
         setActiveView('auth');
@@ -163,6 +217,61 @@ export function App() {
       unsub();
     };
   }, [authClient]);
+
+  // Hash-based routing with strict auth-first redirect for protected views
+  useEffect(() => {
+    if (!authResolved) return;
+    const applyHashRoute = () => {
+      const parsed = parseAppHash();
+      if (!parsed) return;
+      if ((parsed.view === 'dashboard' || parsed.view === 'explore') && !currentUser) {
+        setRedirectNotice(
+          language === 'ta'
+            ? 'பாடங்களையும் உங்கள் முன்னேற்றப் பலகையையும் திறக்க உள்நுழையவும்.'
+            : 'Please sign in to access your dashboard and lessons.',
+        );
+        setAuthMode('login');
+        setActiveView('auth');
+        setSelectedModuleId(null);
+        setInitialItemId(null);
+        writeAppHash('auth', 'login', null);
+        return;
+      }
+      setRedirectNotice(null);
+      setActiveView(parsed.view);
+      if (parsed.authMode) setAuthMode(parsed.authMode);
+      if (parsed.view === 'explore' && parsed.moduleId) {
+        setSelectedModuleId(parsed.moduleId);
+      } else {
+        setSelectedModuleId(null);
+      }
+    };
+    applyHashRoute();
+    window.addEventListener('hashchange', applyHashRoute);
+    return () => window.removeEventListener('hashchange', applyHashRoute);
+  }, [authResolved, currentUser, language]);
+
+  // Keep URL hash synchronized with active view
+  useEffect(() => {
+    if (!authResolved) return;
+    writeAppHash(activeView, authMode, selectedModuleId);
+  }, [authResolved, activeView, authMode, selectedModuleId]);
+
+  // Guard protected views whenever session state changes
+  useEffect(() => {
+    if (!authResolved) return;
+    if (!currentUser && (activeView === 'dashboard' || activeView === 'explore')) {
+      setRedirectNotice(
+        language === 'ta'
+          ? 'பாடங்களையும் உங்கள் முன்னேற்றப் பலகையையும் திறக்க உள்நுழையவும்.'
+          : 'Please sign in to access your dashboard and lessons.',
+      );
+      setAuthMode('login');
+      setActiveView('auth');
+      setSelectedModuleId(null);
+      setInitialItemId(null);
+    }
+  }, [authResolved, currentUser, activeView, language]);
 
   // Swap isolated local progress namespace cleanly whenever user identity changes
   useEffect(() => {
@@ -219,19 +328,44 @@ export function App() {
     [currentUser?.id, syncAdapter]
   );
 
+  const handleNavigateView = (view: AppRouteView) => {
+    if (!currentUser && (view === 'dashboard' || view === 'explore')) {
+      setRedirectNotice(
+        language === 'ta'
+          ? 'பாடங்களையும் உங்கள் முன்னேற்றப் பலகையையும் திறக்க உள்நுழையவும்.'
+          : 'Please sign in to access your dashboard and lessons.',
+      );
+      setAuthMode('login');
+      setActiveView('auth');
+      setSelectedModuleId(null);
+      setInitialItemId(null);
+      return;
+    }
+    setRedirectNotice(null);
+    setActiveView(view);
+    setSelectedModuleId(null);
+    setInitialItemId(null);
+  };
+
+  const handleOpenAuth = (mode: AuthMode) => {
+    setRedirectNotice(null);
+    setAuthMode(mode);
+    setSelectedModuleId(null);
+    setInitialItemId(null);
+    setActiveView('auth');
+  };
+
   const handleOpenLesson = (moduleId: BuiltInModuleId, resumeItemId: string | null = null) => {
+    if (!currentUser) {
+      handleOpenAuth('login');
+      return;
+    }
     setSelectedModuleId(moduleId);
     setInitialItemId(resumeItemId);
     setActiveView('explore');
     persistProgress((prev) =>
       recordModuleOpenOrVisit(prev, moduleId, resumeItemId, 0)
     );
-  };
-
-  const handleNavigateView = (view: AppRouteView) => {
-    setActiveView(view);
-    setSelectedModuleId(null);
-    setInitialItemId(null);
   };
 
   const handleSignOut = async () => {
@@ -247,7 +381,8 @@ export function App() {
       setProgress(loadLocalProgress(null));
       setSyncStatus('local-guest');
       setAuthMode('login');
-      setActiveView('explore');
+      setRedirectNotice(null);
+      setActiveView('home');
     }
   };
 
@@ -288,14 +423,22 @@ export function App() {
           ui={ui}
         />
 
-        <Access
-          lang={language}
-          speedValue={audioSpeed}
-          onSpeedChange={setAudioSpeed}
-        />
+        {activeView !== 'home' && (
+          <Access
+            lang={language}
+            speedValue={audioSpeed}
+            onSpeedChange={setAudioSpeed}
+          />
+        )}
 
         <main id="main-app-content" className="main-content">
-          {activeView === 'auth' ? (
+          {activeView === 'home' ? (
+            <LandingPage
+              language={language}
+              onSignIn={() => handleOpenAuth('login')}
+              onGetStarted={() => handleOpenAuth('signup')}
+            />
+          ) : activeView === 'auth' ? (
             <AuthViews
               language={language}
               mode={authMode}
@@ -304,14 +447,18 @@ export function App() {
               currentUser={currentUser}
               syncStatus={syncStatus}
               preferences={currentPrefs}
-              onContinueAsGuest={() => handleNavigateView('explore')}
-              onOpenDashboard={() => handleNavigateView('dashboard')}
+              redirectNotice={redirectNotice}
+              onBackToHome={() => handleNavigateView('home')}
+              onOpenDashboard={() => {
+                setRedirectNotice(null);
+                setActiveView('dashboard');
+              }}
               onSignOut={handleSignOut}
               onProfileUpdated={(name) =>
                 setCurrentUser((u) => (u ? { ...u, displayName: name } : null))
               }
             />
-          ) : activeView === 'dashboard' ? (
+          ) : activeView === 'dashboard' && currentUser ? (
             <StudentDashboard
               language={language}
               currentUser={currentUser}
@@ -320,14 +467,11 @@ export function App() {
               progress={progress}
               catalog={catalog}
               onResumeLesson={(modId, itemId) => handleOpenLesson(modId, itemId)}
-              onOpenAuth={() => {
-                setAuthMode('login');
-                handleNavigateView('auth');
-              }}
+              onOpenAuth={() => handleOpenAuth('login')}
               onClearLocalProgress={handleClearLocalProgress}
               ui={ui}
             />
-          ) : activeEntry && activeEntry.result.ok ? (
+          ) : currentUser && activeEntry && activeEntry.result.ok ? (
             <LessonWorkspace
               lesson={activeEntry.result.lesson}
               initialItemId={initialItemId}
@@ -349,7 +493,7 @@ export function App() {
               onFocusDimChange={setFocusDim}
               ui={ui}
             />
-          ) : (
+          ) : currentUser ? (
             <LessonListScreen
               language={language}
               onLanguageChange={setLanguage}
@@ -358,12 +502,24 @@ export function App() {
               onOpenLesson={(id) => handleOpenLesson(id, null)}
               progress={progress}
               currentUser={currentUser}
-              onOpenAuth={(mode) => {
-                setAuthMode(mode);
-                handleNavigateView('auth');
-              }}
+              onOpenAuth={handleOpenAuth}
               onOpenDashboard={() => handleNavigateView('dashboard')}
               ui={ui}
+            />
+          ) : (
+            <AuthViews
+              language={language}
+              mode="login"
+              onModeChange={setAuthMode}
+              authClient={authClient}
+              currentUser={null}
+              syncStatus={syncStatus}
+              preferences={currentPrefs}
+              redirectNotice={redirectNotice}
+              onBackToHome={() => handleNavigateView('home')}
+              onOpenDashboard={() => setActiveView('dashboard')}
+              onSignOut={handleSignOut}
+              onProfileUpdated={() => {}}
             />
           )}
         </main>
@@ -377,8 +533,8 @@ export function App() {
             </span>
             <span>
               {language === 'ta'
-                ? 'கற்பவர் தரவு குறைவாகச் சேகரிக்கப்படுகிறது'
-                : 'Minimal student data · Guest learning needs no account'}
+                ? 'ஆசிரியர் சரிபார்க்கப்பட்ட பாடங்கள் · குறைந்தபட்ச மாணவர் தரவு'
+                : 'Teacher-verified lessons · Minimal student data'}
             </span>
           </div>
         </footer>

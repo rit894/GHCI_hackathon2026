@@ -66,13 +66,14 @@ export function Clip({
     });
   }
   const running = !!active && active === ref.current;
+  const clipUrl = `${import.meta.env.BASE_URL}clips/${file}`;
   return (
     <div className="action-row clip-controls" role="group" aria-label={label}>
       <audio
         key={file}
         ref={ref}
         preload="none"
-        src={'/clips/' + file}
+        src={clipUrl}
         onPause={(e) => {
           if (current === e.currentTarget && !e.currentTarget.ended) {
             current = null;
@@ -164,7 +165,8 @@ export function Access({
       if (live) setState(e.data);
     };
     async function verify() {
-      await navigator.serviceWorker.register('/sw.js');
+      const base = import.meta.env.BASE_URL;
+      await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
       const reg = await navigator.serviceWorker.ready;
       if (live)
         (navigator.serviceWorker.controller ?? reg.active!).postMessage(
