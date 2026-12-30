@@ -154,26 +154,92 @@ export function detectPasswordRecoveryInUrl(href: string): boolean {
   }
 }
 
-export function isOfflineOrNetworkError(error: unknown): boolean {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return true;
+export const OFFLINE_CACHED_USER_KEY = 'dw:offline:user:v1';
+
+function getDefaultStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : typeof globalThis !== 'undefined' && 'localStorage' in globalThis ? globalThis.localStorage : null;
+  } catch {
+    return null;
   }
-  if (!error || typeof error !== 'object') return false;
-  const err = error as { name?: unknown; status?: unknown; message?: unknown };
-  const name = typeof err.name === 'string' ? err.name : '';
-  const message = typeof err.message === 'string' ? err.message.toLowerCase() : '';
-  const status = typeof err.status === 'number' ? err.status : null;
-  // Never treat real HTTP auth rejections (401/403/400) as offline network errors.
-  if (status !== null && status >= 400 && status < 500) return false;
-  if (name === 'AuthRetryableFetchError' || status === 0) return true;
-  return (
-    message.includes('failed to fetch') ||
-    message.includes('network') ||
-    message.includes('fetch failed') ||
-    message.includes('load failed') ||
-    message.includes('offline') ||
-    message.includes('timeout')
-  );
+}
+
+export function readOfflineCachedUser(
+  storage: Storage | null = getDefaultStorage()
+): AuthUserProfile | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(OFFLINE_CACHED_USER_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof obj.id !== 'string' || !obj.id.trim()) return null;
+    return {
+      id: obj.id,
+      email: typeof obj.email === 'string' ? obj.email : '',
+      displayName:
+        typeof obj.displayName === 'string' ? obj.displayName.slice(0, 60) : '',
+      emailVerified: Boolean(obj.emailVerified),
+      // Never trust a cached role claim; authoritative role stays server-side in RLS.
+      role: 'learner',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeOfflineCachedUser(
+  user: AuthUserProfile,
+  storage: Storage | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+  try {
+    // Store minimal non-secret profile fields only (never tokens or passwords).
+    storage.setItem(
+      OFFLINE_CACHED_USER_KEY,
+      JSON.stringify({
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName.slice(0, 60),
+        emailVerified: Boolean(user.emailVerified),
+      })
+    );
+  } catch {
+    /* storage optional */
+  }
+}
+
+export function clearOfflineCachedUser(
+  storage: Storage | null = getDefaultStorage()
+): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(OFFLINE_CACHED_USER_KEY);
+  } catch {
+    /* storage optional */
+  }
+}
+
+export function isOfflineOrNetworkError(error: unknown): boolean {
+  if (error && typeof error === 'object') {
+    const err = error as { name?: unknown; status?: unknown; message?: unknown };
+    const name = typeof err.name === 'string' ? err.name : '';
+    const message = typeof err.message === 'string' ? err.message.toLowerCase() : '';
+    const status = typeof err.status === 'number' ? err.status : null;
+    // Never treat real HTTP auth rejections (401/403/400) as offline network errors.
+    if (status !== null && status >= 400 && status < 500) return false;
+    if (name === 'AuthRetryableFetchError' || status === 0) return true;
+    if (
+      message.includes('failed to fetch') ||
+      message.includes('network') ||
+      message.includes('fetch failed') ||
+      message.includes('load failed') ||
+      message.includes('offline') ||
+      message.includes('timeout')
+    ) {
+      return true;
+    }
+  }
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
 export function createSupabaseAuthAdapter(
@@ -196,29 +262,98 @@ export function createSupabaseAuthAdapter(
 
   return {
     async getCurrentUser() {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const cachedUser = sessionData?.session?.user ?? null;
+      const storage = getDefaultStorage();
+      const offlineNow =
+        typeof navigator !== 'undefined' && navigator.onLine === false;
+      const sessionTimeoutMs = offlineNow ? 200 : 2500;
+      const withTimeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
+        new Promise<T>((resolve, reject) => {
+          const timer = setTimeout(
+            () => reject(new Error('Auth request timeout')),
+            ms
+          );
+          promise.then(
+            (val) => {
+              clearTimeout(timer);
+              resolve(val);
+            },
+            (err) => {
+              clearTimeout(timer);
+              reject(err);
+            }
+          );
+        });
+
+      let cachedUser: AuthUserProfile | null = null;
+      try {
+        const { data: sessionData, error: sessionError } = await withTimeout(
+          supabase.auth.getSession(),
+          sessionTimeoutMs
+        );
+        if (sessionError) {
+          if (isOfflineOrNetworkError(sessionError)) {
+            // Extended offline (>1h expired access_token): Supabase keeps the refresh
+            // token in storage and returns AuthRetryableFetchError. Keep the minimal
+            // cached profile for local-only offline learning; RLS still blocks remote calls.
+            return readOfflineCachedUser(storage);
+          }
+          clearOfflineCachedUser(storage);
+          return null;
+        }
+        cachedUser = mapUser(sessionData?.session?.user ?? null);
+      } catch (err) {
+        if (isOfflineOrNetworkError(err)) {
+          return readOfflineCachedUser(storage);
+        }
+        clearOfflineCachedUser(storage);
+        return null;
+      }
+
+      if (!cachedUser) {
+        // No stored session (never signed in, signed out, or storage cleared).
+        clearOfflineCachedUser(storage);
+        return null;
+      }
+
+      writeOfflineCachedUser(cachedUser, storage);
+
       // Offline startup: preserve persisted local session without forcing sign-out.
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        return mapUser(cachedUser);
+        return cachedUser;
       }
       try {
         const { data, error } = await supabase.auth.getUser();
-        if (!error && data.user) return mapUser(data.user);
-        if (error && isOfflineOrNetworkError(error)) {
-          return mapUser(cachedUser);
+        if (!error && data.user) {
+          const verified = mapUser(data.user);
+          if (verified) writeOfflineCachedUser(verified, storage);
+          return verified;
         }
+        if (error && isOfflineOrNetworkError(error)) {
+          return cachedUser;
+        }
+        clearOfflineCachedUser(storage);
         return null;
       } catch (err) {
         if (isOfflineOrNetworkError(err)) {
-          return mapUser(cachedUser);
+          return cachedUser;
         }
+        clearOfflineCachedUser(storage);
         return null;
       }
     },
     onAuthChange(cb) {
       const { data } = supabase.auth.onAuthStateChange((event, session) => {
-        cb(mapUser(session?.user ?? null), event);
+        const storage = getDefaultStorage();
+        if (event === 'SIGNED_OUT') {
+          clearOfflineCachedUser(storage);
+          cb(null, event);
+          return;
+        }
+        const mapped = mapUser(session?.user ?? null);
+        if (mapped) {
+          writeOfflineCachedUser(mapped, storage);
+        }
+        cb(mapped, event);
       });
       return () => data.subscription.unsubscribe();
     },
@@ -243,10 +378,16 @@ export function createSupabaseAuthAdapter(
     async signIn(email, password) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) return { ok: false, error: error.message };
-      return { ok: true, user: mapUser(data.user) };
+      const mapped = mapUser(data.user);
+      if (mapped) writeOfflineCachedUser(mapped);
+      return { ok: true, user: mapped };
     },
     async signOut() {
-      await supabase.auth.signOut();
+      try {
+        await supabase.auth.signOut();
+      } finally {
+        clearOfflineCachedUser();
+      }
     },
     async sendPasswordReset(email, redirectTo) {
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
@@ -269,6 +410,10 @@ export function createSupabaseAuthAdapter(
         .update({ display_name: clean })
         .eq('id', userId);
       if (profErr) return { ok: false, error: profErr.message };
+      const cached = readOfflineCachedUser();
+      if (cached && cached.id === userId) {
+        writeOfflineCachedUser({ ...cached, displayName: clean });
+      }
       return { ok: true };
     },
     async saveRemotePreferences(userId, prefs) {

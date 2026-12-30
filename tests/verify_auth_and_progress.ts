@@ -6,10 +6,13 @@ import {
   detectPasswordRecoveryInUrl,
   isOfflineOrNetworkError,
   mapAuthErrorToMessage,
+  OFFLINE_CACHED_USER_KEY,
   performSignUp,
+  readOfflineCachedUser,
   validateDisplayName,
   validateEmail,
   validatePassword,
+  writeOfflineCachedUser,
 } from '../src/lib/authService.ts';
 import {
   clearGuestLocalProgress,
@@ -334,6 +337,130 @@ let groups = 0;
     })),
   );
   assert.equal(await revokedAdapter.getCurrentUser(), null);
+  groups++;
+}
+
+// 8. Extended-offline (>1h expired access_token) session retention & strict revocation/sign-out clearing
+{
+  const mapStore = new Map<string, string>();
+  const mockStorage: Storage = {
+    get length() {
+      return mapStore.size;
+    },
+    clear: () => mapStore.clear(),
+    getItem: (k) => mapStore.get(k) ?? null,
+    key: (i) => Array.from(mapStore.keys())[i] ?? null,
+    removeItem: (k) => {
+      mapStore.delete(k);
+    },
+    setItem: (k, v) => {
+      mapStore.set(k, v);
+    },
+  };
+  const prevStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: mockStorage,
+    configurable: true,
+  });
+  try {
+    // Seed minimal cached user with a spoofed role field to confirm role is never trusted
+    mockStorage.setItem(
+      OFFLINE_CACHED_USER_KEY,
+      JSON.stringify({
+        id: 'ext-offline-1',
+        email: 'student@example.com',
+        displayName: 'Ananya',
+        emailVerified: true,
+        role: 'admin',
+      }),
+    );
+    const cached = readOfflineCachedUser(mockStorage);
+    assert.equal(cached?.role, 'learner');
+
+    // Simulate >1h offline: getSession() tries refresh and returns AuthRetryableFetchError
+    const expiredOfflineAdapter = createSupabaseAuthAdapter({
+      auth: {
+        async getSession() {
+          return {
+            data: { session: null },
+            error: { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' },
+          };
+        },
+        async getUser() {
+          throw new Error('Should not call getUser when getSession returned null');
+        },
+        async signOut() {
+          return { error: null };
+        },
+      },
+    } as unknown as import('@supabase/supabase-js').SupabaseClient);
+    const kept = await expiredOfflineAdapter.getCurrentUser();
+    assert.equal(kept?.id, 'ext-offline-1');
+    assert.equal(kept?.displayName, 'Ananya');
+    assert.equal(kept?.role, 'learner');
+
+    // Real revoked refresh token (400 Invalid Refresh Token) -> MUST clear cache & return null
+    const revokedRefreshAdapter = createSupabaseAuthAdapter({
+      auth: {
+        async getSession() {
+          return {
+            data: { session: null },
+            error: { name: 'AuthApiError', status: 400, message: 'Invalid Refresh Token' },
+          };
+        },
+        async getUser() {
+          return { data: { user: null }, error: null };
+        },
+      },
+    } as unknown as import('@supabase/supabase-js').SupabaseClient);
+    assert.equal(await revokedRefreshAdapter.getCurrentUser(), null);
+    assert.equal(readOfflineCachedUser(mockStorage), null);
+
+    // No stored session (storage cleared / signed out) -> MUST clear cache & return null
+    writeOfflineCachedUser(
+      { id: 'ext-offline-2', email: 'b@example.com', displayName: 'Bala', emailVerified: true, role: 'learner' },
+      mockStorage,
+    );
+    const emptySessionAdapter = createSupabaseAuthAdapter({
+      auth: {
+        async getSession() {
+          return { data: { session: null }, error: null };
+        },
+        async getUser() {
+          return { data: { user: null }, error: null };
+        },
+      },
+    } as unknown as import('@supabase/supabase-js').SupabaseClient);
+    assert.equal(await emptySessionAdapter.getCurrentUser(), null);
+    assert.equal(readOfflineCachedUser(mockStorage), null);
+
+    // Explicit signOut clears cached profile even if remote signOut throws offline
+    writeOfflineCachedUser(
+      { id: 'ext-offline-3', email: 'c@example.com', displayName: 'Charu', emailVerified: true, role: 'learner' },
+      mockStorage,
+    );
+    const offlineSignOutAdapter = createSupabaseAuthAdapter({
+      auth: {
+        async getSession() {
+          return { data: { session: null }, error: null };
+        },
+        async getUser() {
+          return { data: { user: null }, error: null };
+        },
+        async signOut() {
+          throw new TypeError('Failed to fetch');
+        },
+      },
+    } as unknown as import('@supabase/supabase-js').SupabaseClient);
+    await assert.rejects(() => offlineSignOutAdapter.signOut());
+    assert.equal(readOfflineCachedUser(mockStorage), null);
+  } finally {
+    if (prevStorage) {
+      Object.defineProperty(globalThis, 'localStorage', prevStorage);
+    } else {
+      delete (globalThis as Record<string, unknown>).localStorage;
+    }
+  }
   groups++;
 }
 

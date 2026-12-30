@@ -163,7 +163,7 @@ export function App() {
   selectedModuleIdRef.current = selectedModuleId;
   const [authMode, setAuthMode] = useState<AuthMode>('login');
   const [authResolved, setAuthResolved] = useState(false);
-  const [redirectNotice, setRedirectNotice] = useState<string | null>(null);
+  const [showAuthRedirectNotice, setShowAuthRedirectNotice] = useState(false);
   const [guestMode, setGuestMode] = useState<boolean>(() => readGuestModeFlag());
   const replaceNextHashRef = useRef(true);
   const hashInitDoneRef = useRef(false);
@@ -265,6 +265,11 @@ export function App() {
 
     const unsub = authClient.onAuthChange((user, event) => {
       if (!mounted) return;
+      // Let getCurrentUser() be authoritative for initial session restoration so an
+      // offline expired-token INITIAL_SESSION(null) never kicks a learner out.
+      if (event === 'INITIAL_SESSION' && !user) {
+        return;
+      }
       setCurrentUser(user);
       if (user) {
         setGuestMode(false);
@@ -291,11 +296,7 @@ export function App() {
       if (!parsed) return;
       const hasAccessNow = Boolean(currentUser || guestMode || readGuestModeFlag());
       if ((parsed.view === 'dashboard' || parsed.view === 'explore') && !hasAccessNow) {
-        setRedirectNotice(
-          language === 'ta'
-            ? 'பாடங்களைத் திறக்க உள்நுழையவும் அல்லது “உள்நுழையாமல் தொடரவும்” என்பதைத் தேர்ந்தெடுக்கவும்.'
-            : 'Please sign in to access your dashboard and lessons, or continue without signing in.',
-        );
+        setShowAuthRedirectNotice(true);
         replaceNextHashRef.current = true;
         setAuthMode('login');
         setActiveView('auth');
@@ -319,7 +320,7 @@ export function App() {
       ) {
         return;
       }
-      setRedirectNotice(null);
+      setShowAuthRedirectNotice(false);
       setActiveView(parsed.view);
       if (parsed.authMode) setAuthMode(parsed.authMode);
       if (parsed.view === 'explore' && parsed.moduleId) {
@@ -358,18 +359,14 @@ export function App() {
   useEffect(() => {
     if (!authResolved) return;
     if (!currentUser && !guestMode && (activeView === 'dashboard' || activeView === 'explore')) {
-      setRedirectNotice(
-        language === 'ta'
-          ? 'பாடங்களைத் திறக்க உள்நுழையவும் அல்லது “உள்நுழையாமல் தொடரவும்” என்பதைத் தேர்ந்தெடுக்கவும்.'
-          : 'Please sign in to access your dashboard and lessons, or continue without signing in.',
-      );
+      setShowAuthRedirectNotice(true);
       replaceNextHashRef.current = true;
       setAuthMode('login');
       setActiveView('auth');
       setSelectedModuleId(null);
       setInitialItemId(null);
     }
-  }, [authResolved, currentUser, guestMode, activeView, language]);
+  }, [authResolved, currentUser, guestMode, activeView]);
 
   // Swap isolated local progress namespace cleanly whenever user identity changes
   useEffect(() => {
@@ -430,11 +427,7 @@ export function App() {
 
   const handleNavigateView = (view: AppRouteView) => {
     if (!hasAppAccess && (view === 'dashboard' || view === 'explore')) {
-      setRedirectNotice(
-        language === 'ta'
-          ? 'பாடங்களைத் திறக்க உள்நுழையவும் அல்லது “உள்நுழையாமல் தொடரவும்” என்பதைத் தேர்ந்தெடுக்கவும்.'
-          : 'Please sign in to access your dashboard and lessons, or continue without signing in.',
-      );
+      setShowAuthRedirectNotice(true);
       setAuthMode('login');
       setActiveView('auth');
       setSelectedModuleId(null);
@@ -442,7 +435,7 @@ export function App() {
       setInitialWorkspaceView('explore');
       return;
     }
-    setRedirectNotice(null);
+    setShowAuthRedirectNotice(false);
     setActiveView(view);
     setSelectedModuleId(null);
     setInitialItemId(null);
@@ -452,7 +445,7 @@ export function App() {
   const handleContinueWithoutSignIn = () => {
     setGuestMode(true);
     writeGuestModeFlag(true);
-    setRedirectNotice(null);
+    setShowAuthRedirectNotice(false);
     setSelectedModuleId(null);
     setInitialItemId(null);
     setInitialWorkspaceView('explore');
@@ -462,7 +455,7 @@ export function App() {
   };
 
   const handleOpenAuth = (mode: AuthMode) => {
-    setRedirectNotice(null);
+    setShowAuthRedirectNotice(false);
     setAuthMode(mode);
     setSelectedModuleId(null);
     setInitialItemId(null);
@@ -509,7 +502,7 @@ export function App() {
       setProgress(loadLocalProgress(null));
       setSyncStatus('local-guest');
       setAuthMode('login');
-      setRedirectNotice(null);
+      setShowAuthRedirectNotice(false);
       setActiveView('home');
     }
   };
@@ -524,6 +517,11 @@ export function App() {
   };
 
   const ui = UI_STRINGS[language];
+  const redirectNotice = showAuthRedirectNotice
+    ? language === 'ta'
+      ? 'பாடங்களைத் திறக்க உள்நுழையவும் அல்லது “உள்நுழையாமல் தொடரவும்” என்பதைத் தேர்ந்தெடுக்கவும்.'
+      : 'Please sign in to access your dashboard and lessons, or continue without signing in.'
+    : null;
   const currentPrefs = { language, theme: contrast, fontScale, audioSpeed };
 
   return (
@@ -582,7 +580,7 @@ export function App() {
               onOpenDashboard={() => {
                 setGuestMode(false);
                 writeGuestModeFlag(false);
-                setRedirectNotice(null);
+                setShowAuthRedirectNotice(false);
                 setActiveView('dashboard');
               }}
               onSignOut={handleSignOut}
