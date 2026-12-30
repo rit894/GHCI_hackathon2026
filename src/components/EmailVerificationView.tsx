@@ -5,6 +5,7 @@ import {
   buildAuthCallbackBaseUrl,
   type EmailVerificationStatus,
   mapAuthErrorToMessage,
+  RESEND_COOLDOWN_SECONDS,
   validateEmail,
 } from '../lib/authService.ts';
 import type { LanguageCode } from '../types/lesson.ts';
@@ -32,8 +33,18 @@ export function EmailVerificationView({
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const [resendEmail, setResendEmail] = useState(currentUser?.email ?? '');
   const [busy, setBusy] = useState(false);
+  const submitInFlightRef = useRef(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [resendError, setResendError] = useState<string | null>(null);
   const [resendSuccess, setResendSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds > 0]);
 
   // Only show verified confirmation when verification genuinely succeeded or
   // the current live session is already email-verified.
@@ -66,6 +77,7 @@ export function EmailVerificationView({
 
   const handleResend = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitInFlightRef.current || busy || cooldownSeconds > 0) return;
     setResendError(null);
     setResendSuccess(null);
 
@@ -82,6 +94,7 @@ export function EmailVerificationView({
       );
       return;
     }
+    submitInFlightRef.current = true;
     setBusy(true);
     try {
       const redirectUrl = buildAuthCallbackBaseUrl(
@@ -93,15 +106,25 @@ export function EmailVerificationView({
         redirectUrl
       );
       if (!res.ok) {
-        setResendError(mapAuthErrorToMessage(res.error ?? '', language));
+        setResendError(
+          mapAuthErrorToMessage(
+            res.error ?? '',
+            language,
+            res.errorCode,
+            res.errorStatus
+          )
+        );
+        if (res.isRateLimited) setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
       } else {
+        setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
         setResendSuccess(
           ta
-            ? 'புதிய சரிபார்ப்பு இணைப்பு உங்கள் மின்னஞ்சலுக்கு அனுப்பப்பட்டுள்ளது. தயவுசெய்து உங்கள் இன்பாக்ஸ் மற்றும் ஸ்பேம் கோப்புறையைச் சரிபார்க்கவும்.'
-            : 'If this email is waiting for verification, a new confirmation link has been sent. Please check your inbox and spam folder.'
+            ? 'புதிய உறுதிப்படுத்தல் மின்னஞ்சல் கோரப்பட்டுள்ளது. இந்த மின்னஞ்சல் சரிபார்ப்புக்காகக் காத்திருந்தால், உங்கள் இன்பாக்ஸ் மற்றும் ஸ்பேம் கோப்புறையைச் சரிபார்க்கவும்.'
+            : 'If this email is waiting for verification, a new confirmation email has been requested. Please check your inbox and spam folder.'
         );
       }
     } finally {
+      submitInFlightRef.current = false;
       setBusy(false);
     }
   };
@@ -269,17 +292,28 @@ export function EmailVerificationView({
                 id="btn-verify-resend"
                 type="submit"
                 className="btn"
-                disabled={busy}
+                disabled={busy || cooldownSeconds > 0}
               >
                 {busy
                   ? ta
                     ? 'அனுப்புகிறது…'
                     : 'Sending…'
-                  : ta
-                    ? 'சரிபார்ப்பு இணைப்பை மீண்டும் அனுப்பு'
-                    : 'Resend Confirmation Email'}
+                  : cooldownSeconds > 0
+                    ? ta
+                      ? `${cooldownSeconds} வினாடிகளில் மீண்டும் அனுப்பலாம்`
+                      : `Resend available in ${cooldownSeconds}s`
+                    : ta
+                      ? 'சரிபார்ப்பு இணைப்பை மீண்டும் அனுப்பு'
+                      : 'Resend Confirmation Email'}
               </button>
             </div>
+            {cooldownSeconds > 0 && (
+              <p id="verify-cooldown-status" className="field-hint" role="status">
+                {ta
+                  ? `மற்றொரு உறுதிப்படுத்தல் மின்னஞ்சலைக் கோரும் முன் ${cooldownSeconds} வினாடிகள் காத்திருக்கவும்.`
+                  : `Please wait ${cooldownSeconds} seconds before requesting another confirmation email.`}
+              </p>
+            )}
           </form>
         )}
       </div>

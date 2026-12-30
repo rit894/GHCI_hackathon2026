@@ -7,6 +7,7 @@ import {
   detectPasswordRecoveryInUrl,
   inspectAuthCallbackInUrl,
   isOfflineOrNetworkError,
+  isRateLimitAuthError,
   mapAuthErrorToMessage,
   OFFLINE_CACHED_USER_KEY,
   performSignUp,
@@ -589,6 +590,156 @@ let groups = 0;
     (capturedResendArgs?.options as Record<string, unknown>)?.emailRedirectTo,
     'https://rit894.github.io/GHCI_hackathon2026/'
   );
+  groups++;
+}
+
+// 10. Distinct Supabase Auth error classification, SMTP failures, and obfuscated duplicate signup
+{
+  // over_email_send_rate_limit vs over_request_rate_limit (EN + TA)
+  const emailLimitEn = mapAuthErrorToMessage(
+    'email rate limit exceeded',
+    'en',
+    'over_email_send_rate_limit',
+    429
+  );
+  assert.ok(emailLimitEn.toLowerCase().includes('email-sending limit'));
+  assert.ok(emailLimitEn.toLowerCase().includes('no confirmation email was sent'));
+  const emailLimitTa = mapAuthErrorToMessage(
+    'email rate limit exceeded',
+    'ta',
+    'over_email_send_rate_limit',
+    429
+  );
+  assert.ok(emailLimitTa.includes('மின்னஞ்சல் அனுப்பும் வரம்பு'));
+  assert.equal(isRateLimitAuthError('over_email_send_rate_limit', 429), true);
+
+  const reqLimitEn = mapAuthErrorToMessage(
+    'Request rate limit reached',
+    'en',
+    'over_request_rate_limit',
+    429
+  );
+  assert.ok(reqLimitEn.toLowerCase().includes('too many requests'));
+  assert.ok(!reqLimitEn.toLowerCase().includes('email-sending limit'));
+  assert.equal(isRateLimitAuthError('over_request_rate_limit', 429), true);
+
+  // email_address_not_authorized (external recipient blocked by default SMTP)
+  const notAuthEn = mapAuthErrorToMessage(
+    'Email address "ext@gmail.com" cannot be used as it is not authorized',
+    'en',
+    'email_address_not_authorized',
+    400
+  );
+  assert.ok(notAuthEn.toLowerCase().includes('external email address'));
+  assert.ok(notAuthEn.toLowerCase().includes('custom smtp'));
+  const notAuthTa = mapAuthErrorToMessage('', 'ta', 'email_address_not_authorized', 400);
+  assert.ok(notAuthTa.includes('SMTP'));
+
+  // SMTP / 5xx delivery failure
+  const smtpFailEn = mapAuthErrorToMessage(
+    'Error sending confirmation email',
+    'en',
+    'unexpected_failure',
+    500
+  );
+  assert.ok(smtpFailEn.toLowerCase().includes('no email was sent'));
+  assert.ok(mapAuthErrorToMessage('Error sending confirmation email', 'ta', null, 500).includes('மின்னஞ்சல் அனுப்பப்படவில்லை'));
+
+  // invalid_credentials & email_exists
+  assert.equal(
+    mapAuthErrorToMessage('Invalid login credentials', 'en', 'invalid_credentials', 400),
+    'Incorrect email or password.'
+  );
+  assert.ok(
+    mapAuthErrorToMessage('User already registered', 'en', 'user_already_exists', 422)
+      .toLowerCase()
+      .includes('already exists')
+  );
+
+  // Adapter forwards error.code, error.status & isRateLimited cleanly and detects obfuscated duplicate signup
+  const errAdapter = createSupabaseAuthAdapter({
+    auth: {
+      async getSession() {
+        return { data: { session: null }, error: null };
+      },
+      async getUser() {
+        return { data: { user: null }, error: null };
+      },
+      async signUp() {
+        return {
+          data: { user: null, session: null },
+          error: {
+            message: 'email rate limit exceeded',
+            code: 'over_email_send_rate_limit',
+            status: 429,
+          },
+        };
+      },
+      async resend() {
+        return {
+          error: {
+            message: 'Email address not authorized',
+            code: 'email_address_not_authorized',
+            status: 400,
+          },
+        };
+      },
+    },
+  } as unknown as import('@supabase/supabase-js').SupabaseClient);
+
+  const failedSignup = await performSignUp(
+    errAdapter,
+    {
+      email: 'u1@example.com',
+      password: 'strongpassword',
+      confirmPassword: 'strongpassword',
+      displayName: 'U1',
+    },
+    'en'
+  );
+  assert.equal(failedSignup.ok, false);
+  assert.equal(failedSignup.errorCode, 'over_email_send_rate_limit');
+  assert.equal(failedSignup.errorStatus, 429);
+  assert.equal(failedSignup.isRateLimited, true);
+  assert.ok(failedSignup.error?.includes('no confirmation email was sent'));
+
+  const failedResend = await errAdapter.resendConfirmationEmail?.(
+    'ext@gmail.com',
+    'https://rit894.github.io/GHCI_hackathon2026/'
+  );
+  assert.equal(failedResend?.ok, false);
+  assert.equal(failedResend?.errorCode, 'email_address_not_authorized');
+  assert.equal(failedResend?.isRateLimited, false);
+
+  // Obfuscated duplicate signup (identities: []) sets emailDeliveryObfuscated=true & needsEmailVerification=false
+  const obfAdapter = createSupabaseAuthAdapter({
+    auth: {
+      async getSession() {
+        return { data: { session: null }, error: null };
+      },
+      async getUser() {
+        return { data: { user: null }, error: null };
+      },
+      async signUp() {
+        return {
+          data: {
+            user: {
+              id: 'obf-1',
+              email: 'existing@example.com',
+              identities: [],
+              user_metadata: {},
+            },
+            session: null,
+          },
+          error: null,
+        };
+      },
+    },
+  } as unknown as import('@supabase/supabase-js').SupabaseClient);
+  const obfRes = await obfAdapter.signUp('existing@example.com', 'strongpassword', 'X');
+  assert.equal(obfRes.ok, true);
+  assert.equal(obfRes.emailDeliveryObfuscated, true);
+  assert.equal(obfRes.needsEmailVerification, false);
   groups++;
 }
 

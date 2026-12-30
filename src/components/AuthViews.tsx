@@ -6,6 +6,7 @@ import {
   type EmailVerificationStatus,
   mapAuthErrorToMessage,
   performSignUp,
+  RESEND_COOLDOWN_SECONDS,
   validateDisplayName,
   validateEmail,
   validatePassword,
@@ -58,6 +59,8 @@ export function AuthViews({
   const [displayName, setDisplayName] = useState(currentUser?.displayName ?? '');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const submitInFlightRef = useRef(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [formMessage, setFormMessage] = useState<string | null>(null);
 
@@ -66,6 +69,14 @@ export function AuthViews({
     setFormMessage(null);
     headingRef.current?.focus();
   }, [mode, currentUser?.id]);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds > 0]);
 
   useEffect(() => {
     if (currentUser) setDisplayName(currentUser.displayName);
@@ -302,6 +313,8 @@ export function AuthViews({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitInFlightRef.current || busy) return;
+    if ((mode === 'signup' || mode === 'forgot') && cooldownSeconds > 0) return;
     setFormError(null);
     setFormMessage(null);
 
@@ -320,20 +333,31 @@ export function AuthViews({
         );
         return;
       }
+      submitInFlightRef.current = true;
       setBusy(true);
       try {
         const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}#type=recovery`;
         const res = await authClient.sendPasswordReset(email.trim(), redirectTo);
         if (!res.ok) {
-          setFormError(mapAuthErrorToMessage(res.error ?? '', language));
+          setFormError(
+            mapAuthErrorToMessage(
+              res.error ?? '',
+              language,
+              res.errorCode,
+              res.errorStatus
+            )
+          );
+          if (res.isRateLimited) setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
         } else {
+          setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
           setFormMessage(
             ta
-              ? 'இந்த மின்னஞ்சலுக்கு கணக்கு இருந்தால், கடவுச்சொல் மீட்பு இணைப்பு அனுப்பப்பட்டுள்ளது.'
-              : 'If an account matches that email, a password reset link has been sent.'
+              ? 'இந்த மின்னஞ்சலுக்கு கணக்கு இருந்தால், கடவுச்சொல் மீட்பு இணைப்பு அனுப்பப்பட்டுள்ளது. இன்பாக்ஸ் மற்றும் ஸ்பேம் கோப்புறையைச் சரிபார்க்கவும்.'
+              : 'If an account matches that email, a password reset link has been requested. Please check your inbox and spam folder.'
           );
         }
       } finally {
+        submitInFlightRef.current = false;
         setBusy(false);
       }
       return;
@@ -359,11 +383,19 @@ export function AuthViews({
         );
         return;
       }
+      submitInFlightRef.current = true;
       setBusy(true);
       try {
         const res = await authClient.updatePassword(password);
         if (!res.ok) {
-          setFormError(mapAuthErrorToMessage(res.error ?? '', language));
+          setFormError(
+            mapAuthErrorToMessage(
+              res.error ?? '',
+              language,
+              res.errorCode,
+              res.errorStatus
+            )
+          );
         } else {
           setPassword('');
           setConfirmPassword('');
@@ -374,6 +406,7 @@ export function AuthViews({
           );
         }
       } finally {
+        submitInFlightRef.current = false;
         setBusy(false);
       }
       return;
@@ -402,6 +435,7 @@ export function AuthViews({
         );
         return;
       }
+      submitInFlightRef.current = true;
       setBusy(true);
       try {
         const emailRedirectTo = buildAuthCallbackBaseUrl(
@@ -415,13 +449,23 @@ export function AuthViews({
         );
         if (!res.ok) {
           setFormError(res.error ?? '');
+          if (res.isRateLimited) setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
+        } else if (res.emailDeliveryObfuscated) {
+          setPassword('');
+          setConfirmPassword('');
+          setFormError(
+            ta
+              ? 'இந்த மின்னஞ்சலில் ஏற்கனவே கணக்கு இருக்கலாம். புதிய உறுதிப்படுத்தல் மின்னஞ்சல் அனுப்பப்படவில்லை; உள்நுழைய முயலவும்.'
+              : 'An account with this email may already exist, so no new confirmation email was sent. Please try signing in instead.'
+          );
         } else if (res.needsEmailVerification) {
           setPassword('');
           setConfirmPassword('');
+          setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
           setFormMessage(
             ta
-              ? 'கணக்கு உருவாக்கப்பட்டது! உள்நுழையும் முன் உங்கள் மின்னஞ்சலில் உள்ள சரிபார்ப்பு இணைப்பைக் கிளிக் செய்யவும்.'
-              : 'Account created! Please open the verification link sent to your email before logging in.'
+              ? 'பதிவு கோரிக்கை பெறப்பட்டது. உள்நுழையும் முன் உங்கள் இன்பாக்ஸ் மற்றும் ஸ்பேம் கோப்புறையில் உறுதிப்படுத்தல் மின்னஞ்சல் வந்ததா எனப் பார்க்கவும். சில நிமிடங்களில் வரவில்லை என்றால் அமைப்பாளரைத் தொடர்பு கொள்ளவும் அல்லது விருந்தினர் நிலையில் தொடரவும்.'
+              : 'Registration submitted. Please check your inbox and spam folder for a confirmation email before logging in. If it does not arrive within a few minutes, ask the organizer to verify mail delivery or continue without signing in.'
           );
         } else {
           setPassword('');
@@ -429,6 +473,7 @@ export function AuthViews({
           onOpenDashboard();
         }
       } finally {
+        submitInFlightRef.current = false;
         setBusy(false);
       }
       return;
@@ -453,16 +498,25 @@ export function AuthViews({
       );
       return;
     }
+    submitInFlightRef.current = true;
     setBusy(true);
     try {
       const res = await authClient.signIn(email.trim(), password);
       if (!res.ok) {
-        setFormError(mapAuthErrorToMessage(res.error ?? '', language));
+        setFormError(
+          mapAuthErrorToMessage(
+            res.error ?? '',
+            language,
+            res.errorCode,
+            res.errorStatus
+          )
+        );
       } else {
         setPassword('');
         onOpenDashboard();
       }
     } finally {
+      submitInFlightRef.current = false;
       setBusy(false);
     }
   };
@@ -652,27 +706,31 @@ export function AuthViews({
               id="btn-auth-submit"
               type="submit"
               className="btn btn-primary"
-              disabled={busy}
+              disabled={busy || ((mode === 'signup' || mode === 'forgot') && cooldownSeconds > 0)}
             >
               {busy
                 ? ta
                   ? 'காத்திருக்கவும்…'
                   : 'Please wait…'
-                : mode === 'signup'
+                : (mode === 'signup' || mode === 'forgot') && cooldownSeconds > 0
                   ? ta
-                    ? 'கற்பவர் கணக்கை உருவாக்கு'
-                    : 'Create Learner Account'
-                  : mode === 'forgot'
+                    ? `${cooldownSeconds} வினாடிகள் காத்திருக்கவும்`
+                    : `Wait ${cooldownSeconds}s to retry`
+                  : mode === 'signup'
                     ? ta
-                      ? 'மீட்பு இணைப்பை அனுப்பு'
-                      : 'Send Reset Link'
-                    : mode === 'reset'
+                      ? 'கற்பவர் கணக்கை உருவாக்கு'
+                      : 'Create Learner Account'
+                    : mode === 'forgot'
                       ? ta
-                        ? 'கடவுச்சொல்லைப் புதுப்பி'
-                        : 'Update Password'
-                      : ta
-                        ? 'உள்நுழை'
-                        : 'Log In'}
+                        ? 'மீட்பு இணைப்பை அனுப்பு'
+                        : 'Send Reset Link'
+                      : mode === 'reset'
+                        ? ta
+                          ? 'கடவுச்சொல்லைப் புதுப்பி'
+                          : 'Update Password'
+                        : ta
+                          ? 'உள்நுழை'
+                          : 'Log In'}
             </button>
 
             {(mode === 'login' || mode === 'signup') && (
@@ -695,6 +753,14 @@ export function AuthViews({
             </button>
           </div>
         </form>
+
+        {(mode === 'signup' || mode === 'forgot') && cooldownSeconds > 0 && (
+          <p id="auth-cooldown-status" className="field-hint" role="status">
+            {ta
+              ? `மற்றொரு மின்னஞ்சலைக் கோரும் முன் ${cooldownSeconds} வினாடிகள் காத்திருக்கவும்.`
+              : `Please wait ${cooldownSeconds} seconds before requesting another email.`}
+          </p>
+        )}
 
         <div className="auth-footer-links">
           {mode === 'login' && (

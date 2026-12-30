@@ -15,9 +15,47 @@ export interface AuthUserProfile {
 export interface AuthActionResult {
   ok: boolean;
   error?: string;
+  errorCode?: string | null;
+  errorStatus?: number | null;
+  isRateLimited?: boolean;
+  emailDeliveryObfuscated?: boolean;
   message?: string;
   needsEmailVerification?: boolean;
   user?: AuthUserProfile | null;
+}
+
+export const RESEND_COOLDOWN_SECONDS = 60;
+
+export function extractAuthErrorMeta(error: unknown): {
+  message: string;
+  code: string | null;
+  status: number | null;
+} {
+  if (!error || typeof error !== 'object') {
+    return { message: typeof error === 'string' ? error : '', code: null, status: null };
+  }
+  const err = error as { message?: unknown; code?: unknown; status?: unknown };
+  return {
+    message: typeof err.message === 'string' ? err.message : '',
+    code: typeof err.code === 'string' ? err.code : null,
+    status: typeof err.status === 'number' ? err.status : null,
+  };
+}
+
+export function isRateLimitAuthError(
+  errorCode?: string | null,
+  errorStatus?: number | null,
+  rawMessage = ''
+): boolean {
+  const code = (errorCode ?? '').toLowerCase();
+  const msg = rawMessage.toLowerCase();
+  return (
+    errorStatus === 429 ||
+    code === 'over_email_send_rate_limit' ||
+    code === 'over_request_rate_limit' ||
+    msg.includes('rate limit') ||
+    msg.includes('too many')
+  );
 }
 
 export interface AuthProviderClient {
@@ -84,29 +122,91 @@ export function validateDisplayName(name: string, lang: LanguageCode): string | 
   return null;
 }
 
-export function mapAuthErrorToMessage(rawMessage: string, lang: LanguageCode): string {
+export function mapAuthErrorToMessage(
+  rawMessage: string,
+  lang: LanguageCode,
+  errorCode?: string | null,
+  errorStatus?: number | null
+): string {
+  const code = (errorCode ?? '').toLowerCase();
   const lower = rawMessage.toLowerCase();
-  if (lower.includes('invalid login credentials') || lower.includes('invalid_credentials')) {
+
+  if (
+    code === 'invalid_credentials' ||
+    lower.includes('invalid login credentials') ||
+    lower.includes('invalid_credentials')
+  ) {
     return lang === 'ta'
       ? 'மின்னஞ்சல் அல்லது கடவுச்சொல் தவறானது.'
       : 'Incorrect email or password.';
   }
-  if (lower.includes('email not confirmed')) {
+  if (
+    code === 'email_not_confirmed' ||
+    lower.includes('email not confirmed')
+  ) {
     return lang === 'ta'
       ? 'உள்நுழையும் முன் உங்கள் மின்னஞ்சலைச் சரிபார்க்கவும்.'
       : 'Please verify your email address before logging in.';
   }
-  if (lower.includes('already registered') || lower.includes('already exists')) {
+  if (
+    code === 'email_exists' ||
+    code === 'user_already_exists' ||
+    lower.includes('already registered') ||
+    lower.includes('already exists')
+  ) {
     return lang === 'ta'
       ? 'இந்த மின்னஞ்சலில் ஏற்கனவே கணக்கு உள்ளது. உள்நுழையவும்.'
       : 'An account with this email already exists. Please log in instead.';
   }
-  if (lower.includes('rate limit') || lower.includes('too many')) {
+  if (
+    code === 'email_address_not_authorized' ||
+    lower.includes('email address not authorized') ||
+    lower.includes('not authorized')
+  ) {
     return lang === 'ta'
-      ? 'பல முயற்சிகள் செய்யப்பட்டன. சிறிது நேரம் கழித்து முயலவும்.'
-      : 'Too many attempts. Please wait a moment and try again.';
+      ? 'இந்த வெளிப்புற மின்னஞ்சல் முகவரிக்கு உறுதிப்படுத்தல் மின்னஞ்சல் அனுப்ப அனுமதி இல்லை. அமைப்பாளர் தனிப்பயன் SMTP அமைப்பை இயக்க வேண்டும். நீங்கள் விருந்தினர் நிலையில் தொடர்ந்து கற்கலாம்.'
+      : 'Confirmation emails cannot currently be sent to this external email address because the mail server is restricted. Ask the project organizer to configure custom SMTP, or continue without signing in.';
   }
-  if (lower.includes('otp_expired') || lower.includes('expired')) {
+  if (
+    code === 'over_email_send_rate_limit' ||
+    lower.includes('email rate limit')
+  ) {
+    return lang === 'ta'
+      ? 'மின்னஞ்சல் அனுப்பும் வரம்பு தற்காலிகமாக எட்டப்பட்டுள்ளது. உறுதிப்படுத்தல் மின்னஞ்சல் அனுப்பப்படவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலவும் அல்லது விருந்தினர் நிலையில் தொடர்ந்து கற்கலாம்.'
+      : 'The project email-sending limit has been reached, so no confirmation email was sent. Please wait before trying again or continue without signing in.';
+  }
+  if (
+    code === 'over_request_rate_limit' ||
+    errorStatus === 429 ||
+    lower.includes('rate limit') ||
+    lower.includes('too many')
+  ) {
+    return lang === 'ta'
+      ? 'மிக அதிக கோரிக்கைகள் அனுப்பப்பட்டுள்ளன. தயவுசெய்து ஒரு நிமிடம் காத்திருந்து மீண்டும் முயலவும்.'
+      : 'Too many requests were sent in a short time. Please wait a minute before trying again.';
+  }
+  if (
+    code === 'signup_disabled' ||
+    code === 'email_provider_disabled' ||
+    lower.includes('signups not allowed')
+  ) {
+    return lang === 'ta'
+      ? 'புதிய கணக்குப் பதிவு தற்காலிகமாக நிறுத்தப்பட்டுள்ளது. விருந்தினர் நிலையில் தொடர்ந்து கற்கலாம்.'
+      : 'New account registration is currently disabled. You can continue without signing in.';
+  }
+  if (
+    code === 'weak_password' ||
+    lower.includes('password should be at least')
+  ) {
+    return lang === 'ta'
+      ? 'கடவுச்சொல் வலுவாக இல்லை. குறைந்தது 8 எழுத்துகளைப் பயன்படுத்தவும்.'
+      : 'Password is too weak. Please use at least 8 characters.';
+  }
+  if (
+    code === 'otp_expired' ||
+    lower.includes('otp_expired') ||
+    lower.includes('expired')
+  ) {
     return lang === 'ta'
       ? 'இந்தச் சரிபார்ப்பு இணைப்பு காலாவதியாகிவிட்டது. புதிய இணைப்பைக் கோரவும்.'
       : 'This verification link has expired. Please request a new confirmation email.';
@@ -115,6 +215,18 @@ export function mapAuthErrorToMessage(rawMessage: string, lang: LanguageCode): s
     return lang === 'ta'
       ? 'இந்த மின்னஞ்சல் ஏற்கனவே சரிபார்க்கப்பட்டுள்ளது. நீங்கள் உள்நுழையலாம்.'
       : 'This email address is already verified. You can sign in directly.';
+  }
+  if (
+    code === 'unexpected_failure' ||
+    code === 'email_send_failed' ||
+    lower.includes('error sending confirmation') ||
+    lower.includes('error sending email') ||
+    lower.includes('smtp') ||
+    (errorStatus !== null && errorStatus !== undefined && errorStatus >= 500)
+  ) {
+    return lang === 'ta'
+      ? 'உறுதிப்படுத்தல் மின்னஞ்சலை இப்போது அனுப்ப முடியவில்லை. மின்னஞ்சல் அனுப்பப்படவில்லை; சிறிது நேரம் கழித்து முயலவும் அல்லது விருந்தினர் நிலையில் தொடர்ந்து கற்கலாம்.'
+      : 'The mail server could not deliver the confirmation email right now, so no email was sent. Please try again later or continue without signing in.';
   }
   if (lower.includes('failed to fetch') || lower.includes('network')) {
     return lang === 'ta'
@@ -163,8 +275,19 @@ export async function performSignUp(
     input.displayName.trim(),
     input.emailRedirectTo
   );
-  if (!res.ok && res.error) {
-    return { ...res, error: mapAuthErrorToMessage(res.error, lang) };
+  if (!res.ok) {
+    return {
+      ...res,
+      error: mapAuthErrorToMessage(
+        res.error ?? '',
+        lang,
+        res.errorCode,
+        res.errorStatus
+      ),
+      isRateLimited:
+        res.isRateLimited ??
+        isRateLimitAuthError(res.errorCode, res.errorStatus, res.error ?? ''),
+    };
   }
   return res;
 }
@@ -511,13 +634,30 @@ export function createSupabaseAuthAdapter(
         password,
         options,
       });
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        const meta = extractAuthErrorMeta(error);
+        return {
+          ok: false,
+          error: meta.message,
+          errorCode: meta.code,
+          errorStatus: meta.status,
+          isRateLimited: isRateLimitAuthError(meta.code, meta.status, meta.message),
+        };
+      }
       const mapped = mapUser(data.user);
-      const needsVerification = Boolean(data.user && !data.session);
+      // When confirmations are ON and an already-confirmed email signs up,
+      // Supabase returns a user with identities: [] and sends NO confirmation email.
+      const obfuscated = Boolean(
+        data.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+      );
+      const needsVerification = Boolean(data.user && !data.session && !obfuscated);
       return {
         ok: true,
         user: mapped,
         needsEmailVerification: needsVerification,
+        emailDeliveryObfuscated: obfuscated,
       };
     },
     async resendConfirmationEmail(email, emailRedirectTo) {
@@ -526,12 +666,30 @@ export function createSupabaseAuthAdapter(
         email,
         options: { emailRedirectTo },
       });
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        const meta = extractAuthErrorMeta(error);
+        return {
+          ok: false,
+          error: meta.message,
+          errorCode: meta.code,
+          errorStatus: meta.status,
+          isRateLimited: isRateLimitAuthError(meta.code, meta.status, meta.message),
+        };
+      }
       return { ok: true };
     },
     async signIn(email, password) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        const meta = extractAuthErrorMeta(error);
+        return {
+          ok: false,
+          error: meta.message,
+          errorCode: meta.code,
+          errorStatus: meta.status,
+          isRateLimited: isRateLimitAuthError(meta.code, meta.status, meta.message),
+        };
+      }
       const mapped = mapUser(data.user);
       if (mapped) writeOfflineCachedUser(mapped);
       return { ok: true, user: mapped };
@@ -545,12 +703,30 @@ export function createSupabaseAuthAdapter(
     },
     async sendPasswordReset(email, redirectTo) {
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        const meta = extractAuthErrorMeta(error);
+        return {
+          ok: false,
+          error: meta.message,
+          errorCode: meta.code,
+          errorStatus: meta.status,
+          isRateLimited: isRateLimitAuthError(meta.code, meta.status, meta.message),
+        };
+      }
       return { ok: true };
     },
     async updatePassword(newPassword) {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) return { ok: false, error: error.message };
+      if (error) {
+        const meta = extractAuthErrorMeta(error);
+        return {
+          ok: false,
+          error: meta.message,
+          errorCode: meta.code,
+          errorStatus: meta.status,
+          isRateLimited: isRateLimitAuthError(meta.code, meta.status, meta.message),
+        };
+      }
       return { ok: true };
     },
     async updateDisplayName(userId, displayName) {
@@ -558,12 +734,18 @@ export function createSupabaseAuthAdapter(
       const { error: authErr } = await supabase.auth.updateUser({
         data: { display_name: clean },
       });
-      if (authErr) return { ok: false, error: authErr.message };
+      if (authErr) {
+        const meta = extractAuthErrorMeta(authErr);
+        return { ok: false, error: meta.message, errorCode: meta.code, errorStatus: meta.status };
+      }
       const { error: profErr } = await supabase
         .from('profiles')
         .update({ display_name: clean })
         .eq('id', userId);
-      if (profErr) return { ok: false, error: profErr.message };
+      if (profErr) {
+        const meta = extractAuthErrorMeta(profErr);
+        return { ok: false, error: meta.message, errorCode: meta.code, errorStatus: meta.status };
+      }
       const cached = readOfflineCachedUser();
       if (cached && cached.id === userId) {
         writeOfflineCachedUser({ ...cached, displayName: clean });
