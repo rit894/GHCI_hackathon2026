@@ -1,0 +1,105 @@
+name: Deploy Diagram Walkthrough to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run Python regression tests
+        run: pytest -q
+
+      - name: Run TypeScript & integrity checks
+        run: |
+          npm run test:hash
+          npm run test:phase4
+          npm run test:boundaries
+          npm run test:phase5
+          npm run test:auth
+
+      - name: Stage external 130 audio assets (outside Git)
+        env:
+          AUDIO_ARCHIVE_URL: ${{ secrets.AUDIO_ARCHIVE_URL }}
+          AUDIO_ARCHIVE_TOKEN: ${{ secrets.AUDIO_ARCHIVE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AUDIO_ARCHIVE_URL:-}" ]; then
+            echo "::error::AUDIO_ARCHIVE_URL secret is not configured. Upload a tar.gz containing lessons/audio/{en,ta}/... (130 MP3s) to external storage and set the AUDIO_ARCHIVE_URL secret."
+            exit 1
+          fi
+          mkdir -p lessons/audio
+          if [ -n "${AUDIO_ARCHIVE_TOKEN:-}" ]; then
+            curl -fsSL -H "Authorization: Bearer ${AUDIO_ARCHIVE_TOKEN}" "$AUDIO_ARCHIVE_URL" -o /tmp/audio_assets.tar.gz
+          else
+            curl -fsSL "$AUDIO_ARCHIVE_URL" -o /tmp/audio_assets.tar.gz
+          fi
+          tar -xzf /tmp/audio_assets.tar.gz -C lessons/audio
+          rm -f /tmp/audio_assets.tar.gz
+
+      - name: Verify all 130 audio assets by SHA-256
+        run: python scripts/verify_audio_assets.py --audio-root lessons/audio
+
+      - name: Build strict release for GitHub Pages
+        env:
+          VITE_BASE_PATH: /GHCI_hackathon2026/
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          AUDIO_ROOT: lessons/audio
+        run: npm run build:release
+
+      - name: Verify Phase 6 offline manifest and production gates
+        run: |
+          npm run test:phase6
+          npm run test:prod
+
+      - name: Verify strict Phase 3 handover export
+        run: python -m pipeline.run_phase3 --export-only --require-complete-assets --audio-root lessons/audio --export-dir /tmp/handover_check
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build-and-verify
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
