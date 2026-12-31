@@ -35,7 +35,7 @@ Do **not** commit `.mp3` binaries or put unapproved audio inside `public/clips/`
 
 ## Review Record & Caveats
 
-- **Audio provenance:** All 130 clips are **AI-generated text-to-speech (TTS)**, not human recordings.
+- **Audio provenance:** All 130 narration audio clips (65 EN + 65 TA) are AI-generated text-to-speech created with ElevenCreative by ElevenLabs (elevenlabs.io, Free tier — non-commercial use only; exact internal speech model ID not recorded). *(Not human recordings.)*
 - **Science/Maths & Tamil approval:** `Aruna P. (Teacher, Amrita Vidyalayam)`, signed `28 December 2026` via `r5.docx` (`93d0cfe` → aligned to `2664e19`), with coordinator confirmation on `30 December 2026` that Aruna P. reviewed the Tamil content as well (**Page 15 separate Tamil Reviewer signature box was left blank — no separate signature fabricated**).
 - **Retained external visual checks:**
   - `reflex_arc` (`R2`): Verify printed Fig. 6.2 junction for `l7` (`spinal_cord` vs. `relay_neuron`).
