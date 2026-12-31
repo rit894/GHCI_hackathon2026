@@ -100,6 +100,7 @@ Work runs sequentially across 9 phases (**proposed internal milestones** between
 ## Known Limitations & Future Scope
 
 **Current limitations & evaluator disclosures:**
+- **Audio provenance & attribution:** All 130 narration audio clips (65 EN + 65 TA) are AI-generated text-to-speech created with ElevenCreative by ElevenLabs (elevenlabs.io, Free tier — non-commercial use only; exact internal speech model ID not recorded). *(Note: audio files are staged outside Git on `main` via release `audio-assets-v1`, not stored on this branch.)*
 - **Not yet built:** Phase 3 teacher approvals & `130` recorded audio clips (`65` EN + `65` TA), student PWA (Phases 4–6), QA/learner evaluation (Phases 7–9), and optional P2 DBpedia lookup.
 - **Skipped physical-image test:** `test_math_extractor_recovers_real_fig_4_11c_points` (`@pytest.mark.local_scan`) is skipped on clean clones because raw NCERT scans (`data/raw_scans/`) remain local and gitignored (integrity checked via `image.sha256` when present locally).
 - **Structural validity ≠ scientific accuracy:** `valid=True` can still miss nodes/links (`gemini-3.8-flash` skipped `spinal_cord`), and self-reported Gemini confidence (e.g., `0.99` on `IoU = 0.0` boxes) cannot replace human review.
