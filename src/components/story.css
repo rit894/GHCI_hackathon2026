@@ -319,8 +319,8 @@ html[data-contrast='day'] body:has(.journey) {
   --sign: 1;
 }
 .fan button {
-  transform: rotate(calc(var(--sign, 0) * var(--fan, 0) * 10deg))
-    translateX(calc(var(--sign, 0) * var(--fan, 0) * -25%));
+  transform: rotate(calc(var(--sign, 0) * var(--fan, 0) * 6deg))
+    translateX(calc(var(--sign, 0) * var(--fan, 0) * -8%));
 }
 .fan button[aria-pressed='true'] {
   outline: 3px solid var(--green);
@@ -408,6 +408,9 @@ html[data-contrast='high-contrast'] .finish {
 }
 html[data-contrast='high-contrast'] .journey button {
   border: 2px solid currentColor;
+}
+html[data-contrast='high-contrast'] .journey .story-link {
+  padding: 0 0.9rem;
 }
 @media (min-width: 821px) and (hover: hover) {
   .journey[data-still='false'] .fan button:hover {

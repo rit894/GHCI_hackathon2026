@@ -72,10 +72,10 @@ const samples = [
       'செங்குத்து அச்சு நிலையை மீட்டரில் காட்டுகிறது.',
     ],
     [
-      'Compare two points',
-      'இரு புள்ளிகளை ஒப்பிடுங்கள்',
-      'A steeper rising line means a greater positive velocity.',
-      'மேல்நோக்கிச் செல்லும் நேர்க்கோட்டின் சாய்வு அதிகரித்தால் நேர்மத் திசைவேகமும் அதிகரிக்கும்.',
+      'Constant velocity',
+      'மாறாத திசைவேகம்',
+      'From 0 s to 6 s, position increases by 20 metres every second (+20 m/s).',
+      '0 வினாடி முதல் 6 வினாடி வரை ஒவ்வொரு வினாடியும் நிலை 20 மீட்டர் அதிகரிக்கிறது (+20 மீ/வி).',
     ],
   ],
 ];
