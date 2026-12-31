@@ -33,20 +33,63 @@ async function checked(response, expected) {
   return response;
 }
 
+const CONCURRENCY = 6;
+const MAX_INSTALL_ATTEMPTS = 3;
+
+async function fetchVerifiedWithRetry(url, expected) {
+  let lastErr;
+  for (let attempt = 1; attempt <= MAX_INSTALL_ATTEMPTS; attempt++) {
+    try {
+      const resp = await fetch(url, { cache: 'no-store' });
+      if (resp.status >= 500 || resp.status === 429) {
+        throw Error('Transient HTTP ' + resp.status);
+      }
+      return await checked(resp, expected);
+    } catch (err) {
+      lastErr = err;
+      // Never retry a deterministic SHA-256 mismatch or non-retryable HTTP 4xx.
+      const msg = String((err && err.message) || '');
+      if (msg === 'Asset mismatch' || msg === 'Missing asset') throw err;
+      if (attempt < MAX_INSTALL_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+      }
+    }
+  }
+  throw lastErr;
+}
+
 async function verify(install) {
   const cache = await caches.open(name);
   async function load(canonicalKey, sha) {
-    const r = await checked(
-      install
-        ? await fetch(toFetchUrl(canonicalKey), { cache: 'no-store' })
-        : await cache.match(canonicalKey),
-      sha,
-    );
+    const r = install
+      ? await fetchVerifiedWithRetry(toFetchUrl(canonicalKey), sha)
+      : await checked(await cache.match(canonicalKey), sha);
     if (install) await cache.put(canonicalKey, r.clone());
     return r;
   }
   const data = await (await load('/offline-manifest.json', digest)).json();
-  for (const f of data.files) await load(f.url, f.sha256);
+  const files = data.files;
+  let next = 0;
+  let firstError = null;
+  async function worker() {
+    while (!firstError) {
+      const idx = next++;
+      if (idx >= files.length) return;
+      const f = files[idx];
+      try {
+        await load(f.url, f.sha256);
+      } catch (err) {
+        firstError = err;
+        throw err;
+      }
+    }
+  }
+  const workers = Array.from(
+    { length: Math.min(CONCURRENCY, files.length) },
+    () => worker(),
+  );
+  await Promise.allSettled(workers);
+  if (firstError) throw firstError;
   return data.complete ? 'ready' : 'partial';
 }
 
