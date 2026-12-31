@@ -9,6 +9,7 @@ import '@fontsource/mukta-malar/tamil-700.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '@fontsource/jetbrains-mono/latin-700.css';
 import './index.css';
+import './library.css';
 import App from './App.tsx';
 
 // Start offline saving on every page, including the landing page.

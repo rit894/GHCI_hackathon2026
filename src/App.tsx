@@ -644,6 +644,7 @@ export function App() {
         <main id="main-app-content" className="main-content">
           {activeView === 'home' ? (
             <LandingPage
+              onGuest={handleContinueWithoutSignIn}
               language={language}
               onSignIn={() => handleOpenAuth('login')}
               onGetStarted={() => handleOpenAuth('signup')}
@@ -716,10 +717,9 @@ export function App() {
           ) : hasAppAccess ? (
             <LessonListScreen
               language={language}
-              onLanguageChange={setLanguage}
               allowDevDrafts={allowDevDrafts}
               catalog={catalog}
-              onOpenLesson={(id) => handleOpenLesson(id, null)}
+              onOpenLesson={handleOpenLesson}
               progress={progress}
               currentUser={currentUser}
               onOpenAuth={handleOpenAuth}

@@ -1,7 +1,16 @@
+import {
+  OrbitArt,
+  lessonTitle,
+  PendingLesson,
+  Subject,
+} from './LibraryArt.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import type { AuthUserProfile } from '../lib/authService.ts';
-import { BUILT_IN_MODULES, type BuiltInModuleId } from '../lib/lessonCatalog.ts';
+import {
+  BUILT_IN_MODULES,
+  type BuiltInModuleId,
+} from '../lib/lessonCatalog.ts';
 import { getAllNavigableIds } from '../lib/lessonNavigation.ts';
 import { loadAndVerifyLessonPackage } from '../lib/lessonLoader.ts';
 import type { LearningProgressState } from '../lib/progressStore.ts';
@@ -14,10 +23,9 @@ interface CatalogItem {
 
 interface LessonListScreenProps {
   language: LanguageCode;
-  onLanguageChange: (lang: LanguageCode) => void;
   allowDevDrafts: boolean;
   catalog: CatalogItem[];
-  onOpenLesson: (id: BuiltInModuleId) => void;
+  onOpenLesson: (id: BuiltInModuleId, item: string | null) => void;
   progress: LearningProgressState;
   currentUser: AuthUserProfile | null;
   onOpenAuth: (mode: 'login' | 'signup') => void;
@@ -25,74 +33,8 @@ interface LessonListScreenProps {
   ui: UiStrings;
 }
 
-function renderModuleEmblem(id: BuiltInModuleId) {
-  if (id === 'reflex_arc') {
-    return (
-      <span className="module-emblem" data-theme="chain" aria-hidden="true">
-        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-          <path
-            d="M5 19C9 19 10 9 14 9C18 9 19 19 23 19"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-          />
-          <circle cx="5" cy="19" r="3" fill="currentColor" />
-          <circle cx="14" cy="9" r="3" fill="currentColor" />
-          <circle cx="23" cy="19" r="3" fill="currentColor" />
-        </svg>
-      </span>
-    );
-  }
-  if (id === 'human_blood_circulation') {
-    return (
-      <span className="module-emblem" data-theme="loop" aria-hidden="true">
-        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-          <rect
-            x="5"
-            y="6"
-            width="18"
-            height="16"
-            rx="8"
-            stroke="currentColor"
-            strokeWidth="2.4"
-          />
-          <path
-            d="M15 3.8L18 6L15 8.2M13 19.8L10 22L13 24.2"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-    );
-  }
-  return (
-    <span className="module-emblem" data-theme="math" aria-hidden="true">
-      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-        <path
-          d="M5 5V23H23"
-          stroke="currentColor"
-          strokeWidth="2.3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M7.5 20.5L14 14L21.5 7.5"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-        />
-        <circle cx="14" cy="14" r="2.6" fill="currentColor" />
-        <circle cx="21.5" cy="7.5" r="2.6" fill="currentColor" />
-      </svg>
-    </span>
-  );
-}
-
 export function LessonListScreen({
   language,
-  onLanguageChange,
   allowDevDrafts,
   catalog,
   onOpenLesson,
@@ -118,7 +60,10 @@ export function LessonListScreen({
   }, []);
 
   const handleContinueAsGuest = () => {
-    modulesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    modulesSectionRef.current?.scrollIntoView({
+      behavior: 'auto',
+      block: 'start',
+    });
     modulesSectionRef.current?.focus();
   };
 
@@ -146,15 +91,21 @@ export function LessonListScreen({
       setValidatorOutcome({
         status: 'error',
         title: 'JSON_PARSE_ERROR: Invalid JSON syntax',
-        detail: err instanceof Error ? err.message : 'Could not parse JSON text.',
+        detail:
+          err instanceof Error ? err.message : 'Could not parse JSON text.',
       });
     }
   };
 
   const handleTamperedDemo = async () => {
-    const mathEntry = BUILT_IN_MODULES.find((m) => m.id === 'position_time_graph');
+    const mathEntry = BUILT_IN_MODULES.find(
+      (m) => m.id === 'position_time_graph',
+    );
     if (!mathEntry) return;
-    const tamperedGraph = structuredClone(mathEntry.graph) as Record<string, any>;
+    const tamperedGraph = structuredClone(mathEntry.graph) as Record<
+      string,
+      any
+    >;
     tamperedGraph.math_spec.points[1].math_y = 25;
     const gStr = JSON.stringify(tamperedGraph, null, 2);
     const pStr = JSON.stringify(mathEntry.packs[language], null, 2);
@@ -163,196 +114,69 @@ export function LessonListScreen({
     await handleValidateCustom(gStr, pStr);
   };
 
-  const completedCount = Object.values(progress.modules).filter((m) => m?.completed).length;
+  const completedCount = Object.values(progress.modules).filter(
+    (m) => m?.completed,
+  ).length;
 
   return (
     <section aria-labelledby="home-main-heading">
-      {/* Warm, Simple 1-2-3 Welcome Hero */}
-      <div className="hero-card">
-        <div className="hero-content">
-          <p className="hero-eyebrow">
-            {ta
-              ? 'தமிழ் & English · ஆஃப்லைன் கற்றல் · TalkBack-முதன்மை'
-              : 'Tamil & English · Works Offline · TalkBack-First'}
-          </p>
-          <h1 id="home-main-heading" ref={headingRef} tabIndex={-1} className="hero-heading">
-            {ta
-              ? 'அறிவியல் மற்றும் கணித வரைபடங்களை எளிமையாகப் புரிந்துகொள்ளுங்கள்'
-              : 'Explore science diagrams and math graphs step by step'}
+      <div className="study-hero">
+        <div>
+          <span className="kicker">
+            {ta ? 'வகுப்புகள் 9 – 10' : 'Grades 9 – 10'}
+          </span>
+          <h1 id="home-main-heading" ref={headingRef} tabIndex={-1}>
+            {ta ? 'வரைபடங்களுடன் கற்போம்' : 'Learn through diagrams'}
           </h1>
-          <p className="page-lead hero-lead">
+          <p>
             {ta
-              ? '9–10ஆம் வகுப்பு மாணவர்களுக்காக வடிவமைக்கப்பட்ட எளிய வழிகாட்டி. ஒவ்வொரு பகுதியையும் கேட்டு, தொடர்புகளைப் பின்பற்றி, வினாடி வினா மூலம் பயிற்சி செய்யலாம்—இணையம் இல்லாமலும் இயங்கும்.'
-              : 'A calm, accessible guide for Class 9–10 learners. Follow clear connections, calibrated coordinates, spoken audio, and interactive quizzes—even without internet.'}
+              ? 'ஒவ்வொரு இணைப்பையும் படிப்படியாக ஆராய்ந்து, சிறு வினாடி வினா மூலம் உங்கள் புரிதலைச் சோதியுங்கள்.'
+              : 'Explore each connection step by step, then check your understanding with a short quiz.'}
           </p>
-
-          <div className="hero-actions">
+          <div className="hero-links">
+            <button className="btn" onClick={handleContinueAsGuest}>
+              {ta ? 'பாடங்களைப் பார்' : 'Browse lessons'}{' '}
+              <span aria-hidden="true">↓</span>
+            </button>
             <button
-              id="btn-hero-guest"
-              type="button"
-              className="btn btn-primary"
-              onClick={handleContinueAsGuest}
+              className="text-link"
+              onClick={() =>
+                currentUser ? onOpenDashboard() : onOpenAuth('signup')
+              }
             >
               {currentUser
                 ? ta
-                  ? 'பாடங்களுக்குச் செல் →'
-                  : 'Browse Lessons →'
+                  ? 'முன்னேற்றம்'
+                  : 'View progress'
                 : ta
-                  ? 'இப்போதே கற்கத் தொடங்கு →'
-                  : 'Start Learning Now →'}
+                  ? 'கணக்கை உருவாக்கு'
+                  : 'Create account'}{' '}
+              <span aria-hidden="true">→</span>
             </button>
-
-            {currentUser ? (
-              <button
-                id="btn-hero-dashboard"
-                type="button"
-                className="btn"
-                onClick={onOpenDashboard}
-              >
-                {ta
-                  ? `என் முன்னேற்றம் (${completedCount}/3)`
-                  : `My Progress (${completedCount}/3)`}
-              </button>
-            ) : (
-              <>
-                <button
-                  id="btn-hero-login"
-                  type="button"
-                  className="btn"
-                  onClick={() => onOpenAuth('login')}
-                >
-                  {ta ? 'உள்நுழைக' : 'Log In'}
-                </button>
-                <button
-                  id="btn-hero-signup"
-                  type="button"
-                  className="btn"
-                  onClick={() => onOpenAuth('signup')}
-                >
-                  {ta ? 'புதிய கணக்கு' : 'Create Account'}
-                </button>
-              </>
-            )}
           </div>
         </div>
-
-        <div className="hero-steps-card">
-          <p className="hero-steps-title">
-            {ta ? 'எப்படிப் பயன்படுத்துவது (3 எளிய படிகள்)' : 'How It Works in 3 Simple Steps'}
-          </p>
-          <ol className="hero-pillars" aria-label={ta ? 'பயன்படுத்தும் படிகள்' : 'How to learn'}>
-            <li>
-              <span className="step-circle" aria-hidden="true">1</span>
-              <div className="pillar-copy">
-                <span className="pillar-title">
-                  {ta ? 'மொழியைத் தேர்ந்தெடுக்கவும்' : 'Pick Tamil or English'}
-                </span>
-                <span className="pillar-desc">
-                  {ta
-                    ? 'தமிழ் அல்லது ஆங்கிலப் பாடத் தொகுப்பை ஒரே தட்டலில் மாற்றலாம்.'
-                    : 'Switch offline language packs anytime with one tap.'}
-                </span>
-              </div>
-            </li>
-            <li>
-              <span className="step-circle" aria-hidden="true">2</span>
-              <div className="pillar-copy">
-                <span className="pillar-title">
-                  {ta ? 'படிப்படியாகப் பின்பற்றவும்' : 'Follow Guided Steps'}
-                </span>
-                <span className="pillar-desc">
-                  {ta
-                    ? 'அம்புக்குறிகள், சுழற்சிகள் மற்றும் புள்ளிகளை வரிசையாக ஆராயலாம்.'
-                    : 'Step through biological pathways, loops, and plotted coordinates.'}
-                </span>
-              </div>
-            </li>
-            <li>
-              <span className="step-circle" aria-hidden="true">3</span>
-              <div className="pillar-copy">
-                <span className="pillar-title">
-                  {ta ? 'வினாடி வினா & மீள் பார்வை' : 'Practice with Smart Quiz'}
-                </span>
-                <span className="pillar-desc">
-                  {ta
-                    ? 'தவறான விடைக்கு நேராக அந்த வரைபடப் பகுதிக்கே சென்று கற்கலாம்.'
-                    : 'Jump straight to the exact diagram link whenever you need a refresher.'}
-                </span>
-              </div>
-            </li>
-          </ol>
-        </div>
+        <OrbitArt />
       </div>
-
-      {/* Step 1: Simple Pre-Lesson Offline Language Selector */}
-      <div
-        className="prelesson-lang-card"
-        role="region"
-        aria-labelledby="prelesson-lang-heading"
-      >
-        <div>
-          <h2
-            id="prelesson-lang-heading"
-            className="section-heading"
-            style={{ marginBottom: '0.15rem' }}
-          >
-            {ui.preLessonLangHeading}
-          </h2>
-          <p className="module-meta" style={{ margin: 0 }}>
-            {ui.preLessonLangNote}
-          </p>
-        </div>
-
-        <div className="control-group" role="group" aria-label={ui.preLessonLangHeading}>
-          <button
-            id="btn-prelesson-lang-ta"
-            type="button"
-            className="btn-chip"
-            lang="ta"
-            aria-pressed={language === 'ta'}
-            onClick={() => onLanguageChange('ta')}
-          >
-            {ui.tamilName}
-          </button>
-          <button
-            id="btn-prelesson-lang-en"
-            type="button"
-            className="btn-chip"
-            lang="en"
-            aria-pressed={language === 'en'}
-            onClick={() => onLanguageChange('en')}
-          >
-            {ui.englishName}
-          </button>
-        </div>
+      <div className="library-heading">
+        <h2 id="modules-section-heading" tabIndex={-1} ref={modulesSectionRef}>
+          {ta ? 'பாடங்கள்' : 'Lesson library'}
+        </h2>
+        <span>
+          {ta ? 'நிறைவு' : 'Completed'} {completedCount} / {catalog.length || 3}
+        </span>
       </div>
-
-      {/* Step 2: Section Heading + Module Cards Front-and-Center */}
-      <div className="section-header-block">
-        <div>
-          <h2
-            id="modules-section-heading"
-            ref={modulesSectionRef}
-            tabIndex={-1}
-            className="section-heading"
-            style={{ fontSize: '1.35rem', marginBottom: '0.2rem' }}
-          >
-            {ui.homeHeading}
-          </h2>
-          <p className="module-meta" style={{ margin: 0 }}>
-            {ui.homeIntro}
+      {catalog.length > 0 &&
+        catalog.every(
+          (entry) =>
+            !entry.result.ok &&
+            entry.result.error.code === 'UNAPPROVED_FOR_STUDENTS',
+        ) && (
+          <p role="status" className="review-message">
+            {ta
+              ? 'ஆசிரியர் மதிப்பாய்வுக்குப் பின் பாடங்கள் திறக்கப்படும்.'
+              : 'Lessons will open after teacher review.'}
           </p>
-        </div>
-      </div>
-
-      {/* If strict student gate is active and blocking drafts, show notice right above blocked cards */}
-      {!allowDevDrafts && (
-        <div className="notice-banner notice-strict" role="status">
-          <p className="notice-title">{ui.strictBannerTitle}</p>
-          <p className="notice-body">{ui.strictBannerBody}</p>
-        </div>
-      )}
-
+        )}
       {/* Three Core Modules */}
       {catalog.length === 0 ? (
         <div className="panel-card" role="status">
@@ -365,86 +189,87 @@ export function LessonListScreen({
           {catalog.map(({ id, result }) => {
             if (result.ok) {
               const { lesson } = result;
-              const typeLabel = ui.diagramTypeLabels[lesson.graph.diagram_type];
+
               const rec = progress.modules[id];
-              const totalStops = getAllNavigableIds(lesson.graph, lesson.pack).length;
-              const visited = rec ? Math.min(rec.visitedItemIds.length, totalStops) : 0;
-              const pct = totalStops > 0 ? Math.round((visited / totalStops) * 100) : 0;
+              const totalStops = getAllNavigableIds(
+                lesson.graph,
+                lesson.pack,
+              ).length;
+              const visited = rec
+                ? Math.min(rec.visitedItemIds.length, totalStops)
+                : 0;
+              const pct =
+                totalStops > 0 ? Math.round((visited / totalStops) * 100) : 0;
 
               return (
-                <article key={id} className="module-card" aria-labelledby={`mod-title-${id}`}>
+                <article
+                  key={id}
+                  className="module-card ready-lesson"
+                  aria-labelledby={`mod-title-${id}`}
+                >
                   <div>
-                    <div className="module-visual-header">
-                      {renderModuleEmblem(id)}
-                      <div className="badge-row" style={{ justifyContent: 'flex-end' }}>
-                        <span className="badge badge-ok">{ui.shaVerifiedBadge}</span>
+                    <Subject id={id} ta={ta} />
+                    <h3 id={`mod-title-${id}`} className="module-card-title">
+                      {lessonTitle(id, ta)}
+                    </h3>
+                    <p className="module-meta">
+                      {ta
+                        ? `${totalStops} பகுதிகள் · ${lesson.pack.quiz.length} வினாக்கள்`
+                        : `${totalStops} stops · ${lesson.pack.quiz.length} questions`}
+                    </p>
+                  </div>
+                  <div className="lesson-bottom">
+                    <div className="card-progress">
+                      <div className="progress-meta-row">
+                        <span className="module-meta" style={{ margin: 0 }}>
+                          {rec?.completed
+                            ? ta
+                              ? 'நிறைவு பெற்றது'
+                              : 'Completed'
+                            : ta
+                              ? `${visited} / ${totalStops} பகுதிகள் பார்த்தவை`
+                              : `${visited} / ${totalStops} stops explored`}
+                        </span>
                         <span
-                          className={`badge ${
-                            lesson.integrity.isApprovedForStudents ? 'badge-ok' : 'badge-warn'
-                          }`}
+                          className="mono"
+                          style={{ fontSize: '0.82rem', fontWeight: 700 }}
                         >
-                          {lesson.integrity.isApprovedForStudents
-                            ? ui.approvedStatusBadge
-                            : ui.draftStatusBadge}
+                          {pct}%
                         </span>
                       </div>
-                    </div>
-
-                    <p className="badge" style={{ marginBottom: '0.45rem' }}>
-                      {typeLabel}
-                    </p>
-
-                    <h3 id={`mod-title-${id}`} lang={language} className="module-card-title">
-                      {lesson.pack.overview.title}
-                    </h3>
-                    <p lang={language} className="module-summary-line">
-                      {lesson.pack.overview.part_count_text}
-                    </p>
-                    <p className="module-meta">
-                      <strong>{ui.sourceLabel}:</strong> {lesson.graph.source.textbook} ·{' '}
-                      {lesson.graph.source.chapter} ({lesson.graph.source.figure_number}, p.{' '}
-                      {lesson.graph.source.page_number})
-                    </p>
-
-                    {visited > 0 && (
-                      <div className="card-progress">
-                        <div className="progress-meta-row">
-                          <span className="module-meta" style={{ margin: 0 }}>
-                            {rec?.completed
-                              ? ta
-                                ? 'நிறைவு பெற்றது'
-                                : 'Completed'
-                              : ta
-                                ? `${visited} / ${totalStops} பகுதிகள் பார்த்தவை`
-                                : `${visited} / ${totalStops} stops explored`}
-                          </span>
-                          <span className="mono" style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                            {pct}%
-                          </span>
-                        </div>
+                      <div
+                        className="progress-track"
+                        role="progressbar"
+                        aria-valuenow={pct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`${lesson.pack.overview.title}: ${pct}%`}
+                      >
                         <div
-                          className="progress-track"
-                          role="progressbar"
-                          aria-valuenow={pct}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-label={`${lesson.pack.overview.title}: ${pct}%`}
-                        >
-                          <div className="progress-fill" style={{ width: `${pct}%` }} />
-                        </div>
+                          className="progress-fill"
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
-                    )}
-                  </div>
-
-                  <div>
+                    </div>
                     <button
                       id={`btn-open-module-${id}`}
                       type="button"
                       className="btn btn-primary"
                       style={{ width: '100%' }}
-                      onClick={() => onOpenLesson(id)}
+                      onClick={() => onOpenLesson(id, rec?.lastItemId ?? null)}
                     >
-                      {ui.openLessonBtn}: {lesson.pack.overview.title} →
+                      {visited
+                        ? ta
+                          ? 'தொடரவும்'
+                          : 'Continue lesson'
+                        : ta
+                          ? 'பாடத்தைத் தொடங்கு'
+                          : 'Start lesson'}
+                      <span className="sr-only">
+                        {' '}
+                        {lesson.pack.overview.title}
+                      </span>{' '}
+                      →
                     </button>
                   </div>
                 </article>
@@ -452,29 +277,12 @@ export function LessonListScreen({
             }
 
             return (
-              <article key={id} className="module-card" aria-labelledby={`mod-err-${id}`}>
-                <div>
-                  <div className="module-visual-header">
-                    {renderModuleEmblem(id)}
-                    <span className="badge badge-err">{result.error.code}</span>
-                  </div>
-                  <h3 id={`mod-err-${id}`} className="mono" lang="en">
-                    {id}
-                  </h3>
-                  <p style={{ fontWeight: 700, margin: '0.4rem 0 0.25rem' }}>
-                    {result.error.title}
-                  </p>
-                  <p className="module-meta">{result.error.detail}</p>
-                </div>
-                <button
-                  id={`btn-blocked-module-${id}`}
-                  type="button"
-                  className="btn"
-                  disabled
-                >
-                  {ui.blockedLessonLabel}
-                </button>
-              </article>
+              <PendingLesson
+                key={id}
+                id={id}
+                ta={ta}
+                pending={result.error.code === 'UNAPPROVED_FOR_STUDENTS'}
+              />
             );
           })}
         </div>
@@ -482,7 +290,10 @@ export function LessonListScreen({
 
       {/* Calm, compact preview status note placed below lessons so modules stay front-and-center */}
       {allowDevDrafts && (
-        <div className="notice-banner notice-draft notice-compact" role="status">
+        <div
+          className="notice-banner notice-draft notice-compact"
+          role="status"
+        >
           <p className="notice-title">{ui.draftBannerTitle}</p>
           <p className="notice-body">{ui.draftBannerBody}</p>
         </div>
@@ -509,7 +320,9 @@ export function LessonListScreen({
               id="btn-validate-custom-json"
               type="button"
               className="btn btn-primary"
-              onClick={() => handleValidateCustom(customGraphText, customPackText)}
+              onClick={() =>
+                handleValidateCustom(customGraphText, customPackText)
+              }
             >
               {ui.validateCustomBtn}
             </button>
@@ -521,7 +334,11 @@ export function LessonListScreen({
                 onClick={() => {
                   setCustomGraphText('');
                   setCustomPackText('');
-                  setValidatorOutcome({ status: 'idle', title: '', detail: '' });
+                  setValidatorOutcome({
+                    status: 'idle',
+                    title: '',
+                    detail: '',
+                  });
                 }}
               >
                 {ui.resetValidatorBtn}
@@ -533,7 +350,9 @@ export function LessonListScreen({
             <div
               role="alert"
               className={`notice-banner ${
-                validatorOutcome.status === 'valid' ? 'notice-ok' : 'notice-strict'
+                validatorOutcome.status === 'valid'
+                  ? 'notice-ok'
+                  : 'notice-strict'
               }`}
             >
               <p className="notice-title">{validatorOutcome.title}</p>
@@ -549,7 +368,10 @@ export function LessonListScreen({
             }}
           >
             <div>
-              <label htmlFor="input-custom-graph" style={{ fontWeight: 700, fontSize: '0.9rem' }}>
+              <label
+                htmlFor="input-custom-graph"
+                style={{ fontWeight: 700, fontSize: '0.9rem' }}
+              >
                 *.graph.json
               </label>
               <textarea
@@ -561,7 +383,10 @@ export function LessonListScreen({
               />
             </div>
             <div>
-              <label htmlFor="input-custom-pack" style={{ fontWeight: 700, fontSize: '0.9rem' }}>
+              <label
+                htmlFor="input-custom-pack"
+                style={{ fontWeight: 700, fontSize: '0.9rem' }}
+              >
                 *.{language}.json
               </label>
               <textarea

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { UiStrings } from '../i18n/uiStrings.ts';
 import type { AuthUserProfile } from '../lib/authService.ts';
 import type { ContrastTheme, FontScale } from '../lib/progressStore.ts';
@@ -36,138 +37,139 @@ export function AccessibilityToolbar({
   activeView,
   onNavigateView,
   currentUser,
-  guestMode = false,
+  guestMode,
   ui,
 }: AccessibilityToolbarProps) {
   const ta = language === 'ta';
-  const hasAppAccess = Boolean(currentUser || guestMode);
 
+  const hasAccess = Boolean(currentUser || guestMode);
+  const panel = useRef<HTMLDialogElement>(null);
+  const settings = ta ? 'வாசிப்பு அமைப்புகள்' : 'Reading settings';
   return (
-    <header className="top-header">
-      <div className="top-header-inner">
-        <div className="header-top-row">
-          <button
-            id="btn-brand-home"
-            type="button"
-            className="brand-button"
-            onClick={() => onNavigateView(hasAppAccess ? 'dashboard' : 'home')}
-          >
-            <img
-              src={`${import.meta.env.BASE_URL}icon.svg`}
-              alt=""
-              width="40"
-              height="40"
-              className="brand-mark"
-              aria-hidden="true"
-            />
-            <span className="brand-text">
-              <span className="brand-title">{ui.appName}</span>
-              <span className="brand-subtitle">{ui.appSubtitle}</span>
-            </span>
-          </button>
-
-          <nav
-            className="primary-nav"
-            aria-label={ta ? 'முதன்மை வழிசெலுத்தல்' : 'Primary navigation'}
-          >
-            {hasAppAccess ? (
-              <>
-                <button
-                  id="btn-nav-dashboard"
-                  type="button"
-                  className="nav-tab"
-                  aria-current={activeView === 'dashboard' ? 'page' : undefined}
-                  onClick={() => onNavigateView('dashboard')}
-                >
-                  {ta ? 'முகப்பு பலகை' : 'Dashboard'}
-                </button>
-                <button
-                  id="btn-nav-modules"
-                  type="button"
-                  className="nav-tab"
-                  aria-current={activeView === 'explore' ? 'page' : undefined}
-                  onClick={() => onNavigateView('explore')}
-                >
-                  {ta ? 'பாடங்கள்' : 'Lessons'}
-                </button>
-                <button
-                  id="btn-nav-account"
-                  type="button"
-                  className="nav-tab nav-tab-account"
-                  aria-current={activeView === 'auth' ? 'page' : undefined}
-                  onClick={() => onNavigateView('auth')}
-                >
-                  <span
-                    className="status-dot"
-                    data-signed-in={currentUser ? 'true' : 'false'}
-                    aria-hidden="true"
-                  />
-                  {currentUser
-                    ? currentUser.displayName || (ta ? 'என் கணக்கு' : 'Account')
-                    : ta
-                      ? 'விருந்தினர் · உள்நுழை'
-                      : 'Guest · Sign In'}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  id="btn-nav-home"
-                  type="button"
-                  className="nav-tab"
-                  aria-current={activeView === 'home' ? 'page' : undefined}
-                  onClick={() => onNavigateView('home')}
-                >
-                  {ta ? 'அறிமுகம்' : 'Overview'}
-                </button>
-                <button
-                  id="btn-nav-account"
-                  type="button"
-                  className="nav-tab nav-tab-account"
-                  aria-current={activeView === 'auth' ? 'page' : undefined}
-                  onClick={() => onNavigateView('auth')}
-                >
-                  <span
-                    className="status-dot"
-                    data-signed-in="false"
-                    aria-hidden="true"
-                  />
-                  {ta ? 'உள்நுழை' : 'Sign In'}
-                </button>
-              </>
-            )}
-          </nav>
-        </div>
-
-        <nav
-          className="toolbar-controls"
-          aria-label={ta ? 'மொழி மற்றும் வாசிப்பு வசதி' : 'Language and reading comfort'}
+    <header className="mast">
+      <div className="mast-inner">
+        <button
+          id="btn-brand-home"
+          className="wordmark"
+          onClick={() => onNavigateView(hasAccess ? 'dashboard' : 'home')}
         >
-          <div className="control-group" role="group" aria-label={ui.languageLabel}>
-            <span className="control-group-label">{ui.languageLabel}</span>
-            <button
-              id="btn-lang-ta"
-              type="button"
-              className="btn-chip"
-              lang="ta"
-              aria-pressed={language === 'ta'}
-              onClick={() => onLanguageChange('ta')}
-            >
-              தமிழ்
+          <img
+            src={import.meta.env.BASE_URL + 'icon.svg'}
+            alt=""
+            width="38"
+            height="38"
+          />
+          {ui.appName}
+        </button>
+        <nav
+          className="nav-links"
+          aria-label={ta ? 'வழிசெலுத்தல்' : 'Navigation'}
+        >
+          {hasAccess ? (
+            <>
+              <button
+                id="btn-nav-modules"
+                aria-current={activeView === 'explore' ? 'page' : undefined}
+                onClick={() => onNavigateView('explore')}
+              >
+                {ta ? 'பாடங்கள்' : 'Lessons'}
+              </button>
+              <button
+                id="btn-nav-dashboard"
+                aria-current={activeView === 'dashboard' ? 'page' : undefined}
+                onClick={() => onNavigateView('dashboard')}
+              >
+                {ta ? 'முன்னேற்றம்' : 'My progress'}
+              </button>
+            </>
+          ) : activeView === 'home' ? null : (
+            <button id="btn-nav-home" onClick={() => onNavigateView('home')}>
+              {ta ? 'அறிமுகம்' : 'Overview'}
             </button>
+          )}
+        </nav>
+        <div
+          className="language-toggle"
+          role="group"
+          aria-label={ui.languageLabel}
+        >
+          <button
+            id="btn-lang-ta"
+            lang="ta"
+            aria-pressed={ta}
+            onClick={() => onLanguageChange('ta')}
+          >
+            தமிழ்
+          </button>
+          <button
+            id="btn-lang-en"
+            lang="en"
+            aria-pressed={!ta}
+            onClick={() => onLanguageChange('en')}
+          >
+            English
+          </button>
+        </div>
+        <button
+          id="btn-nav-account"
+          aria-current={activeView === 'auth' ? 'page' : undefined}
+          onClick={() => onNavigateView('auth')}
+        >
+          <svg
+            aria-hidden="true"
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <circle cx="12" cy="7" r="4" />
+            <path d="M4 21a8 8 0 0116 0" />
+          </svg>
+          {currentUser ? (ta ? 'கணக்கு' : 'Account') : ta ? 'உள்நுழை' : 'Sign in'}
+        </button>
+        <button
+          id="btn-settings"
+          className="dots"
+          aria-label={settings}
+          title={settings}
+          aria-haspopup="dialog"
+          aria-controls="read-settings"
+          onClick={() => panel.current?.showModal()}
+        >
+          <svg aria-hidden="true" width="24" height="24" fill="currentColor">
+            {[5, 12, 19].map((x) => (
+              <circle key={x} cx={x} cy="12" r="2.2" />
+            ))}
+          </svg>
+        </button>
+      </div>
+      <dialog
+        ref={panel}
+        id="read-settings"
+        aria-labelledby="settings-title"
+        onClick={(e) => {
+          if (e.target === panel.current) panel.current.close();
+        }}
+      >
+        <div className="read-panel">
+          <div className="read-title">
+            <h2 id="settings-title">{settings}</h2>
             <button
-              id="btn-lang-en"
-              type="button"
-              className="btn-chip"
-              lang="en"
-              aria-pressed={language === 'en'}
-              onClick={() => onLanguageChange('en')}
+              className="dots"
+              id="close-settings"
+              aria-label={ta ? 'மூடு' : 'Close settings'}
+              onClick={() => panel.current?.close()}
             >
-              English
+              ×
             </button>
           </div>
-
-          <div className="control-group" role="group" aria-label={ui.contrastLabel}>
+          <div
+            className="control-group"
+            role="group"
+            aria-label={ui.contrastLabel}
+          >
             <span className="control-group-label">{ui.contrastLabel}</span>
             <button
               id="btn-contrast-day"
@@ -198,7 +200,11 @@ export function AccessibilityToolbar({
             </button>
           </div>
 
-          <div className="control-group" role="group" aria-label={ui.textSizeLabel}>
+          <div
+            className="control-group"
+            role="group"
+            aria-label={ui.textSizeLabel}
+          >
             <span className="control-group-label">{ui.textSizeLabel}</span>
             {(['100', '115', '130'] as const).map((scale) => (
               <button
@@ -241,18 +247,16 @@ export function AccessibilityToolbar({
                 {ui.gateStrictStudent}
               </button>
             </div>
-          ) : (
-            <div
-              className="control-group gate-status-pill"
-              role="status"
-              aria-label={ui.gateModeLabel}
-              style={{ marginLeft: 'auto' }}
-            >
-              <span className="control-group-label">{ui.gateStrictStudent}</span>
-            </div>
-          )}
-        </nav>
-      </div>
+          ) : null}
+          <div id="diagram-settings" />
+          <button
+            className="btn btn-primary"
+            onClick={() => panel.current?.close()}
+          >
+            {ta ? 'முடிந்தது' : 'Done'}
+          </button>
+        </div>
+      </dialog>
     </header>
   );
 }
