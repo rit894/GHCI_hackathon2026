@@ -35,11 +35,11 @@ Do **not** commit `.mp3` binaries or put unapproved audio inside `public/clips/`
 
 ## Review Record & Caveats
 
-- **Audio provenance:** All 130 narration audio clips (65 EN + 65 TA) are AI-generated text-to-speech created with ElevenCreative by ElevenLabs (elevenlabs.io, Free tier — non-commercial use only; exact internal speech model ID not recorded). *(Not human recordings.)*
+- **Audio provenance:** All 130 narration audio clips (65 EN + 65 TA) are AI-generated text-to-speech created with ElevenCreative Producer (labelled Alpha) by ElevenLabs (elevenlabs.io, Free tier — non-commercial, non-production prototype/demo use only; exact underlying TTS model ID not verified). *(Not human recordings; replace with human recordings or a licensed standard non-Alpha/non-Beta TTS engine before any production rollout to students.)*
 - **Science/Maths & Tamil approval:** `Aruna P. (Teacher, Amrita Vidyalayam)`, signed `28 December 2026` via `r5.docx` (`93d0cfe` → aligned to `2664e19`), with coordinator confirmation on `30 December 2026` that Aruna P. reviewed the Tamil content as well (**Page 15 separate Tamil Reviewer signature box was left blank — no separate signature fabricated**).
-- **Retained external visual checks:**
-  - `reflex_arc` (`R2`): Verify printed Fig. 6.2 junction for `l7` (`spinal_cord` vs. `relay_neuron`).
-  - `position_time_graph` (`M2`, `M3`, `M5`): Verify printed Fig. 4.11(c) outer grid edges (`~7 s`, `~140 m`) and all 7 marks.
+- **Printed NCERT visual checks (team-verified locally on 31 Dec 2026; raw scans remain gitignored):**
+  - `reflex_arc` (`R2`): Verified against NCERT Fig. 6.2 — `l7` (`spinal_cord -> message_to_brain`) rises from the top-right outer surface of the spinal cord; no line is drawn from `relay_neuron`.
+  - `position_time_graph` (`M2`, `M3`, `M5`): Verified against NCERT Fig. 4.11(c) — the extra grid square beyond `6 s` (`7 s`) and `120 m` (`140 m`) is non-data border; all 7 dashed intersections `(0,0)–(6,120)` match with no 8th point.
 - **Minor notes:** `human_blood_circulation` `C4` keeps accurate oxygenation-colour wording (correcting `"Both are red"`); `q3_reverse` retains `"Which side of the heart…"` / `"இதயப் பகுதி…"` matching recorded audio.
 
 ## Known Limitations — Minor Tamil Pronunciation (3 Clips)

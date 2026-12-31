@@ -758,7 +758,7 @@ export function App() {
                 : 'Teacher-verified lessons · Minimal student data'}
             </span>
             <span lang="en">
-              All 130 narration audio clips (65 EN + 65 TA) are AI-generated text-to-speech created with ElevenCreative by ElevenLabs (elevenlabs.io, Free tier — non-commercial use only; exact internal speech model ID not recorded).
+              All 130 narration audio clips (65 EN + 65 TA) are AI-generated text-to-speech created with ElevenCreative Producer (labelled Alpha) by ElevenLabs (elevenlabs.io, Free tier — non-commercial, non-production prototype/demo use only; exact underlying TTS model ID not verified).
             </span>
           </div>
         </footer>

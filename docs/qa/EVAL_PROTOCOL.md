@@ -56,7 +56,7 @@ Ratings are 1 to 5, where 5 is good (for effort, 5 = very little effort). Write 
 
 ## Baseline Parity Note (31 Dec 2026)
 
-`baselines/position_time_graph.ta.html` omits the X/Y-intercept sentence because the unapproved Tamil `mathInterceptOrigin` string from PR #10 has been withheld from the live Tamil app pending independent Tamil teacher sign-off. Approved English mode (`position_time_graph.en.html` and the live EN app) retains the signed English `intercept_note`.
+`baselines/position_time_graph.ta.html` omits the X/Y-intercept sentence because the PR #10 Tamil `mathInterceptOrigin` string (no `(0 வி, 0 மீ)` units) has only a verbal cross-check by Aruna P. (31 Dec 2026, no written sign-off attached) and remains **withheld** from the live Tamil app pending written confirmation. Approved English mode (`position_time_graph.en.html` and the live EN app) retains the signed English `intercept_note`.
 
 ## Automated Analysis Command
 
@@ -67,4 +67,4 @@ python scripts/analyze_eval_results.py
 python scripts/analyze_eval_results.py --format json
 ```
 
-On an empty template (or when only `preliminary_sighted_dry_run` rows exist), the script prints `Evaluation not yet conducted` and excludes sighted dry runs from learner totals.
+When only preliminary dry-run / self-test rows (`DRY*` or `is_preliminary=yes`, including `DRY-1` low-vision team-member self-test rows) or zero rows exist, the script prints `Evaluation not yet conducted` and excludes preliminary rows from learner totals.

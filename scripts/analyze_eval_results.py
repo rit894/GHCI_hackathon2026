@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Analyze genuine Diagram Walkthrough evaluation rows from results_template.csv.
 
-Strictly separates preliminary sighted dry runs from real blind/low-vision
+Strictly separates preliminary dry-run / self-test rows from real blind/low-vision
 learner data. When no genuine learner rows exist, prints:
     Evaluation not yet conducted
 and emits zero fabricated statistics.
@@ -221,9 +221,9 @@ def analyze_csv(csv_path: Path) -> dict[str, Any]:
             "message": "Evaluation not yet conducted",
             "csv_path": str(csv_path),
             "genuine_learner_rows": 0,
-            "preliminary_sighted_dry_run_rows": len(prelim_rows),
+            "preliminary_dry_run_rows": len(prelim_rows),
             "preliminary_note": (
-                "Sighted dry-run rows are present and excluded from learner totals."
+                "Preliminary dry-run / self-test rows are present and excluded from learner totals."
                 if prelim_rows
                 else None
             ),
@@ -285,14 +285,14 @@ def analyze_csv(csv_path: Path) -> dict[str, Any]:
         )
     if prelim_rows:
         limitations.append(
-            f"{len(prelim_rows)} preliminary sighted dry-run row(s) excluded from learner statistics."
+            f"{len(prelim_rows)} preliminary dry-run / self-test row(s) excluded from learner statistics."
         )
 
     return {
         "status": "conducted",
         "csv_path": str(csv_path),
         "genuine_learner_rows": len(learner_rows),
-        "preliminary_sighted_dry_run_rows": len(prelim_rows),
+        "preliminary_dry_run_rows": len(prelim_rows),
         "overall": overall,
         "by_condition": cond_summary,
         "by_module": mod_summary,
@@ -305,10 +305,10 @@ def analyze_csv(csv_path: Path) -> dict[str, Any]:
 def format_text(report: dict[str, Any]) -> str:
     if report["status"] == "not_conducted":
         lines = ["Evaluation not yet conducted"]
-        if report["preliminary_sighted_dry_run_rows"] > 0:
+        if report["preliminary_dry_run_rows"] > 0:
             ps = report["preliminary_summary"]
             lines.append(
-                f"Note: {report['preliminary_sighted_dry_run_rows']} preliminary sighted dry-run row(s) "
+                f"Note: {report['preliminary_dry_run_rows']} preliminary dry-run / self-test row(s) "
                 f"({ps['participant_count']} tester(s)) found and EXCLUDED from learner totals."
             )
         return "\n".join(lines)
@@ -317,7 +317,7 @@ def format_text(report: dict[str, Any]) -> str:
     lines = [
         "Diagram Walkthrough — Learner Evaluation Summary (Descriptive Only)",
         f"Participants: {ov['participant_count']} | Genuine task rows: {ov['row_count']} "
-        f"| Excluded dry-run rows: {report['preliminary_sighted_dry_run_rows']}",
+        f"| Excluded preliminary rows: {report['preliminary_dry_run_rows']}",
         f"Pooled accuracy: {ov['correct_sum']}/{ov['total_sum']} ({ov['pooled_accuracy_pct']}%)"
         f" | Completion: {ov['completed_yes']}/{ov['completed_known']} ({ov['completion_rate_pct']}%)",
         f"Help requests: total={ov['help_requests_total']}, mean={ov['help_requests_mean']}",
