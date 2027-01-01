@@ -466,7 +466,7 @@ export function DiagramCanvas({
             </mask>
           </defs>
 
-          {/* Science schematic links & numbered markers when raw textbook scan is gitignored */}
+          {/* Science schematic connectors when raw textbook scan is gitignored */}
           {!hasRealImage && lesson.contentKind === 'science_diagram' && (
             <g style={{ color: 'var(--border-strong)' }}>
               {lesson.graph.links.map((link) => {
@@ -510,49 +510,6 @@ export function DiagramCanvas({
                     strokeDasharray={isRevisionLink ? '7 4' : undefined}
                     markerEnd={isRelated ? `url(#${arrowActiveId})` : `url(#${arrowDefaultId})`}
                   />
-                );
-              })}
-
-              {lesson.graph.parts.map((part) => {
-                const pt = scaleImagePoint(
-                  part.x,
-                  part.y,
-                  coordMode,
-                  srcWidth,
-                  srcHeight,
-                  viewport
-                );
-                if (!pt) return null;
-                const num = scienceNodeNumbers.get(part.id) ?? 0;
-                const isSelected = activeItemId === part.id;
-                const isConnected = connectedIds.has(part.id);
-                const cx = Math.min(stageSize.width - 14, Math.max(14, pt.renderedX));
-                const cy = Math.min(stageSize.height - 14, Math.max(14, pt.renderedY));
-                return (
-                  <g key={part.id}>
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={isSelected ? 13 : isConnected ? 11.5 : 10.5}
-                      fill={
-                        isSelected
-                          ? 'var(--canvas-highlight)'
-                          : 'var(--brand-primary)'
-                      }
-                      stroke="var(--canvas-bg)"
-                      strokeWidth={isSelected ? 2.5 : 1.8}
-                    />
-                    <text
-                      x={cx}
-                      y={cy + 4}
-                      textAnchor="middle"
-                      fontSize={isSelected ? '12' : '11'}
-                      fontWeight="700"
-                      fill={isSelected ? '#111827' : 'var(--brand-primary-fg)'}
-                    >
-                      {num}
-                    </text>
-                  </g>
                 );
               })}
             </g>
@@ -903,6 +860,66 @@ export function DiagramCanvas({
             );
           })}
         </div>
+        {/* Numbered node badges rendered ABOVE hitbox overlays so labels are never occluded */}
+        {!hasRealImage && lesson.contentKind === 'science_diagram' && (
+          <svg
+            aria-hidden="true"
+            width={stageSize.width}
+            height={stageSize.height}
+            viewBox={`0 0 ${stageSize.width} ${stageSize.height}`}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+              zIndex: 45,
+            }}
+          >
+            {lesson.graph.parts.map((part) => {
+              const pt = scaleImagePoint(
+                part.x,
+                part.y,
+                coordMode,
+                srcWidth,
+                srcHeight,
+                viewport
+              );
+              if (!pt) return null;
+              const num = scienceNodeNumbers.get(part.id) ?? 0;
+              const isSelected = activeItemId === part.id;
+              const isConnected = connectedIds.has(part.id);
+              const cx = Math.min(stageSize.width - 14, Math.max(14, pt.renderedX));
+              const cy = Math.min(stageSize.height - 14, Math.max(14, pt.renderedY));
+              return (
+                <g key={part.id}>
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={isSelected ? 13 : isConnected ? 11.5 : 10.5}
+                    fill={
+                      isSelected
+                        ? 'var(--canvas-highlight)'
+                        : 'var(--brand-primary)'
+                    }
+                    stroke="var(--canvas-bg)"
+                    strokeWidth={isSelected ? 2.5 : 1.8}
+                  />
+                  <text
+                    x={cx}
+                    y={cy + 4}
+                    textAnchor="middle"
+                    fontSize={isSelected ? '12' : '11'}
+                    fontWeight="700"
+                    fill={isSelected ? '#111827' : 'var(--brand-primary-fg)'}
+                  >
+                    {num}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
       </div>
 
       </div>

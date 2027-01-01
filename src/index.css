@@ -988,6 +988,7 @@ html[data-contrast='high-contrast'] .hero-card {
 }
 
 .panel-card {
+  min-width: 0;
   background: var(--bg-surface);
   border: 1.5px solid var(--border-card);
   border-radius: var(--radius-lg);
@@ -1151,8 +1152,10 @@ html[data-contrast='high-contrast'] .hero-card {
 
 .table-scroll {
   position: relative;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   overflow-x: auto;
+  max-width: 100%;
+  min-width: 0;
   margin-top: 0.7rem;
   border-radius: var(--radius-sm);
   border: 1.5px solid var(--border-card);
@@ -1160,9 +1163,11 @@ html[data-contrast='high-contrast'] .hero-card {
 
 .accessible-table {
   width: 100%;
+  min-width: max-content;
   border-collapse: collapse;
   font-size: 0.94rem;
   background: var(--bg-surface);
+  overflow-wrap: normal;
 }
 
 .accessible-table caption {
@@ -1179,6 +1184,7 @@ html[data-contrast='high-contrast'] .hero-card {
   border-bottom: 1px solid var(--border-card);
   padding: 0.65rem 0.8rem;
   text-align: left;
+  white-space: nowrap;
 }
 
 .accessible-table thead th {
