@@ -8,7 +8,7 @@ The **130 approved AI-generated text-to-speech (TTS) MP3 narration clips** *(not
 - **Archive file:** `audio_assets_130.tar.gz` (`26.17 MB`, SHA-256: `4822f2bdcdb21f6037c94a96efd06b099fb69fececb15cd8006ada6c557aefc9`)
 - **Archive layout:** `en/<module>/*.mp3` and `ta/<module>/*.mp3` at archive root (extracts directly into `lessons/audio/` via `tar -xzf audio_assets_130.tar.gz -C lessons/audio`).
 - **GitHub Actions Secret:** `AUDIO_ARCHIVE_URL` points to the release asset download URL (`https://github.com/rit894/GHCI_hackathon2026/releases/download/audio-assets-v1/audio_assets_130.tar.gz`). Optional `AUDIO_ARCHIVE_TOKEN` is supported if you ever move the archive to authenticated private storage.
-- **Original Drive backup:** <https://drive.google.com/drive/folders/1ipqWyMUib1JUdPb301fnb-XQOk52T6GH> (`English_75/` + `tamil_audio/`).
+- **Original Drive backup:** <https://drive.google.com/drive/folders/1ipqWyMUib1JUdPb301fnb-XQOk52T6GH> (`English_75/` + `tamil_audio/`). **Security note (1 Jan 2027 audit):** keep this backup folder restricted to **Viewer / Restricted** rather than Anyone-with-link Editor. Automated deployment pulls strictly from the verified GitHub Release `audio-assets-v1` archive (`sha256: 4822f2bd...`) and verifies all 130 clip digests against `lessons/audio_manifest.json`.
 
 ## Automated GitHub Pages Deployment
 
