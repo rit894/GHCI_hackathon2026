@@ -32,6 +32,7 @@ interface AuthViewsProps {
   onOpenDashboard: () => void;
   onSignOut: () => Promise<void>;
   onProfileUpdated: (displayName: string) => void;
+  signOutNotice?: string | null;
 }
 
 export function AuthViews({
@@ -49,6 +50,7 @@ export function AuthViews({
   onOpenDashboard,
   onSignOut,
   onProfileUpdated,
+  signOutNotice,
 }: AuthViewsProps) {
   const ta = language === 'ta';
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -336,7 +338,12 @@ export function AuthViews({
       submitInFlightRef.current = true;
       setBusy(true);
       try {
-        const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}#type=recovery`;
+        // Never append #type=recovery: Supabase appends #access_token=...&type=recovery,
+        // and a second '#' breaks fragment parsing on GitHub Pages hash routing.
+        const redirectTo = buildAuthCallbackBaseUrl(
+          window.location.origin,
+          import.meta.env.BASE_URL
+        );
         const res = await authClient.sendPasswordReset(email.trim(), redirectTo);
         if (!res.ok) {
           setFormError(
@@ -564,6 +571,12 @@ export function AuthViews({
         {redirectNotice && (
           <div className="notice-banner notice-draft" role="status">
             <p className="notice-body">{redirectNotice}</p>
+          </div>
+        )}
+
+        {signOutNotice && (
+          <div id="auth-signout-notice" className="notice-banner notice-ok" role="status">
+            <p className="notice-body">{signOutNotice}</p>
           </div>
         )}
 

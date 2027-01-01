@@ -51,6 +51,8 @@ export function resolveSupabaseConfig(
   return { url, anonKey };
 }
 
+export const SUPABASE_AUTH_STORAGE_KEY = 'dw:supabase:auth';
+
 let cachedClient: SupabaseClient | null = null;
 let initialized = false;
 
@@ -76,7 +78,7 @@ export function getSupabaseClient(): SupabaseClient | null {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
-      storageKey: 'dw:supabase:auth',
+      storageKey: SUPABASE_AUTH_STORAGE_KEY,
     },
   });
   return cachedClient;

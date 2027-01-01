@@ -215,6 +215,8 @@ export function App() {
   );
   const [authResolved, setAuthResolved] = useState(false);
   const [showAuthRedirectNotice, setShowAuthRedirectNotice] = useState(false);
+  const [signOutNotice, setSignOutNotice] = useState<string | null>(null);
+  const authEpochRef = useRef(0);
   const [guestMode, setGuestMode] = useState<boolean>(() => readGuestModeFlag());
   const replaceNextHashRef = useRef(true);
   const hashInitDoneRef = useRef(false);
@@ -306,10 +308,11 @@ export function App() {
     }
 
     let mounted = true;
+    const initEpoch = authEpochRef.current;
     authClient
       .getCurrentUser()
       .then((user) => {
-        if (!mounted) return;
+        if (!mounted || initEpoch !== authEpochRef.current) return;
         setCurrentUser(user);
         if (pendingVerificationRef.current) {
           pendingVerificationRef.current = false;
@@ -322,7 +325,7 @@ export function App() {
         setAuthResolved(true);
       })
       .catch(() => {
-        if (!mounted) return;
+        if (!mounted || initEpoch !== authEpochRef.current) return;
         setCurrentUser(null);
         if (pendingVerificationRef.current) {
           pendingVerificationRef.current = false;
@@ -341,6 +344,9 @@ export function App() {
       // offline expired-token INITIAL_SESSION(null) never kicks a learner out.
       if (event === 'INITIAL_SESSION' && !user) {
         return;
+      }
+      if (user) {
+        setSignOutNotice(null);
       }
       setCurrentUser(user);
       if (user) {
@@ -539,6 +545,7 @@ export function App() {
 
   const handleOpenAuth = (mode: AuthMode) => {
     setShowAuthRedirectNotice(false);
+    setSignOutNotice(null);
     setAuthMode(mode);
     setSelectedModuleId(null);
     setInitialItemId(null);
@@ -572,11 +579,30 @@ export function App() {
 
   const handleSignOut = async () => {
     const signingOutId = currentUser?.id ?? null;
+    const hadUnsyncedChanges =
+      syncStatus === 'offline-queued' || syncStatus === 'syncing';
+    // Advance auth epoch immediately so any in-flight getCurrentUser/sync
+    // callback cannot restore the previous learner after sign-out starts.
+    authEpochRef.current += 1;
+    let localCleared = true;
+    let serverRevoked = false;
     try {
-      await authClient?.signOut();
+      const res = await authClient?.signOut();
+      if (res && typeof res === 'object') {
+        localCleared = res.localCleared;
+        serverRevoked = res.serverRevoked;
+      } else {
+        serverRevoked = Boolean(authClient);
+      }
+    } catch {
+      serverRevoked = false;
     } finally {
-      // Shared-device privacy: purge signed-out user's cached private progress
-      if (signingOutId) clearUserLocalCache(signingOutId);
+      // Clear cached private progress on shared device once synced; if changes
+      // are unsynced, preserve them strictly under the signed-out UUID namespace
+      // (invisible to guests and other learners) so offline work is not lost.
+      if (signingOutId && !hadUnsyncedChanges) {
+        clearUserLocalCache(signingOutId);
+      }
       setCurrentUser(null);
       setGuestMode(false);
       writeGuestModeFlag(false);
@@ -586,7 +612,34 @@ export function App() {
       setSyncStatus('local-guest');
       setAuthMode('login');
       setShowAuthRedirectNotice(false);
-      setActiveView('home');
+      if (!localCleared) {
+        setSignOutNotice(
+          language === 'ta'
+            ? 'இந்தப் பக்கத்திலிருந்து வெளியேறிவிட்டீர்கள், ஆனால் உலாவி சேமிப்பகத்தை முழுமையாக அழிக்க முடியவில்லை. உலாவியை மூடி மீண்டும் திறக்கவும்.'
+            : 'Signed out of this screen, but browser storage could not be fully cleared. Please close this tab on a shared device.'
+        );
+      } else if (authClient && !serverRevoked) {
+        setSignOutNotice(
+          language === 'ta'
+            ? hadUnsyncedChanges
+              ? 'இந்தச் சாதனத்திலிருந்து வெளியேறிவிட்டீர்கள் (சேவையக அமர்வு ரத்து உறுதிப்படுத்தப்படவில்லை — ஆஃப்லைன்/சேவையகப் பிழை). ஒத்திசைக்கப்படாத முன்னேற்றம் உங்கள் கணக்கு அடையாளத்தில் மட்டும் பாதுகாப்பாக உள்ளது.'
+              : 'இந்தச் சாதனத்திலிருந்து வெளியேறிவிட்டீர்கள். ஆஃப்லைன் அல்லது சேவையகப் பிழையால் சேவையக அமர்வு ரத்து உறுதிப்படுத்தப்படவில்லை.'
+            : hadUnsyncedChanges
+              ? 'Signed out on this device (server session revocation could not be confirmed). Unsynced progress remains isolated under your account until you sign back in online.'
+              : 'Signed out on this device. Server-side session revocation could not be confirmed because you are offline or the auth service was unavailable.'
+        );
+      } else {
+        setSignOutNotice(
+          language === 'ta'
+            ? hadUnsyncedChanges
+              ? 'வெளியேறிவிட்டீர்கள். ஒத்திசைக்கப்படாத முன்னேற்றம் உங்கள் கணக்கு அடையாளத்தில் மட்டும் பாதுகாப்பாக உள்ளது.'
+              : 'இந்தச் சாதனத்திலிருந்து பாதுகாப்பாக வெளியேறிவிட்டீர்கள்; சேவையக அமர்வும் ரத்து செய்யப்பட்டது.'
+            : hadUnsyncedChanges
+              ? 'Signed out and server session revoked. Unsynced progress remains isolated under your account until you sign back in online.'
+              : 'Signed out on this device and server session revoked.'
+        );
+      }
+      setActiveView('auth');
     }
   };
 
@@ -662,6 +715,7 @@ export function App() {
               syncStatus={syncStatus}
               preferences={currentPrefs}
               redirectNotice={redirectNotice}
+              signOutNotice={signOutNotice}
               verificationStatus={verificationStatus}
               onContinueWithoutSignIn={handleContinueWithoutSignIn}
               onBackToHome={() => handleNavigateView('home')}

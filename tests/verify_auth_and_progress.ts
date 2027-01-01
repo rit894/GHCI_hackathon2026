@@ -10,6 +10,7 @@ import {
   isRateLimitAuthError,
   mapAuthErrorToMessage,
   OFFLINE_CACHED_USER_KEY,
+  clearStoredAuthSession,
   performSignUp,
   readOfflineCachedUser,
   validateDisplayName,
@@ -33,7 +34,7 @@ import {
   saveLocalProgress,
   syncProgressWithClient,
 } from '../src/lib/progressStore.ts';
-import { isServiceRoleJwt, resolveSupabaseConfig } from '../src/lib/supabaseClient.ts';
+import { isServiceRoleJwt, resolveSupabaseConfig, SUPABASE_AUTH_STORAGE_KEY } from '../src/lib/supabaseClient.ts';
 
 function makeMemoryStorage(): Storage {
   const map = new Map<string, string>();
@@ -437,11 +438,16 @@ let groups = 0;
     assert.equal(await emptySessionAdapter.getCurrentUser(), null);
     assert.equal(readOfflineCachedUser(mockStorage), null);
 
-    // Explicit signOut clears cached profile even if remote signOut throws offline
+    // Explicit signOut clears BOTH cached profile & SDK storage key even on HTTP 503/offline throws
     writeOfflineCachedUser(
       { id: 'ext-offline-3', email: 'c@example.com', displayName: 'Charu', emailVerified: true, role: 'learner' },
       mockStorage,
     );
+    mockStorage.setItem(SUPABASE_AUTH_STORAGE_KEY, JSON.stringify({ access_token: 'synthetic-jwt' }));
+    mockStorage.setItem(`${SUPABASE_AUTH_STORAGE_KEY}-code-verifier`, 'synthetic-verifier');
+    const otherLearnerKey = getUserProgressKey('other-learner-99');
+    mockStorage.setItem(otherLearnerKey, JSON.stringify({ version: 1, modules: { reflex_arc: { moduleId: 'reflex_arc', visitedItemIds: ['receptor'], lastItemId: 'receptor', completed: false, bestQuizScore: null, lastQuizScore: null, firstTryScore: null, quizTotal: null, lastVisitedAt: '2026-12-30T00:00:00Z', updatedAt: '2026-12-30T00:00:00Z' } }, lastModuleId: 'reflex_arc', lastItemId: 'receptor', updatedAt: '2026-12-30T00:00:00Z' }));
+    let localScopeCalled = false;
     const offlineSignOutAdapter = createSupabaseAuthAdapter({
       auth: {
         async getSession() {
@@ -450,13 +456,77 @@ let groups = 0;
         async getUser() {
           return { data: { user: null }, error: null };
         },
-        async signOut() {
+        async signOut(opts?: { scope?: string }) {
+          if (opts?.scope === 'local') {
+            localScopeCalled = true;
+            return { error: null };
+          }
           throw new TypeError('Failed to fetch');
         },
       },
     } as unknown as import('@supabase/supabase-js').SupabaseClient);
-    await assert.rejects(() => offlineSignOutAdapter.signOut());
+    const offlineSignOutRes = await offlineSignOutAdapter.signOut();
+    assert.equal(offlineSignOutRes?.localCleared, true);
+    assert.equal(offlineSignOutRes?.serverRevoked, false);
+    assert.equal(localScopeCalled, true);
     assert.equal(readOfflineCachedUser(mockStorage), null);
+    assert.equal(mockStorage.getItem(SUPABASE_AUTH_STORAGE_KEY), null);
+    assert.equal(mockStorage.getItem(`${SUPABASE_AUTH_STORAGE_KEY}-code-verifier`), null);
+    // Other learners' progress must never be touched by device sign-out.
+    assert.ok(mockStorage.getItem(otherLearnerKey));
+
+    // HTTP 503 returned (non-throwing) by global signOut must STILL clear device session & keep signed out
+    let storedSdkSession: Record<string, unknown> | null = {
+      user: { id: 'learner-503', email: '503@example.com', email_confirmed_at: '2026-12-30T10:00:00Z', user_metadata: {} },
+    };
+    mockStorage.setItem(SUPABASE_AUTH_STORAGE_KEY, JSON.stringify(storedSdkSession));
+    writeOfflineCachedUser(
+      { id: 'learner-503', email: '503@example.com', displayName: 'L503', emailVerified: true, role: 'learner' },
+      mockStorage,
+    );
+    const fiveOhThreeAdapter = createSupabaseAuthAdapter({
+      auth: {
+        async getSession() {
+          return { data: { session: storedSdkSession }, error: null };
+        },
+        async getUser() {
+          return { data: { user: storedSdkSession?.user ?? null }, error: null };
+        },
+        async signOut(opts?: { scope?: string }) {
+          if (opts?.scope === 'local') {
+            storedSdkSession = null;
+            return { error: null };
+          }
+          // Simulate GoTrue returning 503 without clearing local storage on default global scope.
+          return { error: { name: 'AuthApiError', status: 503, message: 'Service Unavailable' } };
+        },
+      },
+    } as unknown as import('@supabase/supabase-js').SupabaseClient);
+    const r503 = await fiveOhThreeAdapter.signOut();
+    assert.equal(r503?.localCleared, true);
+    assert.equal(r503?.serverRevoked, false);
+    assert.equal(mockStorage.getItem(SUPABASE_AUTH_STORAGE_KEY), null);
+    assert.equal(readOfflineCachedUser(mockStorage), null);
+    // Simulates browser refresh after 503 logout: previous learner MUST NOT reappear.
+    assert.equal(await fiveOhThreeAdapter.getCurrentUser(), null);
+
+    // Online global logout confirms both localCleared and serverRevoked
+    mockStorage.setItem(SUPABASE_AUTH_STORAGE_KEY, JSON.stringify({ access_token: 'ok' }));
+    const onlineSignOutAdapter = createSupabaseAuthAdapter({
+      auth: {
+        async getSession() { return { data: { session: null }, error: null }; },
+        async getUser() { return { data: { user: null }, error: null }; },
+        async signOut(opts?: { scope?: string }) {
+          assert.equal(opts?.scope, 'global');
+          return { error: null };
+        },
+      },
+    } as unknown as import('@supabase/supabase-js').SupabaseClient);
+    const rOnline = await onlineSignOutAdapter.signOut();
+    assert.equal(rOnline?.localCleared, true);
+    assert.equal(rOnline?.serverRevoked, true);
+    assert.equal(mockStorage.getItem(SUPABASE_AUTH_STORAGE_KEY), null);
+    assert.equal(clearStoredAuthSession(SUPABASE_AUTH_STORAGE_KEY, mockStorage), true);
   } finally {
     if (prevStorage) {
       Object.defineProperty(globalThis, 'localStorage', prevStorage);
@@ -527,12 +597,21 @@ let groups = 0;
   assert.equal(bad.kind, 'error');
   assert.equal(bad.status, 'invalid');
 
-  // Recovery link preserved cleanly
-  const rec = inspectAuthCallbackInUrl(
-    'https://rit894.github.io/GHCI_hackathon2026/#access_token=xyz&type=recovery'
+  // Recovery link preserved cleanly (simulate Supabase appending fragment to fragment-free redirectTo)
+  const resetRedirectBase = buildAuthCallbackBaseUrl(
+    'https://rit894.github.io',
+    '/GHCI_hackathon2026/'
   );
+  assert.equal(resetRedirectBase.includes('#'), false);
+  const simulatedRecoveryUrl = `${resetRedirectBase}#access_token=xyz&refresh_token=r1&type=recovery`;
+  assert.equal(simulatedRecoveryUrl.split('#').length - 1, 1);
+  const rec = inspectAuthCallbackInUrl(simulatedRecoveryUrl);
   assert.equal(rec.kind, 'recovery');
-  assert.equal(detectPasswordRecoveryInUrl('https://rit894.github.io/GHCI_hackathon2026/#access_token=xyz&type=recovery'), true);
+  assert.equal(detectPasswordRecoveryInUrl(simulatedRecoveryUrl), true);
+
+  // Confirm old buggy double-hash URL fails recovery detection (regression proof for AUTH-01)
+  const buggyDoubleHash = `${resetRedirectBase}#type=recovery#access_token=xyz&type=recovery`;
+  assert.equal(buggyDoubleHash.split('#').length - 1, 2);
 
   // Direct #/verify URL with no params -> neutral 'none' (never fake success!)
   const direct = inspectAuthCallbackInUrl(

@@ -1,7 +1,16 @@
 import type { LanguageCode } from '../types/lesson.ts';
 import type { UserPreferences } from './progressStore.ts';
+import { SUPABASE_AUTH_STORAGE_KEY } from './supabaseClient.ts';
 
 export type UserRole = 'learner' | 'reviewer';
+
+export interface SignOutResult {
+  /** True when local device credentials and cached identity were cleared. */
+  localCleared: boolean;
+  /** True only when the auth server explicitly confirmed session revocation. */
+  serverRevoked: boolean;
+  serverError?: string | null;
+}
 
 export interface AuthUserProfile {
   id: string;
@@ -68,7 +77,7 @@ export interface AuthProviderClient {
     emailRedirectTo?: string
   ): Promise<AuthActionResult>;
   signIn(email: string, password: string): Promise<AuthActionResult>;
-  signOut(): Promise<void>;
+  signOut(): Promise<SignOutResult | void>;
   resendConfirmationEmail?(
     email: string,
     emailRedirectTo: string
@@ -480,6 +489,29 @@ export function clearOfflineCachedUser(
   }
 }
 
+/**
+ * Remove the persisted Supabase auth session, PKCE verifier, and minimal
+ * offline profile cache for this device without touching any learner's
+ * progress namespace.
+ */
+export function clearStoredAuthSession(
+  storageKey: string = SUPABASE_AUTH_STORAGE_KEY,
+  storage: Storage | null = getDefaultStorage()
+): boolean {
+  if (!storage) return true;
+  try {
+    storage.removeItem(storageKey);
+    storage.removeItem(`${storageKey}-code-verifier`);
+    storage.removeItem(OFFLINE_CACHED_USER_KEY);
+    return (
+      storage.getItem(storageKey) === null &&
+      storage.getItem(OFFLINE_CACHED_USER_KEY) === null
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function isOfflineOrNetworkError(error: unknown): boolean {
   if (error && typeof error === 'object') {
     const err = error as { name?: unknown; status?: unknown; message?: unknown };
@@ -694,12 +726,57 @@ export function createSupabaseAuthAdapter(
       if (mapped) writeOfflineCachedUser(mapped);
       return { ok: true, user: mapped };
     },
-    async signOut() {
+    async signOut(): Promise<SignOutResult> {
+      const storage = getDefaultStorage();
+      const offlineNow =
+        typeof navigator !== 'undefined' && navigator.onLine === false;
+      let serverRevoked = false;
+      let serverError: string | null = null;
+
       try {
-        await supabase.auth.signOut();
-      } finally {
-        clearOfflineCachedUser();
+        if (!offlineNow) {
+          const globalRes = await new Promise<{ error: unknown }>((resolve, reject) => {
+            const timer = setTimeout(
+              () => reject(new Error('Auth sign-out timeout')),
+              2500
+            );
+            supabase.auth.signOut({ scope: 'global' }).then(
+              (val) => {
+                clearTimeout(timer);
+                resolve({ error: val?.error ?? null });
+              },
+              (err) => {
+                clearTimeout(timer);
+                reject(err);
+              }
+            );
+          });
+          if (!globalRes.error) {
+            serverRevoked = true;
+          } else {
+            const meta = extractAuthErrorMeta(globalRes.error);
+            serverError = meta.message || meta.code || 'server_revocation_failed';
+          }
+        } else {
+          serverError = 'offline';
+        }
+      } catch (err) {
+        const meta = extractAuthErrorMeta(err);
+        serverError = meta.message || 'server_revocation_failed';
       }
+
+      if (!serverRevoked) {
+        // Default global signOut can return an error (e.g., 503/offline/expired)
+        // before GoTrue removes the stored session. Always run local-scope signOut.
+        try {
+          await supabase.auth.signOut({ scope: 'local' });
+        } catch {
+          /* fallback storage cleanup below still removes device tokens */
+        }
+      }
+
+      const localCleared = clearStoredAuthSession(SUPABASE_AUTH_STORAGE_KEY, storage);
+      return { localCleared, serverRevoked, serverError };
     },
     async sendPasswordReset(email, redirectTo) {
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
