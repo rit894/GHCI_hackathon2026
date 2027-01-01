@@ -35,6 +35,10 @@ async function checked(response, expected) {
 
 const CONCURRENCY = 6;
 const MAX_INSTALL_ATTEMPTS = 3;
+const MAX_FAILED_REPAIR_ROUNDS = 2;
+
+let inFlightRepair = null;
+let failedRepairRounds = 0;
 
 async function fetchVerifiedWithRetry(url, expected) {
   let lastErr;
@@ -93,6 +97,90 @@ async function verify(install) {
   return data.complete ? 'ready' : 'partial';
 }
 
+async function repairCache() {
+  if (inFlightRepair) return inFlightRepair;
+  if (failedRepairRounds >= MAX_FAILED_REPAIR_ROUNDS) return 'failed';
+
+  inFlightRepair = (async () => {
+    const cache = await caches.open(name);
+    let manifestResp;
+    try {
+      manifestResp = await checked(await cache.match('/offline-manifest.json'), digest);
+    } catch {
+      try {
+        manifestResp = await fetchVerifiedWithRetry(toFetchUrl('/offline-manifest.json'), digest);
+        await cache.put('/offline-manifest.json', manifestResp.clone());
+      } catch (err) {
+        if (err && err.message === 'Asset mismatch') return 'update-available';
+        failedRepairRounds++;
+        return 'failed';
+      }
+    }
+
+    const data = await manifestResp.json();
+    const files = Array.isArray(data.files) ? data.files : [];
+    let next = 0;
+    let firstError = null;
+    let sawReleaseMismatch = false;
+
+    async function repairWorker() {
+      while (!firstError && !sawReleaseMismatch) {
+        const idx = next++;
+        if (idx >= files.length) return;
+        const f = files[idx];
+        const existing = await cache.match(f.url);
+        if (existing) {
+          try {
+            await checked(existing, f.sha256);
+            continue; // Intact asset: leave untouched.
+          } catch {
+            // Corrupt entry: remove before attempting verified replacement.
+            await cache.delete(f.url);
+          }
+        }
+        try {
+          const fresh = await fetchVerifiedWithRetry(toFetchUrl(f.url), f.sha256);
+          await cache.put(f.url, fresh.clone());
+        } catch (err) {
+          if (err && err.message === 'Asset mismatch') {
+            sawReleaseMismatch = true;
+            return;
+          }
+          firstError = err;
+          return;
+        }
+      }
+    }
+
+    const workers = Array.from(
+      { length: Math.min(CONCURRENCY, files.length) },
+      () => repairWorker(),
+    );
+    await Promise.allSettled(workers);
+
+    if (sawReleaseMismatch) {
+      return 'update-available';
+    }
+    if (firstError) {
+      failedRepairRounds++;
+      return 'failed';
+    }
+
+    // Re-verify full cache read-only after repair before reporting readiness.
+    const verified = await verify(false).catch(() => 'failed');
+    if (verified === 'ready' || verified === 'partial') {
+      failedRepairRounds = 0;
+    } else {
+      failedRepairRounds++;
+    }
+    return verified;
+  })().finally(() => {
+    inFlightRepair = null;
+  });
+
+  return inFlightRepair;
+}
+
 self.addEventListener('install', (event) =>
   event.waitUntil(
     verify(true).catch(async (err) => {
@@ -113,12 +201,20 @@ self.addEventListener('activate', (event) =>
 );
 
 self.addEventListener('message', (e) => {
-  if (e.data === 'verify' && e.ports[0])
+  if (!e.ports[0]) return;
+  if (e.data === 'verify') {
     e.waitUntil(
       verify(false)
         .catch(() => 'failed')
         .then((s) => e.ports[0].postMessage(s)),
     );
+  } else if (e.data === 'repair') {
+    e.waitUntil(
+      repairCache()
+        .catch(() => 'failed')
+        .then((s) => e.ports[0].postMessage(s)),
+    );
+  }
 });
 
 async function serve(req, url) {

@@ -58,12 +58,17 @@ export function Clip({
     if (reset) a.currentTime = 0;
     a.playbackRate = speed;
     notify();
-    a.play().catch((e) => {
-      if (e.name !== 'AbortError' && current === a) {
-        stop();
-        setError(true);
-      }
-    });
+    a.play()
+      .then(() => {
+        // Guard against rapid alternating clicks where another clip took over mid-play().
+        if (current !== a && !a.paused) a.pause();
+      })
+      .catch((e) => {
+        if (e.name !== 'AbortError' && current === a) {
+          stop();
+          setError(true);
+        }
+      });
   }
   const running = !!active && active === ref.current;
   const clipUrl = `${import.meta.env.BASE_URL}clips/${file}`;
@@ -116,6 +121,14 @@ const states = {
     'சோதனைப் பதிப்பு · ஆஃப்லைன் சேமிப்பு இல்லை',
   ],
   checking: ['Checking offline files…', 'கோப்புகள் சரிபார்க்கப்படுகின்றன…'],
+  repairing: [
+    'Repairing missing offline files…',
+    'விடுபட்ட ஆஃப்லைன் கோப்புகள் மீட்டெடுக்கப்படுகின்றன…',
+  ],
+  update: [
+    'A newer version is available — reload when online',
+    'புதிய பதிப்பு கிடைத்துள்ளது — இணையத்தில் மீண்டும் ஏற்றவும்',
+  ],
   partial: [
     'App saved. Lessons or recordings are incomplete.',
     'செயலி சேமிக்கப்பட்டது. பாடங்கள் அல்லது ஒலிப்பதிவுகள் முழுமையாக இல்லை.',
@@ -144,6 +157,7 @@ export function Access({
   const [state, setState] = useState<keyof typeof states>(
     import.meta.env.DEV ? 'dev' : 'checking',
   );
+  const repairRoundsRef = useRef(0);
   const [haptic, setHaptic] = useState(false);
   const [message, setMessage] = useState('');
   const gate = import.meta.env.VITE_HAPTICS === 'true';
@@ -156,39 +170,96 @@ export function Access({
   useEffect(() => {
     if (import.meta.env.DEV) return;
     let live = true;
-    const channel = new MessageChannel();
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const fail = () => {
-      if (live) setState('failed');
-    };
-    channel.port1.onmessage = (e) => {
-      clearTimeout(timeout);
-      if (live) setState(e.data);
-    };
-    async function verify() {
-      const base = import.meta.env.BASE_URL;
-      const first = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
-      const installing = first.installing;
-      installing?.addEventListener('statechange', () => {
-        if (installing.state === 'redundant' && !first.active) fail();
+    const timeouts = new Set<ReturnType<typeof setTimeout>>();
+
+    function sendWorkerCommand(
+      target: ServiceWorker,
+      command: 'verify' | 'repair',
+      timeoutMs: number,
+    ): Promise<string> {
+      return new Promise((resolve) => {
+        const ch = new MessageChannel();
+        const timer = setTimeout(() => {
+          timeouts.delete(timer);
+          ch.port1.close();
+          resolve('failed');
+        }, timeoutMs);
+        timeouts.add(timer);
+        ch.port1.onmessage = (ev) => {
+          clearTimeout(timer);
+          timeouts.delete(timer);
+          ch.port1.close();
+          resolve(typeof ev.data === 'string' ? ev.data : 'failed');
+        };
+        target.postMessage(command, [ch.port2]);
       });
-      // The first install downloads every recording and can take minutes,
-      // so the time limit starts only after the worker is ready.
-      const reg = await navigator.serviceWorker.ready;
-      if (live) timeout = setTimeout(fail, 60000);
-      if (live)
-        (navigator.serviceWorker.controller ?? reg.active!).postMessage(
-          'verify',
-          [channel.port2],
-        );
     }
-    verify().catch(() => {
-      if (live) setState('failed');
-    });
+
+    async function runCheckAndBoundedRepair(allowRepair: boolean) {
+      try {
+        const base = import.meta.env.BASE_URL;
+        const first = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+        const installing = first.installing;
+        installing?.addEventListener('statechange', () => {
+          if (installing.state === 'redundant' && !first.active && live) {
+            setState('failed');
+          }
+        });
+        // The first install downloads every recording and can take minutes,
+        // so the time limit starts only after the worker is ready.
+        const reg = await navigator.serviceWorker.ready;
+        if (!live) return;
+        const target = navigator.serviceWorker.controller ?? reg.active;
+        if (!target) {
+          setState('failed');
+          return;
+        }
+        const checkResult = await sendWorkerCommand(target, 'verify', 60000);
+        if (!live) return;
+        if (checkResult === 'ready' || checkResult === 'partial') {
+          repairRoundsRef.current = 0;
+          setState(checkResult);
+          return;
+        }
+        if (
+          allowRepair &&
+          navigator.onLine !== false &&
+          repairRoundsRef.current < 2
+        ) {
+          repairRoundsRef.current += 1;
+          setState('repairing');
+          const repairResult = await sendWorkerCommand(target, 'repair', 120000);
+          if (!live) return;
+          if (repairResult === 'update-available') {
+            setState('update');
+            void reg.update().catch(() => {});
+            return;
+          }
+          if (repairResult === 'ready' || repairResult === 'partial') {
+            repairRoundsRef.current = 0;
+            setState(repairResult);
+            return;
+          }
+        }
+        setState('failed');
+      } catch {
+        if (live) setState('failed');
+      }
+    }
+
+    void runCheckAndBoundedRepair(true);
+    const onOnline = () => {
+      if (live) {
+        repairRoundsRef.current = 0;
+        void runCheckAndBoundedRepair(true);
+      }
+    };
+    window.addEventListener('online', onOnline);
     return () => {
       live = false;
-      clearTimeout(timeout);
-      channel.port1.close();
+      window.removeEventListener('online', onOnline);
+      for (const t of timeouts) clearTimeout(t);
+      timeouts.clear();
     };
   }, []);
   useEffect(() => {
