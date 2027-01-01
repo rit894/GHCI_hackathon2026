@@ -86,6 +86,8 @@ export function LessonWorkspace({
   latestUiRef.current = ui;
   const latestLessonRef = useRef(lesson);
   latestLessonRef.current = lesson;
+  const latestOnVisitRef = useRef(onVisitItem);
+  latestOnVisitRef.current = onVisitItem;
 
   const [workspaceView, setWorkspaceView] = useState<'explore' | 'quiz'>(() =>
     initialWorkspaceView === 'quiz' && lesson.pack.quiz.length > 0 ? 'quiz' : 'explore'
@@ -214,6 +216,14 @@ export function LessonWorkspace({
 
       const curLesson = latestLessonRef.current;
       const curUi = latestUiRef.current;
+      // Record the restored stop so Dashboard Resume opens the last displayed stop
+      // after Back/Forward without pushing extra history or duplicating visit credit (DW-06).
+      if (nextView === 'explore' && nextItem !== null) {
+        latestOnVisitRef.current?.(
+          nextItem,
+          getAllNavigableIds(curLesson.graph, curLesson.pack).length
+        );
+      }
       if (nextView === 'quiz') {
         setLiveAnnouncement(
           `${curUi.quizProgressLabel} ${curLesson.pack.quiz.length}`,

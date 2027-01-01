@@ -253,7 +253,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     visualStageHeading: 'வரைபடக் காட்சி & Focus Mode',
     focusDimLabel: 'பின்னணி மங்கல்',
     schematicNotice:
-      'சரிபார்க்கப்பட்ட ஆயத்தொலைவுகளிலிருந்து தெளிவான வரைபடம் காட்டப்படுகிறது.',
+      'சரிபார்க்கப்பட்ட இடக் குறிப்புகளிலிருந்து உருவாக்கப்பட்ட எளிய வரைபடம் (மூலப் பாடநூல் படம் இணைக்கப்படவில்லை).',
     validatorHeading: 'உருவாக்குநர் கருவி · JSON & SHA-256 பரிசோதகர்',
     validatorIntro:
       'தவறான அல்லது மாற்றப்பட்ட JSON கோப்புகள் பாதுகாப்பாகத் தடுக்கப்படுவதை இங்கே சோதிக்கலாம்.',
@@ -433,7 +433,7 @@ export const UI_STRINGS: Record<LanguageCode, UiStrings> = {
     visualStageHeading: 'Visual Diagram & Focus Mode',
     focusDimLabel: 'Focus Dimming',
     schematicNotice:
-      'Rendering calibrated proportional diagram from verified coordinates.',
+      'Schematic diagram generated from verified positions (original textbook image is not bundled).',
     validatorHeading: 'Developer Tool · Lesson JSON & SHA-256 Tester',
     validatorIntro:
       'Test malformed or tampered JSON payloads to verify clear error messages and SHA-256 tamper rejection.',

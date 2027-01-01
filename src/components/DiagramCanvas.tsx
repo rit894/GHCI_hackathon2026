@@ -216,6 +216,37 @@ export function DiagramCanvas({
     return sortBoxesLargestToSmallest(pointBoxes);
   }, [coordMode, lesson, srcHeight, srcWidth, viewport]);
 
+  // Stable display numbers for science schematic nodes (guided-route order first, then part order).
+  const scienceNodeNumbers = useMemo(() => {
+    const map = new Map<string, number>();
+    if (lesson.contentKind !== 'science_diagram') return map;
+    const ordered: string[] = [];
+    for (const id of lesson.graph.guided_route.part_ids) {
+      if (!ordered.includes(id) && lesson.graph.parts.some((p) => p.id === id)) {
+        ordered.push(id);
+      }
+    }
+    for (const p of lesson.graph.parts) {
+      if (!ordered.includes(p.id)) ordered.push(p.id);
+    }
+    ordered.forEach((id, i) => map.set(id, i + 1));
+    return map;
+  }, [lesson]);
+
+  const scienceLegendEntries = useMemo(() => {
+    if (lesson.contentKind !== 'science_diagram') return [];
+    return lesson.graph.parts
+      .map((part) => ({
+        id: part.id,
+        num: scienceNodeNumbers.get(part.id) ?? 0,
+        label:
+          lesson.pack.parts[part.id]?.label ??
+          lesson.pack.parts[part.id]?.english_term ??
+          part.id,
+      }))
+      .sort((a, b) => a.num - b.num);
+  }, [lesson, scienceNodeNumbers]);
+
   const activeSpotlights = useMemo(() => {
     if (!activeItemId) return [];
     if (lesson.contentKind === 'math_graph' && lesson.graph.math_spec) {
@@ -435,9 +466,9 @@ export function DiagramCanvas({
             </mask>
           </defs>
 
-          {/* Science schematic links & nodes when raw textbook scan is gitignored */}
+          {/* Science schematic links & numbered markers when raw textbook scan is gitignored */}
           {!hasRealImage && lesson.contentKind === 'science_diagram' && (
-            <g style={{ color: 'var(--text-muted)' }}>
+            <g style={{ color: 'var(--border-strong)' }}>
               {lesson.graph.links.map((link) => {
                 const fromPart = lesson.graph.parts.find((p) => p.id === link.from_part_id);
                 const toPart = lesson.graph.parts.find((p) => p.id === link.to_part_id);
@@ -475,14 +506,14 @@ export function DiagramCanvas({
                     x2={p2.renderedX}
                     y2={p2.renderedY}
                     stroke={isRelated ? '#E07A00' : 'currentColor'}
-                    strokeWidth={isRevisionLink ? 4.8 : isRelated ? 3.5 : 2}
+                    strokeWidth={isRevisionLink ? 4.8 : isRelated ? 3.5 : 2.1}
                     strokeDasharray={isRevisionLink ? '7 4' : undefined}
                     markerEnd={isRelated ? `url(#${arrowActiveId})` : `url(#${arrowDefaultId})`}
                   />
                 );
               })}
 
-              {lesson.graph.parts.map((part, idx) => {
+              {lesson.graph.parts.map((part) => {
                 const pt = scaleImagePoint(
                   part.x,
                   part.y,
@@ -492,55 +523,34 @@ export function DiagramCanvas({
                   viewport
                 );
                 if (!pt) return null;
-                const shortLabel =
-                  lesson.pack.parts[part.id]?.english_term ?? part.id;
-                const placeBelow =
-                  part.id === 'motor_neuron' ||
-                  part.id === 'relay_neuron' ||
-                  part.id === 'body_capillaries' ||
-                  part.id === 'stimulus';
-                const anchor: 'start' | 'middle' | 'end' =
-                  part.id === 'heart_right_side' || part.id === 'vein_from_body'
-                    ? 'end'
-                    : part.id === 'heart_left_side' || part.id === 'artery_to_body'
-                      ? 'start'
-                      : 'middle';
-                const dx = anchor === 'end' ? -10 : anchor === 'start' ? 10 : 0;
-                const dy = placeBelow
-                  ? 19
-                  : part.id === 'spinal_cord'
-                    ? -22
-                    : idx % 2 === 0
-                      ? -11
-                      : -14;
+                const num = scienceNodeNumbers.get(part.id) ?? 0;
+                const isSelected = activeItemId === part.id;
+                const isConnected = connectedIds.has(part.id);
+                const cx = Math.min(stageSize.width - 14, Math.max(14, pt.renderedX));
+                const cy = Math.min(stageSize.height - 14, Math.max(14, pt.renderedY));
                 return (
                   <g key={part.id}>
                     <circle
-                      cx={pt.renderedX}
-                      cy={pt.renderedY}
-                      r={activeItemId === part.id ? 8 : 5.5}
+                      cx={cx}
+                      cy={cy}
+                      r={isSelected ? 13 : isConnected ? 11.5 : 10.5}
                       fill={
-                        activeItemId === part.id
+                        isSelected
                           ? 'var(--canvas-highlight)'
                           : 'var(--brand-primary)'
                       }
+                      stroke="var(--canvas-bg)"
+                      strokeWidth={isSelected ? 2.5 : 1.8}
                     />
                     <text
-                      x={pt.renderedX + dx}
-                      y={Math.min(
-                        stageSize.height - 10,
-                        Math.max(15, pt.renderedY + dy)
-                      )}
-                      textAnchor={anchor}
-                      fontSize="11"
+                      x={cx}
+                      y={cy + 4}
+                      textAnchor="middle"
+                      fontSize={isSelected ? '12' : '11'}
                       fontWeight="700"
-                      fill="var(--text-primary)"
-                      stroke="var(--canvas-bg)"
-                      strokeWidth="3.5"
-                      strokeLinejoin="round"
-                      style={{ paintOrder: 'stroke' }}
+                      fill={isSelected ? '#111827' : 'var(--brand-primary-fg)'}
                     >
-                      {shortLabel}
+                      {num}
                     </text>
                   </g>
                 );
@@ -896,6 +906,21 @@ export function DiagramCanvas({
       </div>
 
       </div>
+      {!hasRealImage && lesson.contentKind === 'science_diagram' && scienceLegendEntries.length > 0 && (
+        <ul className="diagram-legend" aria-hidden="true" lang={lesson.language}>
+          {scienceLegendEntries.map((entry) => (
+            <li
+              key={entry.id}
+              className="diagram-legend-item"
+              data-selected={activeItemId === entry.id ? 'true' : 'false'}
+              data-connected={connectedIds.has(entry.id) ? 'true' : 'false'}
+            >
+              <span className="diagram-legend-num">{entry.num}</span>
+              <span>{entry.label}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {!hasRealImage && (
         <p className="module-meta" style={{ marginTop: '0.65rem' }}>
           {ui.schematicNotice}

@@ -736,10 +736,53 @@ export function App() {
     : null;
   const currentPrefs = { language, theme: contrast, fontScale, audioSpeed };
 
+  // Keep document.title informative per view and language (UX-01).
+  useEffect(() => {
+    const appTitle = language === 'ta' ? 'வரைபட வழிகாட்டி' : 'Diagram Walkthrough';
+    let page = language === 'ta' ? 'முகப்பு' : 'Home';
+    if (activeView === 'auth') {
+      page =
+        authMode === 'signup'
+          ? language === 'ta' ? 'கணக்கை உருவாக்கு' : 'Create Account'
+          : authMode === 'forgot'
+            ? language === 'ta' ? 'கடவுச்சொல் மீட்பு' : 'Forgot Password'
+            : authMode === 'reset'
+              ? language === 'ta' ? 'புதிய கடவுச்சொல்' : 'Reset Password'
+              : authMode === 'verify'
+                ? language === 'ta' ? 'மின்னஞ்சல் சரிபார்ப்பு' : 'Email Verification'
+                : language === 'ta' ? 'உள்நுழை' : 'Sign In';
+    } else if (activeView === 'dashboard') {
+      page = language === 'ta' ? 'என் கற்றல் பலகை' : 'My Learning Dashboard';
+    } else if (activeView === 'explore') {
+      const modEntry = selectedModuleId
+        ? catalog.find((c) => c.id === selectedModuleId)
+        : null;
+      page =
+        modEntry && modEntry.result.ok
+          ? modEntry.result.lesson.pack.overview.title
+          : language === 'ta' ? 'பாடங்கள்' : 'Lessons';
+    }
+    document.title = `${page} — ${appTitle}`;
+  }, [activeView, authMode, catalog, language, selectedModuleId]);
+
+  const handleSkipToMain = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    // Prevent hashchange from exiting the current lesson route (DW-02).
+    e.preventDefault();
+    const main = document.getElementById('main-app-content');
+    if (main) {
+      main.focus({ preventScroll: true });
+      main.scrollIntoView({ block: 'start' });
+    }
+  };
+
   return (
     <ErrorBoundary>
       <div className="app-shell">
-        <a href="#main-app-content" className="skip-link">
+        <a
+          href="#main-app-content"
+          className="skip-link"
+          onClick={handleSkipToMain}
+        >
           {ui.skipToMain}
         </a>
 
@@ -770,7 +813,7 @@ export function App() {
           />
         )}
 
-        <main id="main-app-content" className="main-content">
+        <main id="main-app-content" className="main-content" tabIndex={-1}>
           {activeView === 'home' ? (
             <LandingPage
               onGuest={handleContinueWithoutSignIn}
