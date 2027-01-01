@@ -24,6 +24,7 @@ interface AuthViewsProps {
   authClient: AuthProviderClient | null;
   currentUser: AuthUserProfile | null;
   syncStatus: SyncStatus;
+  localSavedOk?: boolean;
   preferences: UserPreferences;
   redirectNotice?: string | null;
   verificationStatus?: EmailVerificationStatus;
@@ -42,6 +43,7 @@ export function AuthViews({
   authClient,
   currentUser,
   syncStatus,
+  localSavedOk = true,
   preferences,
   redirectNotice,
   verificationStatus = 'none',
@@ -97,22 +99,41 @@ export function AuthViews({
           ? 'உயர் வேறுபாடு (High Contrast)'
           : 'High Contrast';
 
-  const syncLabel =
-    syncStatus === 'synced'
+  const syncLabel = !localSavedOk
+    ? currentUser
+      ? syncStatus === 'synced'
+        ? ta
+          ? 'கிளவுடுடன் ஒத்திசைக்கப்பட்டது (இந்தச் சாதன சேமிப்பு கிடைக்கவில்லை)'
+          : 'Synced with your account (device storage unavailable)'
+        : ta
+          ? 'நினைவகத்தில் மட்டுமே உள்ளது — இந்தச் சாதனத்தில் சேமிக்க முடியவில்லை'
+          : 'Temporarily stored in memory only — could not save on this device'
+      : ta
+        ? 'நினைவகத்தில் மட்டுமே உள்ளது — இந்தப் பக்கம் மூடப்பட்டால் முன்னேற்றம் அழியும்'
+        : 'Temporarily stored in memory only — progress clears if you close this tab'
+    : syncStatus === 'synced'
       ? ta
         ? 'கிளவுடுடன் ஒத்திசைக்கப்பட்டது'
-        : 'Synced across devices'
+        : 'Synced with your account'
       : syncStatus === 'syncing'
         ? ta
-          ? 'ஒத்திசைக்கிறது…'
-          : 'Syncing…'
-        : syncStatus === 'offline-queued'
+          ? 'கணக்குடன் ஒத்திசைக்கிறது…'
+          : 'Syncing with your account…'
+        : syncStatus === 'sync-failed'
           ? ta
-            ? 'ஆஃப்லைன் — உள்ளூரில் சேமிக்கப்பட்டது'
-            : 'Offline — saved locally, will sync when online'
-          : ta
-            ? 'விருந்தினர் — இந்தச் சாதனத்தில் மட்டும் சேமிக்கப்பட்டது'
-            : 'Guest — stored locally on this device';
+            ? 'இந்தச் சாதனத்தில் சேமிக்கப்பட்டது — கிளவுட் ஒத்திசைவு தோல்வியடைந்தது'
+            : 'Saved on this device — cloud sync failed (retries on reconnect)'
+          : syncStatus === 'offline-queued'
+            ? ta
+              ? 'இந்தச் சாதனத்தில் சேமிக்கப்பட்டது — இணையம் திரும்பும்போது ஒத்திசைக்கப்படும்'
+              : 'Saved on this device — pending sync when back online'
+            : syncStatus === 'memory-only'
+              ? ta
+                ? 'நினைவகத்தில் மட்டுமே உள்ளது — இந்தச் சாதனத்தில் சேமிக்க முடியவில்லை'
+                : 'Temporarily stored in memory only — could not save on this device'
+              : ta
+                ? 'விருந்தினர் — இந்தச் சாதனத்தில் மட்டுமே சேமிக்கப்பட்டது'
+                : 'Guest — saved on this device only';
 
   // ---------------- EMAIL VERIFICATION CONFIRMATION SCREEN ----------------
   if (mode === 'verify') {
@@ -267,8 +288,8 @@ export function AuthViews({
             </p>
             <p className="notice-body">
               {ta
-                ? 'வெளியேறும்போது உங்கள் தனிப்பட்ட முன்னேற்றத் தற்காலிக சேமிப்பு இந்தச் சாதனத்திலிருந்து நீக்கப்படும்.'
-                : 'Signing out clears your cached private progress from this device so the next learner cannot see it.'}
+                ? 'வெளியேறும்போது உங்கள் உள்நுழைவு அமர்வு இந்தச் சாதனத்திலிருந்து நீக்கப்படும். ஒத்திசைக்கப்பட்ட முன்னேற்றத் தற்காலிக சேமிப்பு அழிக்கப்படும்; ஒத்திசைக்கப்படாத மாற்றங்கள் மட்டும் உங்கள் கணக்கு அடையாளத்தில் தனியாகப் பாதுகாக்கப்படும்.'
+                : 'Signing out clears your session from this device. Synced cached progress is cleared; any unsynced offline progress remains isolated under your account ID until you sign back in online.'}
             </p>
           </div>
 

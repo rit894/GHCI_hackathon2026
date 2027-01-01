@@ -22,6 +22,7 @@ import {
   clearGuestLocalProgress,
   clearUserLocalCache,
   createEmptyProgress,
+  createProgressSyncCoordinator,
   GUEST_PROGRESS_KEY,
   getUserProgressKey,
   loadLocalPreferences,
@@ -32,6 +33,7 @@ import {
   recordQuizOutcome,
   saveLocalPreferences,
   saveLocalProgress,
+  type SyncStatus,
   syncProgressWithClient,
 } from '../src/lib/progressStore.ts';
 import { isServiceRoleJwt, resolveSupabaseConfig, SUPABASE_AUTH_STORAGE_KEY } from '../src/lib/supabaseClient.ts';
@@ -819,6 +821,141 @@ let groups = 0;
   assert.equal(obfRes.ok, true);
   assert.equal(obfRes.emailDeliveryObfuscated, true);
   assert.equal(obfRes.needsEmailVerification, false);
+  groups++;
+}
+
+// 11. P1 regression (DW-04 / DW-05): serialized coalescing progress sync, throwing storage, distinct sync-failed vs offline-queued, & account-switch isolation
+{
+  const coord = createProgressSyncCoordinator();
+  const baseTime = '2026-12-30T10:00:00.000Z';
+  const p1 = recordModuleOpenOrVisit(createEmptyProgress(baseTime), 'position_time_graph', 'p1', 9, '2026-12-30T10:01:00.000Z');
+  const p2 = recordModuleOpenOrVisit(p1, 'position_time_graph', 'p2', 9, '2026-12-30T10:02:00.000Z');
+
+  // Simulate delayed fetch on p1 while p2 edit arrives mid-flight -> p2 MUST survive and win.
+  let releaseFirstFetch!: () => void;
+  let fetchCalls = 0;
+  let remoteRows: RemoteProgressRow[] = [];
+  const statuses: SyncStatus[] = [];
+  let lastMerged: ReturnType<typeof createEmptyProgress> | null = null;
+
+  const raceClient = {
+    async fetchRows() {
+      fetchCalls += 1;
+      if (fetchCalls === 1) {
+        await new Promise<void>((resolve) => {
+          releaseFirstFetch = resolve;
+        });
+      }
+      return remoteRows;
+    },
+    async upsertRows(rows: RemoteProgressRow[]) {
+      remoteRows = rows;
+    },
+  };
+
+  const firstPromise = coord.schedule('user-race', p1, raceClient, {
+    onStatus: (s) => statuses.push(s),
+    onMerged: (m) => {
+      lastMerged = m;
+    },
+  });
+  const secondPromise = coord.schedule('user-race', p2, raceClient, {
+    onStatus: (s) => statuses.push(s),
+    onMerged: (m) => {
+      lastMerged = m;
+    },
+  });
+  // Yield once to ensure fetchRows started before releasing.
+  await Promise.resolve();
+  releaseFirstFetch();
+  await Promise.all([firstPromise, secondPromise]);
+
+  assert.equal(lastMerged?.lastItemId, 'p2');
+  assert.ok(remoteRows[0].visited_item_ids.includes('p1'));
+  assert.ok(remoteRows[0].visited_item_ids.includes('p2'));
+  assert.equal(remoteRows[0].last_item_id, 'p2');
+  assert.equal(statuses[statuses.length - 1], 'synced');
+  assert.equal(coord.hasPending('user-race'), false);
+
+  // Non-offline 403/RLS error returns 'sync-failed' (distinct from 'offline-queued')
+  const failRes = await syncProgressWithClient('user-race', p2, {
+    async fetchRows() {
+      return [];
+    },
+    async upsertRows() {
+      const err = Object.assign(new Error('Permission denied'), { status: 403 });
+      throw err;
+    },
+  });
+  assert.equal(failRes.status, 'sync-failed');
+
+  // Pending state retained across offline error and cleared once reconnect succeeds
+  let onlineNow = false;
+  const retryStatuses: SyncStatus[] = [];
+  const retryClient = {
+    async fetchRows() {
+      if (!onlineNow) throw new TypeError('Failed to fetch');
+      return remoteRows;
+    },
+    async upsertRows(rows: RemoteProgressRow[]) {
+      if (!onlineNow) throw new TypeError('Failed to fetch');
+      remoteRows = rows;
+    },
+  };
+  await coord.schedule('user-race', p2, retryClient, {
+    onStatus: (s) => retryStatuses.push(s),
+    onMerged: () => {},
+  });
+  assert.equal(retryStatuses[retryStatuses.length - 1], 'offline-queued');
+  assert.equal(coord.hasPending('user-race'), true);
+  onlineNow = true;
+  await coord.schedule('user-race', p2, retryClient, {
+    onStatus: (s) => retryStatuses.push(s),
+    onMerged: () => {},
+  });
+  assert.equal(retryStatuses[retryStatuses.length - 1], 'synced');
+  assert.equal(coord.hasPending('user-race'), false);
+
+  // Account switch / reset mid-request discards stale callback (zero cross-account leak)
+  let releaseStale!: () => void;
+  let staleCallbackFired = false;
+  const stalePromise = coord.schedule(
+    'user-old',
+    p2,
+    {
+      async fetchRows() {
+        await new Promise<void>((r) => {
+          releaseStale = r;
+        });
+        return [];
+      },
+      async upsertRows() {},
+    },
+    {
+      onStatus: () => {
+        staleCallbackFired = true;
+      },
+      onMerged: () => {
+        staleCallbackFired = true;
+      },
+    }
+  );
+  staleCallbackFired = false; // ignore initial synchronous 'syncing'
+  coord.reset();
+  releaseStale();
+  await stalePromise;
+  assert.equal(staleCallbackFired, false);
+
+  // Throwing storage returns false cleanly (caller renders 'memory-only')
+  const throwingStorage = {
+    get length() { return 0; },
+    clear() {},
+    getItem() { throw new Error('QuotaExceededError'); },
+    key() { return null; },
+    removeItem() { throw new Error('QuotaExceededError'); },
+    setItem() { throw new Error('QuotaExceededError'); },
+  } as Storage;
+  assert.equal(saveLocalProgress('user-x', p1, throwingStorage), false);
   groups++;
 }
 

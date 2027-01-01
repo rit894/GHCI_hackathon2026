@@ -484,13 +484,39 @@ export function progressStateToRows(
     }));
 }
 
-export type SyncStatus = 'local-guest' | 'synced' | 'syncing' | 'offline-queued';
+export type SyncStatus =
+  | 'memory-only'
+  | 'local-guest'
+  | 'synced'
+  | 'syncing'
+  | 'offline-queued'
+  | 'sync-failed';
+
+export function isOfflineSyncError(error: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { status?: unknown; name?: unknown; message?: unknown };
+  if (typeof err.status === 'number' && err.status >= 400 && err.status < 500) {
+    return false;
+  }
+  const msg = typeof err.message === 'string' ? err.message.toLowerCase() : '';
+  const name = typeof err.name === 'string' ? err.name : '';
+  return (
+    name === 'TypeError' ||
+    err.status === 0 ||
+    msg.includes('failed to fetch') ||
+    msg.includes('network') ||
+    msg.includes('offline') ||
+    msg.includes('timeout') ||
+    msg.includes('load failed')
+  );
+}
 
 export async function syncProgressWithClient(
   userId: string,
   localState: LearningProgressState,
   client: ProgressSyncClient
-): Promise<{ status: SyncStatus; merged: LearningProgressState }> {
+): Promise<{ status: SyncStatus; merged: LearningProgressState; error?: unknown }> {
   try {
     const remoteRows = await client.fetchRows(userId);
     const remoteState = rowsToProgressState(remoteRows);
@@ -500,7 +526,131 @@ export async function syncProgressWithClient(
       await client.upsertRows(outRows);
     }
     return { status: 'synced', merged };
-  } catch {
-    return { status: 'offline-queued', merged: localState };
+  } catch (error) {
+    return {
+      status: isOfflineSyncError(error) ? 'offline-queued' : 'sync-failed',
+      merged: localState,
+      error,
+    };
   }
+}
+
+export interface ProgressSyncCoordinator {
+  schedule(
+    userId: string,
+    latestLocal: LearningProgressState,
+    client: ProgressSyncClient,
+    callbacks: {
+      onStatus: (status: SyncStatus) => void;
+      onMerged: (merged: LearningProgressState) => void;
+    }
+  ): Promise<void>;
+  hasPending(userId: string): boolean;
+  reset(): void;
+}
+
+/**
+ * Serializes and coalesces cloud progress writes per authenticated user.
+ * - Delayed earlier requests can never overwrite newer edits.
+ * - Initial cloud reads merge against the latest queued local state rather
+ *   than replacing fresh visits made while the read was in flight.
+ * - reset() advances an epoch counter so stale callbacks from a signed-out
+ *   or previous learner are silently discarded.
+ */
+export function createProgressSyncCoordinator(): ProgressSyncCoordinator {
+  let epoch = 0;
+  let activeUserId: string | null = null;
+  let activeLoop: Promise<void> | null = null;
+  let pendingUserId: string | null = null;
+  let pendingSnapshot: LearningProgressState | null = null;
+  let dirtyUserIds = new Set<string>();
+
+  return {
+    async schedule(userId, latestLocal, client, callbacks) {
+      if (activeUserId !== userId) {
+        epoch += 1;
+        activeUserId = userId;
+        pendingUserId = userId;
+        pendingSnapshot = latestLocal;
+        activeLoop = null;
+      } else {
+        pendingUserId = userId;
+        pendingSnapshot = pendingSnapshot
+          ? mergeProgressRecords(pendingSnapshot, latestLocal)
+          : latestLocal;
+      }
+      dirtyUserIds.add(userId);
+
+      if (activeLoop) {
+        await activeLoop;
+        return;
+      }
+
+      const myEpoch = epoch;
+      const loop = (async () => {
+        while (
+          epoch === myEpoch &&
+          pendingUserId === userId &&
+          pendingSnapshot !== null
+        ) {
+          const snapshotToSend = pendingSnapshot;
+          pendingSnapshot = null;
+          callbacks.onStatus('syncing');
+          try {
+            const remoteRows = await client.fetchRows(userId);
+            if (epoch !== myEpoch) return;
+            const remoteState = rowsToProgressState(remoteRows);
+            // Re-merge any edits that arrived while fetchRows() was in flight.
+            const latestCombined = pendingSnapshot
+              ? mergeProgressRecords(snapshotToSend, pendingSnapshot)
+              : snapshotToSend;
+            const merged = mergeProgressRecords(latestCombined, remoteState);
+            const outRows = progressStateToRows(userId, merged);
+            if (outRows.length > 0) {
+              await client.upsertRows(outRows);
+              if (epoch !== myEpoch) return;
+            }
+            const afterUpsert = pendingSnapshot
+              ? mergeProgressRecords(merged, pendingSnapshot)
+              : merged;
+            callbacks.onMerged(afterUpsert);
+            if (pendingSnapshot === null) {
+              dirtyUserIds.delete(userId);
+              callbacks.onStatus('synced');
+            }
+          } catch (error) {
+            if (epoch !== myEpoch) return;
+            // Re-queue failed snapshot so reconnect retry can flush it monotonically.
+            pendingSnapshot = pendingSnapshot
+              ? mergeProgressRecords(snapshotToSend, pendingSnapshot)
+              : snapshotToSend;
+            dirtyUserIds.add(userId);
+            callbacks.onStatus(
+              isOfflineSyncError(error) ? 'offline-queued' : 'sync-failed'
+            );
+            // Stop loop on error instead of spinning; reconnect/next edit retries.
+            return;
+          }
+        }
+      })().finally(() => {
+        if (epoch === myEpoch) {
+          activeLoop = null;
+        }
+      });
+
+      activeLoop = loop;
+      await loop;
+    },
+    hasPending(userId) {
+      return dirtyUserIds.has(userId) || (pendingUserId === userId && pendingSnapshot !== null);
+    },
+    reset() {
+      epoch += 1;
+      activeUserId = null;
+      activeLoop = null;
+      pendingUserId = null;
+      pendingSnapshot = null;
+      dirtyUserIds = new Set<string>();
+    },
+  };
 }

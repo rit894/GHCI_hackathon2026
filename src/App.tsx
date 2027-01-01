@@ -25,15 +25,18 @@ import {
   clearGuestLocalProgress,
   clearUserLocalCache,
   createEmptyProgress,
+  createProgressSyncCoordinator,
+  getProgressStorageKey,
   type LearningProgressState,
   loadLocalPreferences,
   loadLocalProgress,
+  mergeProgressRecords,
   recordModuleOpenOrVisit,
   recordQuizOutcome,
+  sanitizeProgress,
   saveLocalPreferences,
   saveLocalProgress,
   type SyncStatus,
-  syncProgressWithClient,
 } from './lib/progressStore.ts';
 import { getSupabaseClient } from './lib/supabaseClient.ts';
 import type { FocusDimLevel, LanguageCode, LessonLoadResult } from './types/lesson.ts';
@@ -231,6 +234,9 @@ export function App() {
   const [progress, setProgress] = useState<LearningProgressState>(() =>
     loadLocalProgress(null)
   );
+  const latestProgressRef = useRef<LearningProgressState>(progress);
+  const syncCoordinatorRef = useRef(createProgressSyncCoordinator());
+  const [localSavedOk, setLocalSavedOk] = useState<boolean>(true);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local-guest');
 
   const syncAdapter = useMemo(() => {
@@ -460,28 +466,81 @@ export function App() {
   // Swap isolated local progress namespace cleanly whenever user identity changes
   useEffect(() => {
     const userId = currentUser?.id ?? null;
+    syncCoordinatorRef.current.reset();
     const localState = loadLocalProgress(userId);
+    latestProgressRef.current = localState;
     setProgress(localState);
 
     if (!userId || !syncAdapter) {
-      setSyncStatus('local-guest');
+      setSyncStatus(localSavedOk ? 'local-guest' : 'memory-only');
       return;
     }
 
-    let cancelled = false;
-    setSyncStatus('syncing');
-    void syncProgressWithClient(userId, localState, syncAdapter).then(
-      ({ status, merged }) => {
-        if (cancelled) return;
+    const myUserId = userId;
+    const runSync = () => {
+      void syncCoordinatorRef.current.schedule(
+        myUserId,
+        latestProgressRef.current,
+        syncAdapter,
+        {
+          onStatus: (status) => {
+            if (currentUser?.id === myUserId) {
+              setSyncStatus(status);
+            }
+          },
+          onMerged: (merged) => {
+            if (currentUser?.id !== myUserId) return;
+            latestProgressRef.current = merged;
+            setProgress(merged);
+            const saved = saveLocalProgress(myUserId, merged);
+            setLocalSavedOk(saved);
+          },
+        }
+      );
+    };
+
+    runSync();
+
+    // Retry pending cloud sync automatically when connectivity returns.
+    const onOnline = () => runSync();
+    // Merge updates from other browser tabs for the same signed-in user.
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key !== getProgressStorageKey(myUserId) || !ev.newValue) return;
+      try {
+        const incoming = sanitizeProgress(JSON.parse(ev.newValue));
+        const merged = mergeProgressRecords(latestProgressRef.current, incoming);
+        latestProgressRef.current = merged;
         setProgress(merged);
-        saveLocalProgress(userId, merged);
-        setSyncStatus(status);
+      } catch {
+        /* ignore malformed cross-tab value */
       }
-    );
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('storage', onStorage);
     return () => {
-      cancelled = true;
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('storage', onStorage);
+      syncCoordinatorRef.current.reset();
     };
   }, [currentUser?.id, syncAdapter]);
+
+  // Keep guest cross-tab updates merged safely without overwriting newer visits.
+  useEffect(() => {
+    if (currentUser?.id) return;
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key !== getProgressStorageKey(null) || !ev.newValue) return;
+      try {
+        const incoming = sanitizeProgress(JSON.parse(ev.newValue));
+        const merged = mergeProgressRecords(latestProgressRef.current, incoming);
+        latestProgressRef.current = merged;
+        setProgress(merged);
+      } catch {
+        /* ignore malformed cross-tab value */
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [currentUser?.id]);
 
   // If user switches to Strict Student Gate while inside an unapproved draft, return safely
   const activeEntry = selectedModuleId
@@ -497,16 +556,29 @@ export function App() {
 
   const persistProgress = useCallback(
     (updater: (prev: LearningProgressState) => LearningProgressState) => {
-      setProgress((prev) => {
-        const next = updater(prev);
-        const userId = currentUser?.id ?? null;
-        saveLocalProgress(userId, next);
-        if (userId && syncAdapter) {
-          void syncProgressWithClient(userId, next, syncAdapter).then(
-            ({ status }) => setSyncStatus(status)
-          );
-        }
-        return next;
+      const next = updater(latestProgressRef.current);
+      latestProgressRef.current = next;
+      setProgress(next);
+
+      const userId = currentUser?.id ?? null;
+      const saved = saveLocalProgress(userId, next);
+      setLocalSavedOk(saved);
+      if (!userId || !syncAdapter) {
+        setSyncStatus(saved ? 'local-guest' : 'memory-only');
+        return;
+      }
+
+      const myUserId = userId;
+      void syncCoordinatorRef.current.schedule(myUserId, next, syncAdapter, {
+        onStatus: (status) => {
+          setSyncStatus(status);
+        },
+        onMerged: (merged) => {
+          latestProgressRef.current = merged;
+          setProgress(merged);
+          const mergedSaved = saveLocalProgress(myUserId, merged);
+          setLocalSavedOk(mergedSaved);
+        },
       });
     },
     [currentUser?.id, syncAdapter]
@@ -580,10 +652,14 @@ export function App() {
   const handleSignOut = async () => {
     const signingOutId = currentUser?.id ?? null;
     const hadUnsyncedChanges =
-      syncStatus === 'offline-queued' || syncStatus === 'syncing';
-    // Advance auth epoch immediately so any in-flight getCurrentUser/sync
+      syncStatus === 'offline-queued' ||
+      syncStatus === 'sync-failed' ||
+      syncStatus === 'syncing' ||
+      (signingOutId !== null && syncCoordinatorRef.current.hasPending(signingOutId));
+    // Advance auth & sync epochs immediately so any in-flight getCurrentUser/sync
     // callback cannot restore the previous learner after sign-out starts.
     authEpochRef.current += 1;
+    syncCoordinatorRef.current.reset();
     let localCleared = true;
     let serverRevoked = false;
     try {
@@ -713,6 +789,7 @@ export function App() {
               authClient={authClient}
               currentUser={currentUser}
               syncStatus={syncStatus}
+              localSavedOk={localSavedOk}
               preferences={currentPrefs}
               redirectNotice={redirectNotice}
               signOutNotice={signOutNotice}
@@ -735,6 +812,7 @@ export function App() {
               language={language}
               currentUser={currentUser}
               syncStatus={syncStatus}
+              localSavedOk={localSavedOk}
               preferences={currentPrefs}
               progress={progress}
               catalog={catalog}
@@ -788,6 +866,7 @@ export function App() {
               authClient={authClient}
               currentUser={null}
               syncStatus={syncStatus}
+              localSavedOk={localSavedOk}
               preferences={currentPrefs}
               redirectNotice={redirectNotice}
               onContinueWithoutSignIn={handleContinueWithoutSignIn}

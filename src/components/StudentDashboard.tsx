@@ -19,6 +19,7 @@ interface StudentDashboardProps {
   language: LanguageCode;
   currentUser: AuthUserProfile | null;
   syncStatus: SyncStatus;
+  localSavedOk?: boolean;
   preferences: UserPreferences;
   progress: LearningProgressState;
   catalog: CatalogItem[];
@@ -32,6 +33,7 @@ export function StudentDashboard({
   language,
   currentUser,
   syncStatus,
+  localSavedOk = true,
   preferences,
   progress,
   catalog,
@@ -80,17 +82,41 @@ export function StudentDashboard({
     .filter((r): r is NonNullable<typeof r> => Boolean(r))
     .sort((a, b) => Date.parse(b.lastVisitedAt) - Date.parse(a.lastVisitedAt));
 
-  const statusText = currentUser
-    ? syncStatus === 'synced'
-      ? ta
-        ? 'கணக்குடன் ஒத்திசைக்கப்பட்டது'
-        : 'Synced with your account'
+  const statusText = !localSavedOk
+    ? currentUser
+      ? syncStatus === 'synced'
+        ? ta
+          ? 'கணக்குடன் ஒத்திசைக்கப்பட்டது (இந்தச் சாதன சேமிப்பு கிடைக்கவில்லை)'
+          : 'Synced with your account (device storage unavailable)'
+        : ta
+          ? 'நினைவகத்தில் மட்டுமே உள்ளது — இந்தச் சாதனத்தில் சேமிக்க முடியவில்லை'
+          : 'Temporarily stored in memory only — could not save on this device'
       : ta
-        ? 'ஆஃப்லைன் — உள்ளூரில் சேமிக்கப்பட்டது'
-        : 'Offline — saved locally'
-    : ta
-      ? 'விருந்தினர் நிலை — இந்தச் சாதனத்தில் மட்டுமே சேமிக்கப்பட்டது'
-      : 'Guest mode — stored locally on this device';
+        ? 'நினைவகத்தில் மட்டுமே உள்ளது — இந்தப் பக்கம் மூடப்பட்டால் முன்னேற்றம் அழியும்'
+        : 'Temporarily stored in memory only — progress clears if you close this tab'
+    : currentUser
+      ? syncStatus === 'synced'
+        ? ta
+          ? 'கணக்குடன் ஒத்திசைக்கப்பட்டது'
+          : 'Synced with your account'
+        : syncStatus === 'syncing'
+          ? ta
+            ? 'கணக்குடன் ஒத்திசைக்கிறது…'
+            : 'Syncing with your account…'
+          : syncStatus === 'sync-failed'
+            ? ta
+              ? 'இந்தச் சாதனத்தில் சேமிக்கப்பட்டது — கிளவுட் ஒத்திசைவு தோல்வியடைந்தது'
+              : 'Saved on this device — cloud sync failed (retries on reconnect)'
+            : ta
+              ? 'இந்தச் சாதனத்தில் சேமிக்கப்பட்டது — இணையம் திரும்பும்போது ஒத்திசைக்கப்படும்'
+              : 'Saved on this device — pending sync when back online'
+      : syncStatus === 'memory-only'
+        ? ta
+          ? 'நினைவகத்தில் மட்டுமே உள்ளது — இந்தச் சாதனத்தில் சேமிக்க முடியவில்லை'
+          : 'Temporarily stored in memory only — could not save on this device'
+        : ta
+          ? 'விருந்தினர் நிலை — இந்தச் சாதனத்தில் மட்டுமே சேமிக்கப்பட்டது'
+          : 'Guest mode — saved on this device only';
 
   return (
     <section aria-labelledby="dashboard-main-heading">
